@@ -1,5 +1,16 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Stack
+
+- **Language / Runtime**: TypeScript 6 with `strict: true`, Node 24; path aliases `@/*` → `src/*` and `@/assets/*` → `assets/*`.
+- **Framework**: Expo SDK 58 / React Native 0.88 / React 19, Expo Router with typed routes and the React Compiler enabled.
+- **Key dependencies**: `expo-sqlite` (local database), `expo-audio` + `expo-video` (playback), `expo-media-library` (scanning), `zustand` + `zod`, NativeWind 5 / Tailwind 4, FlashList, `react-native-mmkv`.
+- **Package manager**: npm (`package-lock.json`). No `bun.lock` exists in this repo, so use `npx` and never `bunx`.
+
+## Build approach
+
+<TBD, set by /scope>
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
@@ -19,6 +30,16 @@ npx expo lint               # lint
 npx tsc --noEmit            # typecheck
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
+
+npm ci                      # install (this repo is npm, not bun)
+
+npm run android             # local Android dev build, required: Expo Go cannot run this app
+npm run ios                 # local iOS dev build
+
+npm run lint && npm run typecheck   # the two gates CI enforces
+
+npx maestro test .maestro/smoke-tabs.yaml      # smoke tests, needs a device or emulator
+npx maestro test .maestro/smoke-folders.yaml
 ```
 
 Run lint and typecheck before declaring any task done.
@@ -39,3 +60,14 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- Styling is NativeWind 5 on Tailwind 4 CSS first: `global.css` at the repo root, no `tailwind.config`, and `metro.config.js` wraps Metro with `withNativewind`.
+- SQLite `deep-player.db` is the durable store; MMKV mirrors hot values for synchronous reads. Serialize multi table work through `enqueueDbTask` (`src/lib/db/queue.ts`): overlapping a library scan with a library load breaks the app right after the scan.
+- Settings screens never call native modules. `SettingsRuntime` (`src/features/settings/runtime/settings-runtime.tsx`) is the single native bridge, so keep every native call behind it.
+- `android/` and `ios/` are gitignored and CI regenerates them with `npx expo prebuild --platform android --clean`, so hand edits inside those folders are discarded.
+- No unit test runner exists (there is no `test` script). The gates are `npm run lint`, `npm run typecheck`, and the Maestro flows in `.maestro/`.
+- Platform variants use the `.web.tsx` suffix only (`app-tabs`, `animated-icon`, `app-icon`); there are no `.ios` or `.android` source variants.
+
+## Context files
+
+- [src/features/settings/AGENTS.md](src/features/settings/AGENTS.md): settings subsystem, its store, schema, migrations, and the single native bridge.
+- [src/features/media-lists/AGENTS.md](src/features/media-lists/AGENTS.md): unified music, video, and smart list architecture.
