@@ -1,11 +1,12 @@
+import type { AccessibilityValue } from 'react-native';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import {
   useLargeControls,
   useScreenReaderOptimized,
 } from '@/features/settings/hooks/use-accessibility';
-import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
 export interface SettingRowProps {
@@ -19,6 +20,8 @@ export interface SettingRowProps {
   /** Capability/unavailable explanation. */
   disabledReason?: string;
   accessibilityLabel?: string;
+  /** Selected option, slider value, etc., announced with the row. */
+  accessibilityValue?: AccessibilityValue;
 }
 
 /** Standard settings item. */
@@ -31,22 +34,24 @@ export function SettingRow({
   disabled,
   disabledReason,
   accessibilityLabel,
+  accessibilityValue,
 }: SettingRowProps) {
-  const theme = useTheme();
   const largeControls = useLargeControls();
   const screenReaderOptimized = useScreenReaderOptimized();
   const body = (
     <View style={styles.row}>
       {icon ? <View style={styles.icon}>{icon}</View> : null}
       <View style={styles.labels}>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-          {title}
-        </Text>
+        <ThemedText type="body">{title}</ThemedText>
         {description ? (
-          <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text>
+          <ThemedText type="bodySmall" themeColor="textSecondary">
+            {description}
+          </ThemedText>
         ) : null}
         {disabled && disabledReason ? (
-          <Text style={[styles.disabledReason, { color: theme.textSecondary }]}>{disabledReason}</Text>
+          <ThemedText type="caption" themeColor="textSecondary">
+            {disabledReason}
+          </ThemedText>
         ) : null}
       </View>
       {value ? <View style={styles.value}>{value}</View> : null}
@@ -63,6 +68,7 @@ export function SettingRow({
       accessibilityHint={
         screenReaderOptimized ? description ?? disabledReason ?? undefined : undefined
       }
+      accessibilityValue={accessibilityValue}
       importantForAccessibility={screenReaderOptimized ? 'yes' : 'auto'}
       accessibilityState={{ disabled }}
       disabled={disabled}
@@ -86,8 +92,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   icon: { width: 24, alignItems: 'center' },
   labels: { flex: 1, gap: 2 },
-  title: { fontSize: 16, fontWeight: '500' },
-  description: { fontSize: 13, lineHeight: 18 },
-  disabledReason: { fontSize: 12, fontStyle: 'italic', marginTop: 2 },
   value: { marginLeft: Spacing.two },
 });

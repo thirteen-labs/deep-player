@@ -44,6 +44,8 @@ export function detectRuntimeCapabilities(): PlayerCapabilities {
         ...CONSERVATIVE_CAPABILITIES.audio,
         // expo-audio can play in the background when the config plugin enables it.
         backgroundPlayback: backgroundAudio,
+        // Dedicated headset/call interruption JS events are not exposed in this build.
+        interruptionHandling: false,
         // expo-audio has no public gapless/crossfade/EQ/ReplayGain engine yet.
       },
       video: {
@@ -65,6 +67,8 @@ export function detectRuntimeCapabilities(): PlayerCapabilities {
         navigationBar: Platform.OS === 'android',
         statusBar: Platform.OS !== 'web',
         privateFolders: false,
+        // expo-video-thumbnails generates scan-time posters on native builds.
+        thumbnailGeneration: Platform.OS !== 'web',
       },
     };
   } catch {

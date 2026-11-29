@@ -31,6 +31,7 @@ Notes:
 ## Backup & restore
 
 - User data (folders, playlists, favorites, playback positions, recently played) lives in the app's SQLite database (`deep-player.db`).
+- Hot, small values (settings, theme/font/layout/equalizer choices, recent searches, resume positions) are mirrored in MMKV for synchronous reads. SQLite remains the durable source; cached values are reconciled on load.
 - To inspect or export it during development, use the built-in SQLite inspector: devtools menu → *Open expo-sqlite* → export tables.
 - For production incident recovery, back up the users' `deep-player.db` file before any destructive migration and verify a restore by re-running the app and re-scanning the library.
 

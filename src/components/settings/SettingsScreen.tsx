@@ -1,19 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  type ScrollViewInstance,
-  type ViewInstance,
-} from 'react-native';
+import { Pressable, StyleSheet, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
+import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
 import { settingsForRoute } from '@/features/settings/search/settings.search';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import type { SettingsSection as SettingsSectionId } from '@/features/settings/types/settings.types';
 import { TopBar } from '@/components/ui';
 import { Screen } from '@/components/ui/screen';
-import { useTheme } from '@/hooks/use-theme';
 
 import { SettingControl } from './SettingControl';
 import { SettingDivider } from './SettingDivider';
@@ -37,8 +32,8 @@ export interface SettingsScreenProps {
 
 /** Data-driven settings screen: registry controls + reset + global search entry. */
 export function SettingsScreen({ title, subtitle, route, section, children }: SettingsScreenProps) {
-  const theme = useTheme();
   const params = useLocalSearchParams();
+  const motionEnabled = useMotionEnabled();
   const focus = typeof params.focus === 'string' ? params.focus : undefined;
   const hydrated = useSettingsStore((s) => s.hydrated);
   const resetCategory = useSettingsStore((s) => s.resetCategory);
@@ -57,13 +52,13 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
       row.measureLayout(
         scroll,
         (_x, y) => {
-          scroll.scrollTo({ y: Math.max(0, y - 120), animated: true });
+          scroll.scrollTo({ y: Math.max(0, y - 120), animated: motionEnabled });
         },
         () => undefined,
       );
     }, 80);
     return () => clearTimeout(timer);
-  }, [focus, hydrated, entries]);
+  }, [focus, hydrated, entries, motionEnabled]);
 
   const header = (
     <TopBar
@@ -95,7 +90,9 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
             accessibilityLabel={`Reset ${title}`}
             onPress={() => setResetVisible(true)}
             style={styles.resetButton}>
-            <Text style={[styles.resetLabel, { color: theme.accent }]}>Reset</Text>
+            <ThemedText type="bodySmall" themeColor="tint">
+              Reset
+            </ThemedText>
           </Pressable>
         }
       />
@@ -138,6 +135,5 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
 }
 
 const styles = StyleSheet.create({
-  resetButton: { paddingVertical: 6, paddingHorizontal: 10 },
-  resetLabel: { fontSize: 14, fontWeight: '600' },
+  resetButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
 });

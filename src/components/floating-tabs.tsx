@@ -59,6 +59,8 @@ function FloatingTabBarContent({ state, navigateToTab, insets }: BottomTabBarPro
       pointerEvents="box-none"
       style={[styles.tabListContainer, { paddingBottom: insets.bottom + Spacing.two }]}>
       <GlassView
+        accessibilityRole="tablist"
+        accessibilityLabel="Main tabs"
         style={[
           styles.innerContainer,
           {

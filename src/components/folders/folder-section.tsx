@@ -10,13 +10,17 @@ import {
 } from '@/components/ui';
 import type { CollectionItem } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { Folder } from '@/lib/db/schema';
+import type { Folder, FolderTrackRow, Track } from '@/lib/db/schema';
+import { resolveFolderTracks } from '@/utils/folder-tracks';
 
 type FolderSectionProps = {
   title: string;
   subtitle?: string;
   folders: Folder[];
   counts: Map<string, number>;
+  /** Optional library data used to show a representative thumbnail per folder. */
+  tracks?: Track[];
+  folderTracks?: FolderTrackRow[];
   unit: 'tracks' | 'videos';
   emptyMessage: string;
   emptyDescription?: string;
@@ -30,6 +34,8 @@ export function FolderSection({
   subtitle,
   folders,
   counts,
+  tracks = [],
+  folderTracks = [],
   unit,
   emptyMessage,
   emptyDescription,
@@ -44,9 +50,12 @@ export function FolderSection({
         subtitle: `${counts.get(folder.id) ?? 0} ${unit}`,
         value: folder.smartlistType ? <SmartIndicator /> : undefined,
         icon: folderIcon(folder),
+        artworkUri:
+          resolveFolderTracks(folder, tracks, folderTracks).find((track) => track.artworkUri)
+            ?.artworkUri ?? null,
         onPress: () => onOpen(folder.id),
       })),
-    [folders, counts, unit, onOpen],
+    [folders, counts, folderTracks, tracks, unit, onOpen],
   );
 
   return (

@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { loadSetting, saveSetting } from '@/db/settings-table';
 import { EQUALIZER_BANDS } from '@/stores/equalizer-store';
 
 const KEY = 'equalizer_settings';
@@ -11,16 +12,7 @@ export type EqualizerSettings = {
   preamp: number;
 };
 
-async function ensureSettingsTable(db: SQLiteDatabase) {
-  await db.execAsync(
-    `CREATE TABLE IF NOT EXISTS settings (
-      key TEXT PRIMARY KEY NOT NULL,
-      value TEXT NOT NULL
-    );`,
-  );
-}
-
-function parseSettings(raw: string): EqualizerSettings | null {
+function parse(raw: string): EqualizerSettings | null {
   try {
     const value = JSON.parse(raw) as Partial<EqualizerSettings>;
     const bands = value.bands;
@@ -41,19 +33,12 @@ function parseSettings(raw: string): EqualizerSettings | null {
 }
 
 export async function loadEqualizerSettings(db: SQLiteDatabase): Promise<EqualizerSettings | null> {
-  await ensureSettingsTable(db);
-  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', [KEY]);
-  if (!row) return null;
-  return parseSettings(row.value);
+  return loadSetting(db, KEY, parse);
 }
 
 export async function saveEqualizerSettings(
   db: SQLiteDatabase,
   settings: EqualizerSettings,
 ): Promise<void> {
-  await ensureSettingsTable(db);
-  await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [
-    KEY,
-    JSON.stringify(settings),
-  ]);
+  await saveSetting(db, KEY, JSON.stringify(settings));
 }

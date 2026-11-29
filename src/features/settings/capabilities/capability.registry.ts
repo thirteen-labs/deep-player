@@ -19,6 +19,7 @@ export const CONSERVATIVE_CAPABILITIES: PlayerCapabilities = {
     replayGain: false,
     volumeNormalization: false,
     audioEffects: false,
+    interruptionHandling: false,
   },
   video: {
     // expo-video selects decoders internally; there is no public API to honour
@@ -89,12 +90,24 @@ export function capabilityForSetting(settingId: string, caps?: PlayerCapabilitie
   const key = SETTING_CAPABILITY_MAP[settingId];
   if (!key) return { supported: true };
   const supported = isCapabilitySupported(key, caps);
-  return supported
-    ? { supported: true }
-    : {
-        supported: false,
-        reason: `${settingId} requires engine capability "${key}", which is not available on this device/build.`,
-      };
+  if (supported) return { supported: true };
+  if (key === 'audio.interruptionHandling') {
+    return {
+      supported: false,
+      reason:
+        'Automatic headset/call interruption handling is not exposed by the current Expo audio JS API in this build.',
+    };
+  }
+  if (key === 'system.thumbnailGeneration') {
+    return {
+      supported: false,
+      reason: 'Video thumbnail generation is not available on web builds.',
+    };
+  }
+  return {
+    supported: false,
+    reason: `${settingId} requires engine capability "${key}", which is not available on this device/build.`,
+  };
 }
 
 /* ---- Native engine integration points ---- */

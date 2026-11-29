@@ -41,7 +41,7 @@ export function TrackCollection({
   const play = usePlayerStore((s) => s.play);
 
   return (
-    <Screen fullWidth header={<TopBar title={title} showUniversalSort />}>
+    <Screen fullWidth header={<TopBar title={title} showBack showUniversalSort />}>
       {children}
       <TrackList
         tracks={sortedTracks}

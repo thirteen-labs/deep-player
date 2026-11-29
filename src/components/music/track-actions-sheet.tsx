@@ -46,7 +46,7 @@ import { Radius } from '@/constants/typography';
 import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore, type Track } from '@/lib/db/store';
-import { fetchTrackMetadata } from '@/lib/metadata';
+import { fetchTrackMetadata, type FetchedTrackMetadata } from '@/lib/metadata';
 import { shareTrack } from '@/lib/share';
 import {
   EQUALIZER_BANDS,
@@ -208,16 +208,20 @@ function EditPanel({
   const [artist, setArtist] = useState(track.artist);
   const [album, setAlbum] = useState(track.album);
   const [genre, setGenre] = useState(track.genre);
+  const [extracted, setExtracted] = useState<FetchedTrackMetadata>({});
 
   const reset = () => {
     setTitle(track.title);
     setArtist(track.artist);
     setAlbum(track.album);
     setGenre(track.genre);
+    setExtracted({});
   };
 
   const save = () => {
     const patch = {
+      albumArtist: extracted.albumArtist ?? track.albumArtist,
+      artworkUri: extracted.artworkUri ?? track.artworkUri,
       title: title.trim() || track.title,
       artist: artist.trim(),
       album: album.trim(),
@@ -229,6 +233,7 @@ function EditPanel({
   const fetchMetadata = async () => {
     try {
       const meta = await fetchTrackMetadata(track);
+      setExtracted(meta);
       if (meta.title) setTitle(meta.title);
       if (meta.artist !== undefined) setArtist(meta.artist ?? '');
       if (meta.album !== undefined) setAlbum(meta.album ?? '');

@@ -17,6 +17,8 @@ type SegmentedControlProps<T extends string | number> = {
   options: Segment<T>[];
   value: T;
   onValueChange: (value: T) => void;
+  /** Group name announced by screen readers. */
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
   segmentStyle?: StyleProp<ViewStyle>;
 };
@@ -26,6 +28,7 @@ export function SegmentedControl<T extends string | number>({
   options,
   value,
   onValueChange,
+  accessibilityLabel,
   style,
   segmentStyle,
 }: SegmentedControlProps<T>) {
@@ -33,6 +36,9 @@ export function SegmentedControl<T extends string | number>({
 
   return (
     <View
+      accessible={!!accessibilityLabel}
+      accessibilityRole={accessibilityLabel ? 'radiogroup' : undefined}
+      accessibilityLabel={accessibilityLabel}
       style={[
         styles.container,
         { backgroundColor: theme.backgroundElement, borderColor: theme.border },
@@ -68,6 +74,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   segment: {
+    minHeight: 44,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
     borderRadius: Spacing.two,

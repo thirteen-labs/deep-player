@@ -38,6 +38,7 @@ export function PermissionRow({
       />
       <AppButton
         label={isGranted ? 'Granted' : 'Request'}
+        accessibilityLabel={isGranted ? `${label} access granted` : `Request ${label} access`}
         variant="ghost"
         size="small"
         disabled={disabled || isGranted}

@@ -47,6 +47,9 @@ export function AppLogo({ compact = false, onPress }: AppLogoProps) {
 
 const styles = StyleSheet.create({
   tap: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 999,
   },
   row: {

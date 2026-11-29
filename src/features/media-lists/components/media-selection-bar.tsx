@@ -1,4 +1,4 @@
-import { CheckCircle, Plus, SkipNext, Trash, Xmark } from 'iconoir-react-native';
+import { CheckCircle, Play, Plus, SkipNext, Trash, Xmark } from 'iconoir-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -11,6 +11,8 @@ type MediaSelectionBarProps = {
   onSelectAll: () => void;
   onClear: () => void;
   onPlay: () => void;
+  /** Override when playback acts on only one of the selected items. */
+  playLabel?: string;
   onPlayNext?: () => void;
   onQueue?: () => void;
   onDelete: () => void;
@@ -23,6 +25,7 @@ export function MediaSelectionBar({
   onSelectAll,
   onClear,
   onPlay,
+  playLabel = 'Play',
   onPlayNext,
   onQueue,
   onDelete,
@@ -43,8 +46,8 @@ export function MediaSelectionBar({
       </View>
       <View style={styles.actions}>
         <AppButton
-          label="Play"
-          icon={CheckCircle}
+          label={playLabel}
+          icon={Play}
           variant="ghost"
           size="small"
           disabled={count === 0}

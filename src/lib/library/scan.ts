@@ -11,6 +11,8 @@ import {
 import { clearMediaFileCache } from '@/features/media-lists/services/media-file.service';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { enqueueDbTask } from '@/lib/db/queue';
+import { readMediaMetadataBatch } from '@/lib/metadata';
+import { generateVideoThumbnails } from '@/lib/library/thumbnails';
 import type { FolderMediaType, Track } from '@/lib/db/schema';
 import { getDb } from '@/lib/db/schema';
 
@@ -182,6 +184,39 @@ async function scan(mediaType: FolderMediaType): Promise<Track[]> {
 
   let tracks = await resolveTracks(metadata, mediaType);
   if (folders.detectDuplicates) tracks = dedupeTracks(tracks);
+
+  // Media-store metadata has no embedded tags: fill artist/album/artwork from
+  // the media files themselves before indexing, with bounded concurrency.
+  const extracted = await readMediaMetadataBatch(tracks.map((track) => track.uri));
+  tracks = tracks.map((track) => {
+    const meta = extracted.get(track.uri);
+    if (!meta) return track;
+    return {
+      ...track,
+      title: meta.title || track.title,
+      artist: meta.artist ?? track.artist,
+      album: meta.album ?? track.album,
+      albumArtist: meta.albumArtist ?? track.albumArtist,
+      genre: meta.genre ?? track.genre,
+      durationMs: track.durationMs || meta.durationMs || 0,
+      mimeType: meta.mimeType ?? track.mimeType,
+      artworkUri: meta.artworkUri ?? track.artworkUri,
+    };
+  });
+
+  if (mediaType === 'video') {
+    // Only fill gaps: embedded artwork (nexa metadata) always wins.
+    const thumbnails = await generateVideoThumbnails(tracks);
+    if (thumbnails.size > 0) {
+      tracks = tracks.map((track) => {
+        const thumbnailUri = thumbnails.get(track.id);
+        return thumbnailUri && !track.artworkUri
+          ? { ...track, artworkUri: thumbnailUri }
+          : track;
+      });
+    }
+  }
+
   await upsertTracks(tracks);
 
   return tracks;

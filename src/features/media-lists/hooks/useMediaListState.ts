@@ -19,9 +19,11 @@ export function useMediaListState({
   permissionDenied,
   missingCount = 0,
 }: MediaListStateInput): MediaListStateKind | null {
-  if (isLoading) return 'loading';
+  // Failures outrank loading: a failed load must still resolve to a state the
+  // user can act on rather than an endless spinner.
   if (permissionDenied) return 'permission';
   if (error) return 'error';
+  if (isLoading) return 'loading';
   if (count === 0 && search?.trim()) return 'search';
   if (count === 0) return 'empty';
   if (missingCount > 0 && missingCount >= count) return 'missing';

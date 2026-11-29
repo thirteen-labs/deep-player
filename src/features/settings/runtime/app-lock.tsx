@@ -6,8 +6,10 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { usePathname } from 'expo-router';
 import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { useSettingsStore } from '../store/settings.store';
@@ -89,16 +91,25 @@ export function AppLockGate({ children }: PropsWithChildren) {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.content, locked && styles.pointerEventsNone]}>{children}</View>
+      <View
+        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+        style={[styles.content, locked && styles.pointerEventsNone]}>
+        {children}
+      </View>
       {locked ? (
         <View style={[StyleSheet.absoluteFill, styles.gate, { backgroundColor: theme.background }]}>
-          <Text style={[styles.title, { color: theme.text }]}>Deep Player is locked</Text>
-          <Text style={[styles.message, { color: theme.textSecondary }]}>
-            Authenticate to open your library.
-          </Text>
+          <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.copy}>
+            <ThemedText type="heading" accessibilityRole="header">
+              Deep Player is locked
+            </ThemedText>
+            <ThemedText type="bodySmall" themeColor="textSecondary">
+              {inSettings ? 'Authenticate to continue in Settings.' : 'Authenticate to open your library.'}
+            </ThemedText>
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Unlock Deep Player"
+            accessibilityState={{ disabled: busy, busy }}
             disabled={busy}
             onPress={() => void authenticate(inSettings ? 'settings' : 'app')}
             style={({ pressed }) => [
@@ -107,9 +118,9 @@ export function AppLockGate({ children }: PropsWithChildren) {
               pressed && styles.pressed,
               busy && styles.disabled,
             ]}>
-            <Text style={[styles.buttonLabel, { color: theme.background }]}>
+            <ThemedText type="body" themeColor="background">
               {busy ? 'Unlocking…' : 'Unlock'}
-            </Text>
+            </ThemedText>
           </Pressable>
         </View>
       ) : null}
@@ -121,11 +132,9 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { flex: 1 },
   pointerEventsNone: { pointerEvents: 'none' } as const,
-  gate: { alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, zIndex: 2000 },
-  title: { fontSize: 22, fontWeight: '700', textAlign: 'center' },
-  message: { fontSize: 14, textAlign: 'center' },
-  button: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 999 },
-  buttonLabel: { fontSize: 16, fontWeight: '600' },
+  gate: { alignItems: 'center', justifyContent: 'center', gap: Spacing.three, padding: Spacing.five, zIndex: 2000 },
+  copy: { alignItems: 'center', gap: Spacing.one },
+  button: { marginTop: Spacing.three, minHeight: 44, paddingHorizontal: Spacing.four, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.5 },
 });

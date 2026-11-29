@@ -96,6 +96,7 @@ export function SettingsRuntime() {
       preloadNextMedia: advanced.preloadNextMedia,
       notificationControls:
         playback.notificationControls && notifications.playbackNotification,
+      continueAfterInterruption: playback.continueAfterInterruption,
       removeNotificationOnStop: notifications.removeOnStop,
       notificationOptions: {
         showArtwork: notifications.showArtwork && !privacy.hideSensitiveThumbnails,
@@ -113,6 +114,7 @@ export function SettingsRuntime() {
     playback.playbackHistory,
     advanced.preloadNextMedia,
     playback.notificationControls,
+    playback.continueAfterInterruption,
     notifications.playbackNotification,
     notifications.showArtwork,
     notifications.showControls,
@@ -123,6 +125,7 @@ export function SettingsRuntime() {
   ]);
 
   // expo-audio's session mode implements audio focus / ducking / background.
+  // SettingsRuntime is the single owner after hydration to avoid startup races.
   useEffect(() => {
     if (!hydrated) return;
     const background = playback.backgroundAudio || playback.backgroundVideoAudio;
@@ -138,6 +141,7 @@ export function SettingsRuntime() {
       playsInSilentMode: true,
       shouldPlayInBackground: background,
       interruptionMode,
+      shouldRouteThroughEarpiece: false,
     }).catch((error) => {
       settingsWarn('Audio mode update failed', error);
     });

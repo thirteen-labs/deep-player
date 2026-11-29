@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type VolumeSliderProps = {
@@ -24,12 +23,26 @@ export function VolumeSlider({ volume, muted = false, onVolumeChange }: VolumeSl
     },
   });
 
+  const nudge = (delta: number) => {
+    onVolumeChange(Math.max(0, Math.min(1, level + delta)));
+  };
+
   return (
     <GestureDetector gesture={tap}>
       <Pressable
         accessibilityRole="adjustable"
         accessibilityLabel="Volume"
-        accessibilityValue={{ now: Math.round(level * 100), min: 0, max: 100 }}
+        accessibilityValue={{
+          min: 0,
+          max: 100,
+          now: Math.round(level * 100),
+          text: muted ? 'Muted' : `${Math.round(level * 100)} percent`,
+        }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'increment') nudge(0.05);
+          if (event.nativeEvent.actionName === 'decrement') nudge(-0.05);
+        }}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         style={styles.hitArea}>
         <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
@@ -44,7 +57,7 @@ const styles = StyleSheet.create({
   hitArea: {
     flex: 1,
     minWidth: 80,
-    height: Spacing.four,
+    minHeight: 44,
     justifyContent: 'center',
   },
   track: {

@@ -51,7 +51,7 @@ export function ContinueCard({ item, mediaType, onPress }: ContinueCardProps) {
             <ThemedIcon icon={Play} size={13} color="background" strokeWidth={2.5} />
           </View>
         </View>
-        <ThemedText type="label" numberOfLines={1} style={styles.title}>
+        <ThemedText type="label" numberOfLines={2} style={styles.title}>
           {item.track.title || 'Untitled'}
         </ThemedText>
         <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1} style={styles.subtitle}>
@@ -72,6 +72,7 @@ export function ContinueCard({ item, mediaType, onPress }: ContinueCardProps) {
 
 const styles = StyleSheet.create({
   card: {
+    minWidth: 160,
     width: 160,
   },
   glass: {

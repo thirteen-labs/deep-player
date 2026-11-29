@@ -55,6 +55,12 @@ export function TrackRow({
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={selectionMode ? `Select ${track.title}` : `Play ${track.title}`}
+        accessibilityHint={!selectionMode && active ? 'Now playing' : undefined}
+        accessibilityState={{ selected: selectionMode ? selected : active }}
+        accessibilityActions={onLongPress ? [{ name: 'longpress' }] : undefined}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'longpress') onLongPress?.();
+        }}
         onPress={onPress}
         onLongPress={onLongPress}
         style={styles.main}>
@@ -95,8 +101,7 @@ export function TrackRow({
       {!selectionMode && onMorePress ? (
         <IconButton
           icon={MoreHoriz}
-          accessibilityLabel="Track options"
-          size={36}
+          accessibilityLabel={`More options for ${track.title || track.uri}`}
           iconSize={18}
           variant="plain"
           onPress={onMorePress}

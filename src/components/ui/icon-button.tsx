@@ -1,5 +1,5 @@
 import type { AppIcon } from './themed-icon';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type AccessibilityState, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useLargeControls } from '@/features/settings/hooks/use-accessibility';
 import { useTheme } from '@/hooks/use-theme';
@@ -20,6 +20,8 @@ type IconButtonProps = {
   variant?: IconButtonVariant;
   active?: boolean;
   disabled?: boolean;
+  /** Additional state (busy, expanded, …) merged with disabled/selected. */
+  accessibilityState?: AccessibilityState;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -33,11 +35,12 @@ export function IconButton({
   variant = 'plain',
   active = false,
   disabled = false,
+  accessibilityState,
   style,
 }: IconButtonProps) {
   const theme = useTheme();
   const largeControls = useLargeControls();
-  const effectiveSize = largeControls ? Math.max(size, 56) : size;
+  const effectiveSize = Math.max(size, 44, largeControls ? 56 : 0);
   const background =
     variant === 'primary'
       ? theme.tint
@@ -51,6 +54,7 @@ export function IconButton({
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled, selected: active, ...accessibilityState }}
       disabled={disabled}
       onPress={onPress}
       style={[

@@ -14,6 +14,15 @@ import {
 } from '@/lib/db/schema';
 import { enqueueDbTask } from '@/lib/db/queue';
 import { syncSeriesFolders } from '@/lib/library/series';
+import {
+  clearPlaybackCache,
+  readPlaybackCache,
+  removeCachedPositions,
+  setCachedPosition,
+  touchCachedPosition,
+  writePlaybackCache,
+  type PlaybackCache,
+} from '@/lib/storage/playback-cache';
 
 export type {
   AlbumRow,
@@ -30,6 +39,9 @@ export type {
 type PlaybackStateRow = PlaybackPosition & { lastPlayedAt: number };
 
 let loadInFlight: Promise<void> | null = null;
+
+/** Resume state is mirrored in MMKV so the player can start before SQLite loads. */
+const initialPlaybackCache = readPlaybackCache();
 
 /** Default folders seeded on first run. */
 const SEED_FOLDERS: Folder[] = [
@@ -129,8 +141,12 @@ export const useDbStore = create<DbStore>((set, get) => ({
   playlistTracks: [],
   recentlyPlayed: [],
   hiddenTracks: [],
-  playbackPositions: {},
-  lastPlayedAt: {},
+  playbackPositions: Object.fromEntries(
+    Object.entries(initialPlaybackCache).map(([id, entry]) => [id, entry.positionMs / 1000] as const),
+  ),
+  lastPlayedAt: Object.fromEntries(
+    Object.entries(initialPlaybackCache).map(([id, entry]) => [id, entry.lastPlayedAt] as const),
+  ),
   isLoaded: false,
   error: null,
 
@@ -177,6 +193,19 @@ export const useDbStore = create<DbStore>((set, get) => ({
         // Derived artist and album indexes (used by the Artists and Albums screens).
         const { artists, albums } = deriveLibraryIndexes(tracks);
 
+        // SQLite is the durable source, but a newer MMKV write may not have
+        // reached it yet (progress is throttled), so keep the newer timestamp.
+        const fromDb: PlaybackCache = Object.fromEntries(
+          positions.map((p) => [p.trackId, { positionMs: p.positionMs, lastPlayedAt: p.lastPlayedAt }] as const),
+        );
+        const merged: PlaybackCache = { ...fromDb };
+        for (const [trackId, entry] of Object.entries(readPlaybackCache())) {
+          if (!merged[trackId] || entry.lastPlayedAt > merged[trackId].lastPlayedAt) {
+            merged[trackId] = entry;
+          }
+        }
+        writePlaybackCache(merged);
+
         set({
           folders,
           folderTracks,
@@ -187,13 +216,19 @@ export const useDbStore = create<DbStore>((set, get) => ({
           playlists,
           playlistTracks,
           recentlyPlayed,
-          playbackPositions: Object.fromEntries(positions.map((p) => [p.trackId, p.positionMs / 1000] as const)),
-          lastPlayedAt: Object.fromEntries(positions.map((p) => [p.trackId, p.lastPlayedAt] as const)),
+          playbackPositions: Object.fromEntries(
+            Object.entries(merged).map(([id, entry]) => [id, entry.positionMs / 1000] as const),
+          ),
+          lastPlayedAt: Object.fromEntries(
+            Object.entries(merged).map(([id, entry]) => [id, entry.lastPlayedAt] as const),
+          ),
           isLoaded: true,
           error: null,
         });
       } catch (error) {
-        set({ error: String(error) });
+        // Finish loading even on failure so screens can show an actionable
+        // error/retry state instead of spinning forever.
+        set({ isLoaded: true, error: String(error) });
       }
     });
 
@@ -262,6 +297,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
   setPlaybackPosition: async (trackId, positionSeconds) => {
     const seconds = Number.isFinite(positionSeconds) ? Math.max(0, positionSeconds) : 0;
     const now = Date.now();
+    const positionMs = Math.round(seconds * 1000);
     const db = await getDb();
     await db.runAsync(
       `INSERT INTO playbackState (trackId, positionMs, lastPlayedAt)
@@ -270,9 +306,10 @@ export const useDbStore = create<DbStore>((set, get) => ({
          positionMs = excluded.positionMs,
          lastPlayedAt = excluded.lastPlayedAt`,
       trackId,
-      Math.round(seconds * 1000),
+      positionMs,
       now
     );
+    setCachedPosition(trackId, positionMs, now);
     set((state) => ({
       playbackPositions: { ...state.playbackPositions, [trackId]: seconds },
       lastPlayedAt: { ...state.lastPlayedAt, [trackId]: now },
@@ -383,6 +420,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
       now
     );
     const recentlyPlayed = await fetchRecentlyPlayed(db);
+    touchCachedPosition(trackId, now);
     set((state) => ({
       recentlyPlayed,
       lastPlayedAt: { ...state.lastPlayedAt, [trackId]: now },
@@ -392,6 +430,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
   clearPlaybackHistory: async () => {
     const db = await getDb();
     await db.runAsync('DELETE FROM playbackState');
+    clearPlaybackCache();
     set({ recentlyPlayed: [], playbackPositions: {}, lastPlayedAt: {} });
   },
 
@@ -457,6 +496,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
       await db.runAsync('DELETE FROM folderTracks WHERE trackId = ?', id);
       await db.runAsync('DELETE FROM playbackState WHERE trackId = ?', id);
     }
+    removeCachedPositions(trackIds);
     set((state) => {
       const tracks = state.tracks.filter((t) => !ids.has(t.id));
       return {

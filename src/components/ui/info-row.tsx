@@ -5,6 +5,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { IconSize } from '@/constants/typography';
+import { useFontScale } from '@/stores/font-size-store';
 
 import { PressableScale } from './pressable-scale';
 import { ThemedIcon } from './themed-icon';
@@ -13,6 +14,8 @@ type InfoRowProps = {
   label: string;
   value?: ReactNode;
   subtitle?: string;
+  /** Optional artwork/thumbnail rendered before the label. */
+  leading?: ReactNode;
   icon?: AppIcon;
   iconSize?: number;
   onPress?: () => void;
@@ -26,6 +29,7 @@ export function InfoRow({
   label,
   value,
   subtitle,
+  leading,
   icon,
   iconSize = IconSize.md,
   onPress,
@@ -33,17 +37,20 @@ export function InfoRow({
   valueColor = 'text',
   style,
 }: InfoRowProps) {
+  const fontScale = useFontScale();
+  const lines = fontScale === 'large' || fontScale === 'xlarge' ? 2 : 1;
   const content = (
     <>
+      {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.copy}>
         <View style={styles.labelLine}>
           {icon ? <ThemedIcon icon={icon} size={iconSize} color="textSecondary" /> : null}
-          <ThemedText type="body" numberOfLines={1}>
+          <ThemedText type="body" numberOfLines={lines}>
             {label}
           </ThemedText>
         </View>
         {subtitle ? (
-          <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
+          <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={lines}>
             {subtitle}
           </ThemedText>
         ) : null}
@@ -51,7 +58,7 @@ export function InfoRow({
       {value != null ? (
         <View style={styles.value}>
           {typeof value === 'string' || typeof value === 'number' ? (
-            <ThemedText type="body" themeColor={valueColor} selectable>
+            <ThemedText type="body" themeColor={valueColor} numberOfLines={lines} selectable>
               {String(value)}
             </ThemedText>
           ) : (
@@ -68,6 +75,10 @@ export function InfoRow({
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityActions={onLongPress ? [{ name: 'longpress' }] : undefined}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'longpress') onLongPress?.();
+      }}
       onPress={onPress}
       onLongPress={onLongPress}
       style={rowStyle}>
@@ -80,6 +91,7 @@ export function InfoRow({
 
 const styles = StyleSheet.create({
   row: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -89,6 +101,9 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.one,
     borderRadius: Spacing.two,
     borderCurve: 'continuous',
+  },
+  leading: {
+    flexShrink: 0,
   },
   copy: {
     flexShrink: 1,

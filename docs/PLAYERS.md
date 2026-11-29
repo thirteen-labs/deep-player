@@ -76,9 +76,12 @@ Key behaviors:
 | `expo-video` | `supportsBackgroundPlayback: true` | Video foreground service / iOS background audio. |
 | `expo-video` | `supportsPictureInPicture: true` | PiP on Android and iOS. |
 
-`src/lib/audio/init.ts` configures the audio session at startup
-(`playsInSilentMode`, `shouldPlayInBackground`, `interruptionMode: 'doNotMix'`),
-which is required for lock-screen controls to stay attached to the player.
+`src/lib/audio/init.ts` applies a safe startup audio session before settings hydrate.
+After hydration, `src/features/settings/runtime/settings-runtime.tsx` is the single owner
+of `setAudioModeAsync` and applies user settings (background playback, audio focus,
+ducking, and lock-screen-safe interruption mode). Keep interruption mode compatible
+with lock-screen controls (`doNotMix`/`doNotMixPersistent`) when lock-screen controls
+are active.
 
 ## Keyboard shortcuts (web / desktop)
 

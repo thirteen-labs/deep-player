@@ -1,7 +1,10 @@
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { getTypographyStyles } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
+import { useFontScale } from '@/stores/font-size-store';
 
 export interface SettingTextInputProps {
   title: string;
@@ -9,6 +12,10 @@ export interface SettingTextInputProps {
   value: string;
   onValueChange: (value: string) => void;
   placeholder?: string;
+  /** Format hint announced by screen readers. */
+  hint?: string;
+  /** Inline validation message, announced as an alert. */
+  error?: string;
   disabled?: boolean;
   maxLength?: number;
 }
@@ -20,14 +27,23 @@ export function SettingTextInput({
   value,
   onValueChange,
   placeholder,
+  hint,
+  error,
   disabled,
   maxLength,
 }: SettingTextInputProps) {
   const theme = useTheme();
+  const fontScale = useFontScale();
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
-      <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-      {description ? <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text> : null}
+      <ThemedText type="body" accessibilityRole="header">
+        {title}
+      </ThemedText>
+      {description ? (
+        <ThemedText type="bodySmall" themeColor="textSecondary">
+          {description}
+        </ThemedText>
+      ) : null}
       <TextInput
         value={value}
         editable={!disabled}
@@ -37,9 +53,20 @@ export function SettingTextInput({
         maxLength={maxLength}
         autoCapitalize="none"
         autoCorrect={false}
-        style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+        style={[
+          getTypographyStyles(fontScale).body,
+          styles.input,
+          { color: theme.text, borderColor: theme.border, backgroundColor: theme.background },
+        ]}
         accessibilityLabel={title}
+        accessibilityHint={hint}
+        accessibilityState={{ disabled: !!disabled }}
       />
+      {error ? (
+        <ThemedText type="caption" themeColor="accent" accessibilityRole="alert">
+          {error}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }
@@ -47,7 +74,11 @@ export function SettingTextInput({
 const styles = StyleSheet.create({
   container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.two },
   disabled: { opacity: 0.45 },
-  title: { fontSize: 16, fontWeight: '500' },
-  description: { fontSize: 13, lineHeight: 18 },
-  input: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, fontSize: 15 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    minHeight: 44,
+  },
 });

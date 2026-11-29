@@ -1,7 +1,8 @@
 import Slider from '@react-native-community/slider';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
@@ -38,10 +39,18 @@ export function SettingSlider({
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-        <Text style={[styles.value, { color: theme.textSecondary }]}>{fmt(shown)}</Text>
+        <ThemedText type="body" style={styles.title} accessibilityRole="header">
+          {title}
+        </ThemedText>
+        <ThemedText type="bodySmall" themeColor="textSecondary">
+          {fmt(shown)}
+        </ThemedText>
       </View>
-      {description ? <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text> : null}
+      {description ? (
+        <ThemedText type="bodySmall" themeColor="textSecondary">
+          {description}
+        </ThemedText>
+      ) : null}
       <Slider
         style={styles.slider}
         value={shown}
@@ -58,6 +67,14 @@ export function SettingSlider({
           onValueChange(v);
         }}
         accessibilityLabel={title}
+        accessibilityRole="adjustable"
+        accessibilityValue={{
+          min: minimumValue,
+          max: maximumValue,
+          now: shown,
+          text: fmt(shown),
+        }}
+        accessibilityState={{ disabled: !!disabled }}
       />
     </View>
   );
@@ -67,8 +84,6 @@ const styles = StyleSheet.create({
   container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.one },
   disabled: { opacity: 0.45 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 16, fontWeight: '500', flex: 1 },
-  value: { fontSize: 14, marginLeft: Spacing.two },
-  description: { fontSize: 13, lineHeight: 18 },
-  slider: { width: '100%', height: 40 },
+  title: { flex: 1 },
+  slider: { width: '100%', height: 44 },
 });

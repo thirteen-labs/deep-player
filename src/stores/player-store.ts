@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { preload, type AudioPlayer, type AudioStatus } from 'expo-audio';
 
@@ -30,6 +31,7 @@ export interface PlaybackPreferences {
   playbackHistory: boolean;
   preloadNextMedia: boolean;
   notificationControls: boolean;
+  continueAfterInterruption: boolean;
   /** Remove the lock-screen notification when playback stops. */
   removeNotificationOnStop: boolean;
   notificationOptions: {
@@ -48,6 +50,7 @@ export const DEFAULT_PLAYBACK_PREFERENCES: PlaybackPreferences = {
   playbackHistory: true,
   preloadNextMedia: true,
   notificationControls: true,
+  continueAfterInterruption: false,
   removeNotificationOnStop: true,
   notificationOptions: { showArtwork: true, showControls: true, showProgress: true },
 };
@@ -70,6 +73,15 @@ function clearSleepTimeout() {
 }
 
 let lastTrackId: string | null = null;
+let interruptionPausedBySystem = false;
+let wasPlayingBeforeBackground = false;
+let lastHandledInterruptionReason = '';
+
+function clearInterruptionResumeFlags() {
+  interruptionPausedBySystem = false;
+  wasPlayingBeforeBackground = false;
+  lastHandledInterruptionReason = '';
+}
 
 /** Only write progress to SQLite every few seconds (plus explicit stop/switch events). */
 const PERSIST_INTERVAL_SECONDS = 5;
@@ -111,6 +123,8 @@ export type PlayerStore = {
   /** The track currently assigned to the shared player. */
   track: Track | null;
   isPlaying: boolean;
+  /** True while the audio player is waiting for data. */
+  isBuffering: boolean;
   /** Current position in seconds. */
   currentTime: number;
   /** Duration in seconds. */
@@ -132,6 +146,8 @@ export type PlayerStore = {
   audioPlayer: AudioPlayer | null;
   /** Bumped when a `didJustFinish` auto-advance has been scheduled (guards double-fires). */
   finishSignal: number;
+  /** Last user-facing playback error, or null when playback is healthy. */
+  playbackError: string | null;
   setAudioPlayer: (player: AudioPlayer) => void;
   setSpeed: (rate: number) => void;
   cycleSpeed: () => void;
@@ -156,11 +172,14 @@ export type PlayerStore = {
   toggleShuffle: () => void;
   /** Starts, replaces or clears the sleep timer. */
   setSleepTimer: (timer: SleepTimer | null) => void;
+  /** Clears the current playback error state. */
+  clearPlaybackError: () => void;
   /** Called by the settings bridge whenever a playback preference changes. */
   setPlaybackPreferences: (preferences: Partial<PlaybackPreferences>) => void;
   /** Resolves a pending resume prompt. */
   confirmResume: (resume: boolean) => void;
   syncStatus: (status: AudioStatus) => void;
+  handleAppStateChange: (state: string) => void;
 }
 
 export const usePlayerStore = create<PlayerStore>((set, get) => {
@@ -213,6 +232,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   return {
   track: null,
   isPlaying: false,
+  isBuffering: false,
   currentTime: 0,
   duration: 0,
   volume: 1,
@@ -227,6 +247,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   queueIndex: -1,
   audioPlayer: null,
   finishSignal: 0,
+  playbackError: null,
 
   setAudioPlayer: (audioPlayer) => set({ audioPlayer }),
 
@@ -278,8 +299,45 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     const state = get();
     const update: Partial<PlayerStore> = {};
     if (state.isPlaying !== status.playing) update.isPlaying = status.playing;
+    if (state.isBuffering !== status.isBuffering) update.isBuffering = status.isBuffering;
     if (state.speed !== status.playbackRate) update.speed = status.playbackRate;
     if (status.duration > 0 && state.duration !== status.duration) update.duration = status.duration;
+    if (status.playbackState === 'failed') {
+      if (state.playbackError !== 'Playback failed. Please try again.') {
+        update.playbackError = 'Playback failed. Please try again.';
+      }
+      if (state.isPlaying) update.isPlaying = false;
+      clearInterruptionResumeFlags();
+      deactivateLockScreenOnStop();
+    } else if (state.playbackError && status.playbackState === 'ready') {
+      update.playbackError = null;
+    }
+    const playbackPrefs = state.preferences;
+    if (status.didJustFinish) {
+      interruptionPausedBySystem = false;
+      lastHandledInterruptionReason = '';
+    } else if (
+      status.isBuffering &&
+      status.reasonForWaitingToPlay &&
+      /interruption/i.test(status.reasonForWaitingToPlay)
+    ) {
+      const reason = status.reasonForWaitingToPlay;
+      if (reason !== lastHandledInterruptionReason) {
+        lastHandledInterruptionReason = reason;
+        interruptionPausedBySystem = true;
+        if (!playbackPrefs.continueAfterInterruption && state.isPlaying) {
+          get().pause();
+        } else if (playbackPrefs.continueAfterInterruption) {
+          wasPlayingBeforeBackground = true;
+        }
+      }
+    } else if (interruptionPausedBySystem && status.playing) {
+      interruptionPausedBySystem = false;
+      wasPlayingBeforeBackground = false;
+      lastHandledInterruptionReason = '';
+    } else if (!status.isBuffering) {
+      lastHandledInterruptionReason = '';
+    }
 
     const trackId = state.track?.id ?? null;
     if (status.didJustFinish) resumeGuard = null;
@@ -335,7 +393,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   play: (track) => {
-    const { audioPlayer, preferences } = get();
+    const { audioPlayer, preferences, track: current, currentTime } = get();
+    clearInterruptionResumeFlags();
+    if (current && current.id !== track.id) {
+      persistProgress(current.id, currentTime, true);
+    }
+
     const durationSeconds = track.durationMs / 1000;
     const saved = preferences.rememberPosition
       ? (useDbStore.getState().playbackPositions[track.id] ?? 0)
@@ -354,11 +417,19 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       currentTime: resumeAt,
       duration: durationSeconds,
       pendingResume: askResume ? { track, seconds: saved } : null,
+      playbackError: null,
     });
     activateLockScreen(track);
     preloadUpcoming();
-    audioPlayer?.replace(track.localUri ?? track.uri);
-    if (resumeAt > 0) void audioPlayer?.seekTo(resumeAt);
+    try {
+      audioPlayer?.replace(track.localUri ?? track.uri);
+      if (resumeAt > 0) void audioPlayer?.seekTo(resumeAt);
+    } catch (error) {
+      console.warn('Audio replace failed', error);
+      set({ isPlaying: false, playbackError: 'This track could not be loaded.' });
+      deactivateLockScreenOnStop();
+      return;
+    }
 
     if (askResume) {
       // Wait for the registered prompt before starting playback.
@@ -370,7 +441,13 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       return;
     }
 
-    audioPlayer?.play();
+    try {
+      audioPlayer?.play();
+    } catch (error) {
+      console.warn('Audio play failed', error);
+      set({ isPlaying: false, playbackError: 'Playback could not be started.' });
+      return;
+    }
     recordHistory(track.id);
   },
 
@@ -401,22 +478,32 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   pause: () => {
     const { audioPlayer, track, currentTime } = get();
     persistProgress(track?.id, currentTime, true);
+    clearInterruptionResumeFlags();
     set({ isPlaying: false });
     audioPlayer?.pause();
     deactivateLockScreenOnStop();
   },
 
+  clearPlaybackError: () => set({ playbackError: null }),
+
   togglePlay: () => {
     const { audioPlayer, isPlaying, track, currentTime } = get();
     if (isPlaying) {
       persistProgress(track?.id, currentTime, true);
+      clearInterruptionResumeFlags();
       set({ isPlaying: false });
       audioPlayer?.pause();
       deactivateLockScreenOnStop();
-    } else {
-      set({ isPlaying: true });
-      activateLockScreen(track);
+      return;
+    }
+    clearInterruptionResumeFlags();
+    set({ isPlaying: true, playbackError: null });
+    activateLockScreen(track);
+    try {
       audioPlayer?.play();
+    } catch (error) {
+      console.warn('Audio play failed', error);
+      set({ isPlaying: false, playbackError: 'Playback could not be started.' });
     }
   },
 
@@ -442,11 +529,19 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         isPlaying: true,
         currentTime: 0,
         duration: target.durationMs / 1000,
+        playbackError: null,
       });
       activateLockScreen(target);
       preloadUpcoming();
-      audioPlayer?.replace(target.localUri ?? target.uri);
-      audioPlayer?.play();
+      try {
+        audioPlayer?.replace(target.localUri ?? target.uri);
+        audioPlayer?.play();
+      } catch (error) {
+        console.warn('Audio next failed', error);
+        set({ isPlaying: false, playbackError: 'This track could not be loaded.' });
+        deactivateLockScreenOnStop();
+        return;
+      }
       recordHistory(target.id);
     } else if (repeatMode === 'one') {
       audioPlayer?.seekTo(0);
@@ -477,11 +572,19 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         isPlaying: true,
         currentTime: 0,
         duration: target.durationMs / 1000,
+        playbackError: null,
       });
       activateLockScreen(target);
       preloadUpcoming();
-      audioPlayer?.replace(target.localUri ?? target.uri);
-      audioPlayer?.play();
+      try {
+        audioPlayer?.replace(target.localUri ?? target.uri);
+        audioPlayer?.play();
+      } catch (error) {
+        console.warn('Audio previous failed', error);
+        set({ isPlaying: false, playbackError: 'This track could not be loaded.' });
+        deactivateLockScreenOnStop();
+        return;
+      }
       recordHistory(target.id);
     } else {
       audioPlayer?.seekTo(0);
@@ -535,10 +638,11 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   removeFromQueue: (index) => {
-    const { audioPlayer, queue, queueIndex, isPlaying } = get();
+    const { audioPlayer, queue, queueIndex, isPlaying, track, currentTime } = get();
     if (index < 0 || index >= queue.length) return;
     const wasCurrent = index === queueIndex;
     const nextTrack = queue[index + 1];
+    if (wasCurrent) persistProgress(track?.id, currentTime, true);
     set((s) => ({
       queue: s.queue.filter((_, i) => i !== index),
       queueIndex: s.queueIndex > index ? s.queueIndex - 1 : s.queueIndex,
@@ -552,12 +656,26 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
           isPlaying,
           currentTime: 0,
           duration: nextTrack.durationMs / 1000,
+          playbackError: null,
         });
-        audioPlayer?.replace(nextTrack.localUri ?? nextTrack.uri);
-        if (isPlaying) audioPlayer?.play();
+        try {
+          audioPlayer?.replace(nextTrack.localUri ?? nextTrack.uri);
+          if (isPlaying) audioPlayer?.play();
+        } catch (error) {
+          console.warn('Audio queue replace failed', error);
+          set({ isPlaying: false, playbackError: 'This track could not be loaded.' });
+        }
       } else {
-        set({ track: null, queueIndex: -1, isPlaying: false, currentTime: 0, duration: 0 });
+        set({
+          track: null,
+          queueIndex: -1,
+          isPlaying: false,
+          currentTime: 0,
+          duration: 0,
+          playbackError: null,
+        });
         audioPlayer?.pause();
+        deactivateLockScreenOnStop();
       }
     }
   },
@@ -589,8 +707,18 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     const { audioPlayer, track, currentTime } = get();
     persistProgress(track?.id, currentTime, true);
     resumeGuard = null;
+    clearInterruptionResumeFlags();
     audioPlayer?.pause();
-    set({ queue: [], queueIndex: -1, track: null, isPlaying: false, currentTime: 0, duration: 0 });
+    deactivateLockScreenOnStop();
+    set({
+      queue: [],
+      queueIndex: -1,
+      track: null,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      playbackError: null,
+    });
   },
 
   toggleRepeat: () =>
@@ -647,6 +775,29 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       activateLockScreen(get().track);
     }
   },
+
+  handleAppStateChange: (appState) => {
+    const state = get();
+    if (appState === 'active') {
+      if (wasPlayingBeforeBackground && !state.isPlaying && state.track) {
+        if (state.preferences.continueAfterInterruption) {
+          try {
+            state.audioPlayer?.play();
+            set({ isPlaying: true, playbackError: null });
+            wasPlayingBeforeBackground = false;
+          } catch (error) {
+            console.warn('Audio resume after foreground failed', error);
+          }
+        } else {
+          wasPlayingBeforeBackground = false;
+        }
+      }
+      return;
+    }
+    if (appState === 'background' || appState === 'inactive') {
+      if (state.track) persistProgress(state.track.id, state.currentTime, true);
+    }
+  },
   };
 });
 
@@ -655,6 +806,7 @@ export function usePlayer() {
   const { player, status } = useAppAudio();
   const setAudioPlayer = usePlayerStore((s) => s.setAudioPlayer);
   const syncStatus = usePlayerStore((s) => s.syncStatus);
+  const handleAppStateChange = usePlayerStore((s) => s.handleAppStateChange);
 
   useEffect(() => {
     setAudioPlayer(player);
@@ -663,6 +815,11 @@ export function usePlayer() {
   useEffect(() => {
     syncStatus(status);
   }, [status, syncStatus]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    return () => subscription.remove();
+  }, [handleAppStateChange]);
 
   return usePlayerStore();
 }

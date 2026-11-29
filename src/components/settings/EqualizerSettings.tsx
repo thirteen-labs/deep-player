@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useSetting } from '@/features/settings/hooks/use-setting';
 import { useSettingCapability } from '@/features/settings/hooks/use-setting-capability';
 import {
@@ -12,7 +13,6 @@ import {
   EQUALIZER_PRESET_OPTIONS,
 } from '@/features/settings/ui/equalizer-presets';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 import { SettingInfo } from './SettingInfo';
 import { SettingSelector, type SettingSelectorOption } from './SettingSelector';
@@ -21,7 +21,6 @@ import { SettingsSection } from './SettingsSection';
 
 /** Dedicated 10-band equalizer configuration (spec §4.5). */
 export function EqualizerSettings() {
-  const theme = useTheme();
   const capability = useSettingCapability('audio.equalizerEnabled');
   const [enabled] = useSetting<boolean>('audio.equalizerEnabled');
   const [preset, setPreset] = useSetting<string>('audio.equalizerPreset');
@@ -73,9 +72,9 @@ export function EqualizerSettings() {
             />
           ))}
         </View>
-        <Text style={[styles.hint, { color: theme.textSecondary }]}>
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.hint}>
           Changing a band switches the preset to Custom. Durations and effects are applied immediately.
-        </Text>
+        </ThemedText>
       </SettingsSection>
     </>
   );
@@ -83,5 +82,5 @@ export function EqualizerSettings() {
 
 const styles = StyleSheet.create({
   bandList: { gap: Spacing.one },
-  hint: { fontSize: 12, lineHeight: 17, paddingHorizontal: Spacing.three, paddingTop: Spacing.two },
+  hint: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two },
 });

@@ -59,7 +59,7 @@ export function AppIconPicker() {
     <GlassView style={styles.container}>
       <ThemedText type="callout">App icon</ThemedText>
 
-      <View style={styles.grid}>
+      <View accessible accessibilityRole="radiogroup" accessibilityLabel="App icon" style={styles.grid}>
         {OPTIONS.map((option) => {
           const selected = activeIcon === option.name;
           const busy = busyIcon === (option.name ?? 'default');
@@ -68,7 +68,7 @@ export function AppIconPicker() {
             <Pressable
               key={option.name ?? 'default'}
               accessibilityRole="radio"
-              accessibilityState={{ selected, disabled: busyIcon !== null }}
+              accessibilityState={{ checked: selected, disabled: busyIcon !== null }}
               accessibilityLabel={`${option.label} app icon`}
               disabled={busyIcon !== null}
               onPress={() => void selectIcon(option.name)}
@@ -97,7 +97,7 @@ export function AppIconPicker() {
               <ThemedText
                 type={selected ? 'label' : 'bodySmall'}
                 themeColor={selected ? 'text' : 'textSecondary'}
-                numberOfLines={1}
+                numberOfLines={2}
                 style={styles.label}>
                 {option.label}
               </ThemedText>

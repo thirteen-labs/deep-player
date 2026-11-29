@@ -1,7 +1,10 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { useTheme } from '@/hooks/use-theme';
+import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { getTypographyStyles } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
+import { useFontScale } from '@/stores/font-size-store';
 
 export interface SettingsSearchBarProps {
   value?: string;
@@ -19,35 +22,58 @@ export function SettingsSearchBar({
   editable = true,
 }: SettingsSearchBarProps) {
   const theme = useTheme();
-  const inner = (
+  const fontScale = useFontScale();
+  const icon = (
+    <Text importantForAccessibility="no" style={[styles.icon, { color: theme.textSecondary }]}>
+      ⌕
+    </Text>
+  );
+  const clearButton = value ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Clear search"
+      onPress={() => onChangeText?.('')}
+      hitSlop={8}
+      style={styles.clear}>
+      <Text importantForAccessibility="no" style={[styles.icon, { color: theme.textSecondary }]}>
+        ✕
+      </Text>
+    </Pressable>
+  ) : null;
+
+  // Navigation triggers must not wrap an editable TextInput: nested controls
+  // create duplicate focus stops and conflicting screen-reader actions.
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Search settings"
+        onPress={onPress}
+        style={[styles.bar, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+        {icon}
+        <ThemedText type="body" themeColor="textSecondary" style={styles.input}>
+          {placeholder}
+        </ThemedText>
+      </Pressable>
+    );
+  }
+
+  return (
     <View style={[styles.bar, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-      <Text style={[styles.icon, { color: theme.textSecondary }]}>⌕</Text>
+      {icon}
       <TextInput
         value={value}
         onChangeText={onChangeText}
         editable={editable}
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
-        style={[styles.input, { color: theme.text }]}
+        style={[getTypographyStyles(fontScale).body, styles.input, { color: theme.text }]}
         returnKeyType="search"
         accessibilityLabel="Search settings"
       />
-      {value ? (
-        <Pressable accessibilityLabel="Clear search" onPress={() => onChangeText?.('')} hitSlop={8}>
-          <Text style={{ color: theme.textSecondary }}>✕</Text>
-        </Pressable>
-      ) : null}
+      {clearButton}
     </View>
   );
-
-  if (onPress) {
-    return (
-      <Pressable accessibilityRole="button" onPress={onPress}>
-        {inner}
-      </Pressable>
-    );
-  }
-  return inner;
 }
 
 const styles = StyleSheet.create({
@@ -57,9 +83,11 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
+    minHeight: 44,
   },
   icon: { fontSize: 18 },
-  input: { flex: 1, fontSize: 15, padding: 0 },
+  input: { flex: 1, padding: 0 },
+  clear: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

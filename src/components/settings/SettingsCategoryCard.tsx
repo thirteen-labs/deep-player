@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
@@ -17,7 +18,8 @@ export function SettingsCategoryCard({ title, description, value, icon, onPress 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={description ? `${title}, ${description}` : title}
+      accessibilityValue={value ? { text: value } : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
@@ -27,16 +29,20 @@ export function SettingsCategoryCard({ title, description, value, icon, onPress 
       {icon ? <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>{icon}</View> : null}
       <View style={styles.labels}>
         <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+          <ThemedText type="body" style={styles.title}>
             {title}
-          </Text>
+          </ThemedText>
           {value ? (
-            <Text style={[styles.value, { color: theme.textSecondary }]} numberOfLines={1}>
+            <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.value}>
               {value}
-            </Text>
+            </ThemedText>
           ) : null}
         </View>
-        {description ? <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text> : null}
+        {description ? (
+          <ThemedText type="bodySmall" themeColor="textSecondary">
+            {description}
+          </ThemedText>
+        ) : null}
       </View>
       <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
     </Pressable>
@@ -45,6 +51,7 @@ export function SettingsCategoryCard({ title, description, value, icon, onPress 
 
 const styles = StyleSheet.create({
   card: {
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
@@ -56,8 +63,7 @@ const styles = StyleSheet.create({
   icon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   labels: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  title: { fontSize: 16, fontWeight: '600', flex: 1 },
-  value: { fontSize: 13 },
-  description: { fontSize: 13, lineHeight: 18 },
+  title: { flexShrink: 1 },
+  value: { flexShrink: 1 },
   chevron: { fontSize: 20 },
 });

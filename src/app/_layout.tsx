@@ -66,10 +66,11 @@ export default function RootLayout() {
   }, [theme]);
 
   useEffect(() => {
+    if (settingsHydrated) return;
     void initAudioSession().catch((error) => {
       console.warn('Audio session init failed', error);
     });
-  }, []);
+  }, [settingsHydrated]);
 
   useEffect(() => {
     if (!THEME_CONFIG.settings.applyToSystemBars) return;

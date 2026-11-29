@@ -144,13 +144,14 @@ export function SettingControl({ id, focused, focusedRef }: SettingControlProps)
         );
 
       case 'action':
+        // No handler is wired for generic action entries yet. Render a clearly
+        // disabled row instead of an interactive control that does nothing.
         return (
           <SettingRow
             title={entry.title}
             description={describedDescription}
-            disabled={!supported}
-            disabledReason={supported ? undefined : capability.reason}
-            onPress={() => undefined}
+            disabled
+            disabledReason={supported ? 'Not available on this device.' : capability.reason}
           />
         );
 
@@ -161,12 +162,14 @@ export function SettingControl({ id, focused, focusedRef }: SettingControlProps)
 
   if (!control) return null;
   return (
-    <View ref={focused ? focusedRef : undefined} style={[focused && styles.focused, { borderColor: theme.accent }]}>
+    <View
+      ref={focused ? focusedRef : undefined}
+      style={[styles.highlightFrame, { borderColor: focused ? theme.accent : 'transparent' }]}>
       {control}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  focused: { borderWidth: 1, borderRadius: 12, marginHorizontal: Spacing.one },
+  highlightFrame: { borderWidth: 1, borderRadius: 12, marginHorizontal: Spacing.one },
 });

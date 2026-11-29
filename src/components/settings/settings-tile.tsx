@@ -29,7 +29,7 @@ export function SettingsTile({ label, icon, onPress, style }: SettingsTileProps)
         <View style={[styles.iconBadge, { backgroundColor: withAlpha(theme.tint, 0.16) }]}>
           <ThemedIcon icon={icon} size={IconSize.xl} color="tint" />
         </View>
-        <ThemedText type="label" numberOfLines={1} style={styles.label}>
+        <ThemedText type="label" numberOfLines={2} style={styles.label}>
           {label}
         </ThemedText>
         <ThemedIcon icon={NavArrowRight} size={IconSize.md} color="textSecondary" />
@@ -62,5 +62,6 @@ const styles = StyleSheet.create({
   },
   label: {
     flex: 1,
+    flexShrink: 1,
   },
 });

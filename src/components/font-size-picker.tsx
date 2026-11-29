@@ -14,6 +14,7 @@ export function FontSizePicker() {
   return (
     <SectionCard title="Font size" subtitle="Scales text across the app">
       <SegmentedControl
+        accessibilityLabel="Font size"
         options={FONT_SCALE_OPTIONS}
         value={fontScale}
         onValueChange={(step: FontScale) => {

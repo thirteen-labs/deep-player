@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { CollectionTile, IconButton, MediaArtwork } from '@/components/ui';
 import type { CollectionItem } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAdaptiveColumns } from '@/features/media-lists/hooks';
 import { useLayoutStore } from '@/stores/layout-store';
 import type { Track } from '@/lib/db/schema';
 import { formatTime } from '@/utils/format';
@@ -15,11 +16,15 @@ type VideoListProps = {
   positions: Record<string, number>;
   onPress: (track: Track) => void;
   onFavorite?: (track: Track) => void;
+  /** Override the global Appearance layout with a per-list preference. */
+  layout?: 'grid' | 'list';
 };
 
 /** Shared video list used by the Videos tab and video folders. */
-export function VideoList({ videos, positions, onPress, onFavorite }: VideoListProps) {
-  const isGrid = useLayoutStore((s) => s.listLayout) === 'grid';
+export function VideoList({ videos, positions, onPress, onFavorite, layout }: VideoListProps) {
+  const globalLayout = useLayoutStore((s) => s.listLayout);
+  const isGrid = (layout ?? globalLayout) === 'grid';
+  const columns = useAdaptiveColumns(2);
 
   if (isGrid) {
     const items: CollectionItem[] = videos.map((track) => ({
@@ -29,13 +34,15 @@ export function VideoList({ videos, positions, onPress, onFavorite }: VideoListP
       icon: MediaVideo,
       artworkUri: track.artworkUri,
       onPress: () => onPress(track),
+      onFavorite: onFavorite ? () => onFavorite(track) : undefined,
+      favorite: track.favorite,
     }));
 
     return (
       <FlashList
         data={items}
         keyExtractor={(item) => item.key}
-        numColumns={2}
+        numColumns={columns}
         renderItem={({ item }) => <CollectionTile item={item} />}
       />
     );
@@ -81,7 +88,7 @@ function VideoRow({
         style={styles.content}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Play ${track.title}`}>
+        accessibilityLabel={`Play ${track.title || track.uri}`}>
         <MediaArtwork uri={track.artworkUri} size={44} radius={Spacing.two} fallbackIcon={MediaVideo} />
         <View style={styles.copy}>
           <ThemedText type="label" numberOfLines={1}>
@@ -94,7 +101,7 @@ function VideoRow({
       </Pressable>
       <IconButton
         icon={Play}
-        accessibilityLabel={`Play ${track.title}`}
+        accessibilityLabel={`Play ${track.title || track.uri}`}
         size={36}
         iconSize={18}
         variant="plain"
@@ -103,7 +110,7 @@ function VideoRow({
       {onFavorite ? (
         <IconButton
           icon={Heart}
-          accessibilityLabel="Favorite"
+          accessibilityLabel={`Favorite ${track.title || track.uri}`}
           size={36}
           iconSize={18}
           variant="plain"

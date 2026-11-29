@@ -98,10 +98,10 @@ export const SETTINGS_REGISTRY: SettingSearchEntry[] = [
   e('playback.audioFocus', 'Audio focus', 'Audio focus behavior.', PB, SETTINGS_ROUTES.playbackInterruptions, 'enum', ['focus', 'automatic', 'strict']),
 
   /* ---- 4.2 Interruptions and background ---- */
-  e('playback.continueAfterInterruption', 'Continue after interruption', 'Resume after an interruption ends.', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['interruption', 'resume']),
-  e('playback.pauseOnHeadphoneDisconnect', 'Pause on headphone disconnect', 'Pause when headphones are removed.', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['headphones', 'disconnect', 'pause']),
-  e('playback.resumeOnHeadphoneConnect', 'Resume on headphone connect', 'Resume when headphones are connected.', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['headphones', 'connect', 'resume']),
-  e('playback.pauseOnCall', 'Pause on call', 'Pause during phone calls.', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['call', 'pause']),
+  e('playback.continueAfterInterruption', 'Continue after interruption', 'Best-effort resume after interruption/app foreground changes.', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['interruption', 'resume']),
+  e('playback.pauseOnHeadphoneDisconnect', 'Pause on headphone disconnect', 'Pause when headphones are removed (requires native event support).', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['headphones', 'disconnect', 'pause']),
+  e('playback.resumeOnHeadphoneConnect', 'Resume on headphone connect', 'Resume when headphones are connected (requires native event support).', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['headphones', 'connect', 'resume']),
+  e('playback.pauseOnCall', 'Pause on call', 'Pause during phone calls (requires native event support).', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['call', 'pause']),
   e('playback.duckOnInterruption', 'Duck on interruption', 'Lower volume during interruptions.', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['duck', 'volume', 'interruption']),
   e('playback.backgroundAudio', 'Background audio', 'Keep audio playing in the background.', PB, SETTINGS_ROUTES.playbackBackground, 'boolean', ['background', 'audio']),
   e('playback.backgroundVideoAudio', 'Background video audio', 'Play a video’s audio in the background.', PB, SETTINGS_ROUTES.playbackBackground, 'boolean', ['background', 'video', 'audio']),

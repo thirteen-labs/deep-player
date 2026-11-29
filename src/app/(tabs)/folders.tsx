@@ -60,6 +60,8 @@ export default function FoldersScreen() {
         subtitle="Videos grouped by series name"
         folders={smartFolders}
         counts={folderCounts}
+        tracks={tracks}
+        folderTracks={folderTracks}
         unit="videos"
         isLoading={!isLoaded}
         emptyMessage="No smart folders yet"

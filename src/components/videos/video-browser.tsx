@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { Check, MediaVideo, MoreHoriz, Play } from 'iconoir-react-native';
+import { Check, CheckCircle, MediaVideo, MoreHoriz, Play, Xmark } from 'iconoir-react-native';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -139,12 +139,21 @@ export function VideoBrowser({
         filterActive={filterActive}
         resultCount={state ? undefined : total}
         action={
-          <AppButton
-            label={layout === 'grid' ? 'List' : 'Grid'}
-            variant="ghost"
-            size="small"
-            onPress={() => setLayout(layout === 'grid' ? 'list' : 'grid', preference.columns)}
-          />
+          <View style={styles.toolbarActions}>
+            <AppButton
+              label={selection.selectionMode ? 'Cancel' : 'Select'}
+              icon={selection.selectionMode ? Xmark : CheckCircle}
+              variant="ghost"
+              size="small"
+              onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
+            />
+            <AppButton
+              label={layout === 'grid' ? 'List' : 'Grid'}
+              variant="ghost"
+              size="small"
+              onPress={() => setLayout(layout === 'grid' ? 'list' : 'grid', preference.columns)}
+            />
+          </View>
         }
       />
 
@@ -155,6 +164,7 @@ export function VideoBrowser({
           onSelectAll={selection.selectAll}
           onClear={selection.clear}
           onPlay={playSelected}
+          playLabel="Play first"
           onDelete={confirmDelete}
         />
       ) : null}
@@ -312,7 +322,12 @@ function VideoTile({
       <View style={styles.tile}>
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={`${selectionMode ? 'Select' : 'Play'} ${track.title}`}
+          accessibilityLabel={`${selectionMode ? 'Select' : 'Play'} ${track.title || track.uri}`}
+          accessibilityState={{ selected: selectionMode && selected }}
+          accessibilityActions={[{ name: 'longpress' }]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === 'longpress') onLongPress();
+          }}
           onPress={onPress}
           onLongPress={onLongPress}
           style={styles.tileMain}>
@@ -343,7 +358,7 @@ function VideoTile({
         {!selectionMode ? (
           <IconButton
             icon={MoreHoriz}
-            accessibilityLabel="Video options"
+            accessibilityLabel={`More options for ${track.title || track.uri}`}
             size={32}
             iconSize={16}
             variant="plain"
@@ -386,7 +401,12 @@ function VideoRow({
       ]}>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`${selectionMode ? 'Select' : 'Play'} ${track.title}`}
+        accessibilityLabel={`${selectionMode ? 'Select' : 'Play'} ${track.title || track.uri}`}
+        accessibilityState={{ selected: selectionMode && selected }}
+        accessibilityActions={[{ name: 'longpress' }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'longpress') onLongPress();
+        }}
         onPress={onPress}
         onLongPress={onLongPress}
         style={styles.rowMain}>
@@ -420,7 +440,7 @@ function VideoRow({
       {!selectionMode ? (
         <IconButton
           icon={Play}
-          accessibilityLabel={`Play ${track.title}`}
+          accessibilityLabel={`Play ${track.title || track.uri}`}
           size={36}
           iconSize={18}
           variant="plain"
@@ -430,7 +450,7 @@ function VideoRow({
       {!selectionMode ? (
         <IconButton
           icon={MoreHoriz}
-          accessibilityLabel="Video options"
+          accessibilityLabel={`More options for ${track.title || track.uri}`}
           size={36}
           iconSize={18}
           variant="plain"
@@ -444,6 +464,11 @@ function VideoRow({
 const styles = StyleSheet.create({
   container: {
     gap: Spacing.two,
+  },
+  toolbarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
   },
   list: {
     minHeight: 200,

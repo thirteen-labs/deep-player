@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { TrackCollection } from '@/components/library/track-collection';
-import { EmptyState, LoadingState, Screen, SectionCard, TopBar } from '@/components/ui';
+import { AppButton, EmptyState, LoadingState, Screen, SectionCard, TopBar } from '@/components/ui';
 import { VideoList } from '@/components/videos/video-list';
 import { Spacing } from '@/constants/theme';
 import { sortConfigToTrackSortKey } from '@/features/media-lists/adapters';
-import { useLegacySortBridge, useMediaSort } from '@/features/media-lists/hooks';
+import { useLegacySortBridge, useMediaLayout, useMediaSort } from '@/features/media-lists/hooks';
 import { useDbStore } from '@/lib/db/store';
 import { resolveFolderTracks } from '@/utils/folder-tracks';
 import { sortTracks } from '@/utils/track-sorting';
@@ -17,6 +18,7 @@ export default function FolderDetailScreen() {
   const folderId = String(id ?? '');
   const load = useDbStore((s) => s.load);
   const isLoaded = useDbStore((s) => s.isLoaded);
+  const error = useDbStore((s) => s.error);
   const folders = useDbStore((s) => s.folders);
   const tracks = useDbStore((s) => s.tracks);
   const folderTracks = useDbStore((s) => s.folderTracks);
@@ -35,6 +37,7 @@ export default function FolderDetailScreen() {
   const listKey = `${sortSection}:folder:${folderId}`;
   useLegacySortBridge(listKey, sortSection);
   const { sort } = useMediaSort(listKey, sortSection);
+  const { layout, setLayout, preference } = useMediaLayout(listKey, 'video');
   const sortedContents = useMemo(
     () => sortTracks(contents, sortConfigToTrackSortKey(sort)),
     [contents, sort],
@@ -48,9 +51,21 @@ export default function FolderDetailScreen() {
     );
   }
 
+  if (error) {
+    return (
+      <Screen header={<TopBar title="Folder" showBack />}>
+        <EmptyState
+          message="Library unavailable"
+          description={error}
+          action={<AppButton label="Retry" onPress={() => void load()} />}
+        />
+      </Screen>
+    );
+  }
+
   if (!folder) {
     return (
-      <Screen header={<TopBar title="Folder" />}>
+      <Screen header={<TopBar title="Folder" showBack />}>
         <EmptyState message="Folder not found" description="It may have been removed after a library scan." />
       </Screen>
     );
@@ -58,7 +73,17 @@ export default function FolderDetailScreen() {
 
   if (folder.mediaType === 'video') {
     return (
-      <Screen fullWidth header={<TopBar title={folder.name} showUniversalSort showNotifications={false} />}>
+      <Screen
+        fullWidth
+        header={<TopBar title={folder.name} showBack showUniversalSort showNotifications={false} />}>
+        <View style={styles.layoutToggle}>
+          <AppButton
+            label={layout === 'grid' ? 'List' : 'Grid'}
+            variant="ghost"
+            size="small"
+            onPress={() => setLayout(layout === 'grid' ? 'list' : 'grid', preference.columns)}
+          />
+        </View>
         <SectionCard
           title={folder.name}
           subtitle={`${sortedContents.length} videos`}
@@ -68,6 +93,7 @@ export default function FolderDetailScreen() {
           <VideoList
             videos={sortedContents}
             positions={positions}
+            layout={layout}
             onPress={(track) => router.push(`/videos/${encodeURIComponent(track.id)}`)}
           />
         </SectionCard>
@@ -86,3 +112,10 @@ export default function FolderDetailScreen() {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  layoutToggle: {
+    alignItems: 'flex-end',
+    paddingHorizontal: Spacing.half,
+  },
+});

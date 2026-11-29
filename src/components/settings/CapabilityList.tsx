@@ -1,9 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
 import type { CapabilityKey } from '@/features/settings/capabilities/capability.types';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 import { SettingDivider } from './SettingDivider';
 
@@ -36,7 +36,6 @@ const CAPABILITIES: { key: CapabilityKey; label: string }[] = [
 
 /** Read-only view of capability reporting for advanced/engine screens. */
 export function CapabilityList() {
-  const theme = useTheme();
   const capabilities = useCapabilityStore((s) => s.capabilities);
 
   return (
@@ -49,10 +48,12 @@ export function CapabilityList() {
           <View key={item.key}>
             {index > 0 ? <SettingDivider /> : null}
             <View style={styles.row}>
-              <Text style={[styles.label, { color: theme.text }]}>{item.label}</Text>
-              <Text style={[styles.value, { color: supported ? theme.accent : theme.textSecondary }]}>
+              <ThemedText type="bodySmall" style={styles.label}>
+                {item.label}
+              </ThemedText>
+              <ThemedText type="bodySmall" themeColor={supported ? 'accent' : 'textSecondary'} style={styles.value}>
                 {supported ? 'Supported' : 'Unavailable'}
-              </Text>
+              </ThemedText>
             </View>
           </View>
         );
@@ -64,6 +65,6 @@ export function CapabilityList() {
 const styles = StyleSheet.create({
   container: { paddingHorizontal: Spacing.three },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
-  label: { fontSize: 14, flex: 1 },
-  value: { fontSize: 13, fontWeight: '600' },
+  label: { flex: 1 },
+  value: { flexShrink: 0 },
 });

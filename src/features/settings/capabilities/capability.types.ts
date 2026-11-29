@@ -12,6 +12,7 @@ export interface PlayerCapabilities {
     replayGain: boolean;
     volumeNormalization: boolean;
     audioEffects: boolean;
+    interruptionHandling: boolean;
   };
 
   video: {
@@ -110,6 +111,11 @@ export const SETTING_CAPABILITY_MAP: Partial<Record<string, CapabilityKey>> = {
   'notifications.showProgress': 'system.mediaNotifications',
   'playback.stopWhenTaskRemoved': 'system.foregroundService',
   'notifications.persistent': 'system.foregroundService',
+  // interruptions: continueAfterInterruption is best-effort via status/app-state.
+  // Specific headset/call toggles remain gated until dedicated JS events exist.
+  'playback.pauseOnHeadphoneDisconnect': 'audio.interruptionHandling',
+  'playback.resumeOnHeadphoneConnect': 'audio.interruptionHandling',
+  'playback.pauseOnCall': 'audio.interruptionHandling',
   'privacy.hidePrivateFolders': 'system.privateFolders',
   'accessibility.subtitleAccessibility': 'video.subtitleStyling',
   // folders / storage

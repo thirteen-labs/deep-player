@@ -13,8 +13,17 @@ import {
 import type { CollectionItem } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useDbStore } from '@/lib/db/store';
+import type { Track } from '@/lib/db/schema';
 
 type LibraryRow = CollectionItem;
+
+/** Uses a member track's cover as the image for an album/artist/playlist row. */
+function firstArtwork(tracks: Track[]): string | null {
+  for (const track of tracks) {
+    if (track.artworkUri) return track.artworkUri;
+  }
+  return null;
+}
 
 type RowListProps = {
   rows: LibraryRow[];
@@ -37,24 +46,31 @@ function LibraryRowList({ rows, isLoading, emptyMessage, emptyDescription }: Row
 /** Albums section of the Music page. */
 export function AlbumList() {
   const albums = useDbStore((s) => s.albums);
+  const tracks = useDbStore((s) => s.tracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
 
   const rows = useMemo<LibraryRow[]>(
     () =>
       albums.map((album) => {
         const title = album.title || 'Untitled album';
+        const artist = album.artist || '';
         return {
           key: `${album.artist || '_'}/${title}`,
           label: title,
           subtitle: album.artist || undefined,
           icon: Album,
+          artworkUri: firstArtwork(
+            tracks.filter(
+              (track) => track.album === title && (track.artist || track.albumArtist) === artist,
+            ),
+          ),
           onPress: () =>
             router.push(
               `/albums/${encodeURIComponent(album.artist || '_')}/${encodeURIComponent(title)}`,
             ),
         };
       }),
-    [albums],
+    [albums, tracks],
   );
 
   return (
@@ -72,6 +88,7 @@ export function AlbumList() {
 /** Artists section of the Music page. */
 export function ArtistList() {
   const artists = useDbStore((s) => s.artists);
+  const tracks = useDbStore((s) => s.tracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
 
   const rows = useMemo<LibraryRow[]>(
@@ -80,9 +97,12 @@ export function ArtistList() {
         key: artist,
         label: artist,
         icon: User,
+        artworkUri: firstArtwork(
+          tracks.filter((track) => (track.artist || track.albumArtist) === artist),
+        ),
         onPress: () => router.push(`/artists/${encodeURIComponent(artist)}`),
       })),
-    [artists],
+    [artists, tracks],
   );
 
   return (
@@ -101,6 +121,7 @@ export function ArtistList() {
 export function PlaylistList() {
   const playlists = useDbStore((s) => s.playlists);
   const playlistTracks = useDbStore((s) => s.playlistTracks);
+  const tracks = useDbStore((s) => s.tracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
   const createPlaylist = useDbStore((s) => s.createPlaylist);
   const [isNaming, setIsNaming] = useState(false);
@@ -113,6 +134,8 @@ export function PlaylistList() {
     return counts;
   }, [playlistTracks]);
 
+  const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
+
   const rows = useMemo<LibraryRow[]>(
     () =>
       playlists.map((playlist) => ({
@@ -120,9 +143,15 @@ export function PlaylistList() {
         label: playlist.name,
         value: `${trackCounts.get(playlist.id) ?? 0} tracks`,
         icon: Playlist,
+        artworkUri: firstArtwork(
+          playlistTracks
+            .filter((row) => row.playlistId === playlist.id)
+            .map((row) => trackById.get(row.trackId))
+            .filter((track): track is Track => Boolean(track)),
+        ),
         onPress: () => router.push(`/playlists/${playlist.id}`),
       })),
-    [playlists, trackCounts],
+    [playlists, playlistTracks, trackById, trackCounts],
   );
 
   return (

@@ -48,7 +48,9 @@ export function SettingSwitch({
           disabled={isDisabled}
           trackColor={{ false: theme.border, true: theme.accent }}
           thumbColor={theme.text}
+          accessibilityRole="switch"
           accessibilityLabel={title}
+          accessibilityState={{ checked: value && supported, disabled: isDisabled }}
         />
       }
     />

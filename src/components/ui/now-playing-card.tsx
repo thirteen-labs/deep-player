@@ -5,9 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { ThemeOverrideProvider } from '@/components/theme-override';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useArtworkPalette } from '@/hooks/use-artwork-palette';
 import { useTheme } from '@/hooks/use-theme';
 import { usePlayerStore } from '@/stores/player-store';
+import { formatTime } from '@/utils/format';
 
 import { EmptyState } from './empty-state';
 import { GlassView } from './glass-view';
@@ -28,7 +30,8 @@ export function NowPlayingCard() {
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const next = usePlayerStore((s) => s.next);
   const theme = useTheme();
-  const artworkPalette = useArtworkPalette(track?.artworkUri);
+  const showArtwork = useSettingsStore((s) => s.settings.player.showArtwork);
+  const artworkPalette = useArtworkPalette(showArtwork ? track?.artworkUri : null);
   const cardTheme = artworkPalette ?? theme;
 
   if (!track) {
@@ -57,7 +60,12 @@ export function NowPlayingCard() {
             onPress={() => router.push('/player')}
             style={styles.info}
           >
-            <MediaArtwork uri={track.artworkUri} size={54} radius={Spacing.two} />
+            <MediaArtwork
+              uri={showArtwork ? track.artworkUri : null}
+              size={54}
+              radius={Spacing.two}
+              shape="player"
+            />
             <View style={styles.copy}>
               <ThemedText type="label" numberOfLines={1}>
                 {track.title || track.uri}
@@ -72,19 +80,27 @@ export function NowPlayingCard() {
             icon={isPlaying ? Pause : Play}
             accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
             variant="secondary"
-            size={40}
             iconSize={18}
             onPress={togglePlay}
           />
           <IconButton
             icon={SkipNext}
             accessibilityLabel="Next track"
-            size={40}
             iconSize={18}
             onPress={next}
           />
         </View>
-        <View style={[styles.progressTrack, { backgroundColor: cardTheme.backgroundSelected }]}>
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Playback progress"
+          accessibilityValue={{
+            min: 0,
+            max: Math.round(duration),
+            now: Math.round(currentTime),
+            text: `${formatTime(currentTime)} of ${formatTime(duration)}`,
+          }}
+          style={[styles.progressTrack, { backgroundColor: cardTheme.backgroundSelected }]}>
           <View
             style={[
               styles.progressFill,

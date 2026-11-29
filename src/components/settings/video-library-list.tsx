@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { MediaVideo } from 'iconoir-react-native';
 import { useEffect } from 'react';
 
-import { EmptyState, LoadingState, Screen, SectionCard, TopBar } from '@/components/ui';
+import { AppButton, EmptyState, LoadingState, Screen, SectionCard, TopBar } from '@/components/ui';
 import type { Track } from '@/lib/db/schema';
 import { useDbStore } from '@/lib/db/store';
 import { VideoList } from '@/components/videos/video-list';
@@ -17,6 +17,7 @@ type VideoLibraryListProps = {
 export function VideoLibraryList({ title, videos, emptyMessage }: VideoLibraryListProps) {
   const load = useDbStore((s) => s.load);
   const isLoaded = useDbStore((s) => s.isLoaded);
+  const error = useDbStore((s) => s.error);
   const positions = useDbStore((s) => s.playbackPositions);
 
   useEffect(() => {
@@ -31,6 +32,13 @@ export function VideoLibraryList({ title, videos, emptyMessage }: VideoLibraryLi
         icon={MediaVideo}>
         {!isLoaded ? (
           <LoadingState message="Loading videos…" />
+        ) : error ? (
+          <EmptyState
+            icon={MediaVideo}
+            message="Library unavailable"
+            description={error}
+            action={<AppButton label="Retry" onPress={() => void load()} />}
+          />
         ) : videos.length === 0 ? (
           <EmptyState icon={MediaVideo} message={emptyMessage} />
         ) : (

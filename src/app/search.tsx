@@ -8,6 +8,7 @@ import {
   Search,
   Sparks,
   User,
+  Xmark,
 } from 'iconoir-react-native';
 import { type PropsWithChildren, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -15,7 +16,9 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { TrackRow } from '@/components/track-row';
 import {
+  AppButton,
   EmptyState,
+  IconButton,
   InfoRow,
   LoadingState,
   Screen,
@@ -25,10 +28,12 @@ import {
   type AppIcon,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { getTypographyStyles } from '@/constants/typography';
 import { getSystemSmartLists } from '@/features/media-lists/services';
 import { useMediaListStore } from '@/features/media-lists/store';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore, type Track } from '@/lib/db/store';
+import { useFontScale } from '@/stores/font-size-store';
 import { usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
 import { formatTime } from '@/utils/format';
@@ -39,6 +44,7 @@ export default function SearchScreen() {
   const params = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(() => String(params.q ?? ''));
   const theme = useTheme();
+  const fontScale = useFontScale();
 
   const tracks = useDbStore((s) => s.tracks);
   const artists = useDbStore((s) => s.artists);
@@ -48,6 +54,7 @@ export default function SearchScreen() {
   const positions = useDbStore((s) => s.playbackPositions);
   const customSmartLists = useMediaListStore((s) => s.customSmartLists);
   const isLoaded = useDbStore((s) => s.isLoaded);
+  const error = useDbStore((s) => s.error);
   const load = useDbStore((s) => s.load);
   const play = usePlayerStore((s) => s.play);
   const activeTrackId = usePlayerStore((s) => s.track?.id);
@@ -84,15 +91,24 @@ export default function SearchScreen() {
           onChangeText={setQuery}
           placeholder="Search songs, videos, lists, artists…"
           placeholderTextColor={theme.textSecondary}
-          style={[styles.input, { color: theme.text }]}
+          style={[getTypographyStyles(fontScale).body, styles.input, { color: theme.text }]}
           accessibilityLabel="Search your library"
           autoFocus
-          clearButtonMode="while-editing"
           returnKeyType="search"
         />
+        {hasQuery ? (
+          <IconButton icon={Xmark} accessibilityLabel="Clear search" onPress={() => setQuery('')} />
+        ) : null}
       </View>
 
-      {!isLoaded ? (
+      {error ? (
+        <EmptyState
+          icon={Search}
+          message="Library unavailable"
+          description={error}
+          action={<AppButton label="Retry" onPress={() => void load()} />}
+        />
+      ) : !isLoaded ? (
         <LoadingState message="Loading library…" />
       ) : !hasQuery ? (
         <SectionCard title="Search everything" icon={Search} iconSize={20}>

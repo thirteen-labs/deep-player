@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
@@ -21,24 +22,23 @@ export function SettingsSearchResult({ entry, onPress, valueLabel }: SettingsSea
       onPress={() => onPress(entry)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.labels}>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-          {entry.title}
-        </Text>
-        <Text style={[styles.breadcrumb, { color: theme.textSecondary }]} numberOfLines={1}>
+        <ThemedText type="body">{entry.title}</ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary">
           {entry.category} › {entry.description}
-        </Text>
+        </ThemedText>
       </View>
-      {valueLabel ? <Text style={[styles.value, { color: theme.textSecondary }]}>{valueLabel}</Text> : null}
+      {valueLabel ? (
+        <ThemedText type="caption" themeColor="textSecondary">
+          {valueLabel}
+        </ThemedText>
+      ) : null}
       <Text style={{ color: theme.textSecondary, fontSize: 18 }}>›</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
   pressed: { opacity: 0.6 },
   labels: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontWeight: '600' },
-  breadcrumb: { fontSize: 12 },
-  value: { fontSize: 12 },
 });

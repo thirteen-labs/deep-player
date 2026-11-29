@@ -79,7 +79,7 @@ export function SmartListCard({ list, items, context, hidden = false, onPress }:
             </View>
           ) : null}
           {!list.isSystem ? (
-            <View style={[styles.customBadge, { backgroundColor: withAlpha(theme.background, 0.75) }]}>
+            <View style={[styles.customBadge, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
               <ThemedText type="caption" themeColor="textSecondary">
                 Custom
               </ThemedText>
@@ -87,7 +87,7 @@ export function SmartListCard({ list, items, context, hidden = false, onPress }:
           ) : null}
         </View>
 
-        <ThemedText type="label" numberOfLines={1} style={styles.name}>
+        <ThemedText type="label" numberOfLines={2} style={styles.name}>
           {list.name}
         </ThemedText>
         <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
@@ -148,6 +148,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.one,
     paddingVertical: Spacing.half,
     borderRadius: Radius.sm,
+    borderWidth: 1,
   },
   name: {
     marginTop: Spacing.half,

@@ -1,7 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { NavArrowLeft } from 'iconoir-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useTheme } from '@/hooks/use-theme';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedIcon } from '@/components/ui/themed-icon';
 import { Spacing } from '@/constants/theme';
+import { IconSize } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
 
 export interface SettingsHeaderProps {
   title: string;
@@ -20,12 +24,18 @@ export function SettingsHeader({ title, subtitle, onBack, action }: SettingsHead
           accessibilityLabel="Back"
           onPress={onBack}
           style={[styles.back, { borderColor: theme.border }]}>
-          <Text style={[styles.backLabel, { color: theme.text }]}>‹</Text>
+          <ThemedIcon icon={NavArrowLeft} size={IconSize.lg} color="text" />
         </Pressable>
       ) : null}
       <View style={styles.labels}>
-        <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-        {subtitle ? <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{subtitle}</Text> : null}
+        <ThemedText type="title" accessibilityRole="header">
+          {title}
+        </ThemedText>
+        {subtitle ? (
+          <ThemedText type="bodySmall" themeColor="textSecondary">
+            {subtitle}
+          </ThemedText>
+        ) : null}
       </View>
       {action ? <View style={styles.action}>{action}</View> : null}
     </View>
@@ -34,10 +44,7 @@ export function SettingsHeader({ title, subtitle, onBack, action }: SettingsHead
 
 const styles = StyleSheet.create({
   container: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
-  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  backLabel: { fontSize: 24, lineHeight: 26 },
+  back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   labels: { flex: 1, gap: 2 },
-  title: { fontSize: 28, fontWeight: '700' },
-  subtitle: { fontSize: 14 },
   action: { marginLeft: 'auto' },
 });

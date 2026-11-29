@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
 import { SettingRow } from './SettingRow';
@@ -45,11 +46,13 @@ export function SettingDropdown({
       description={description}
       disabled={disabled}
       onPress={disabled ? undefined : open}
+      accessibilityLabel={`${title}, currently ${current?.label ?? value}`}
+      accessibilityValue={{ text: current?.label ?? value }}
       value={
         <View style={styles.valueWrap}>
-          <Text style={[styles.value, { color: theme.textSecondary }]} numberOfLines={1}>
+          <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.value}>
             {current?.label ?? value}
-          </Text>
+          </ThemedText>
           <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
         </View>
       }
@@ -59,6 +62,6 @@ export function SettingDropdown({
 
 const styles = StyleSheet.create({
   valueWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  value: { fontSize: 14, maxWidth: 160 },
+  value: { maxWidth: 160 },
   chevron: { fontSize: 18 },
 });

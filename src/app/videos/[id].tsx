@@ -16,6 +16,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   isPictureInPictureSupported,
   VideoView,
@@ -34,6 +35,7 @@ import { useArtworkPalette } from '@/hooks/use-artwork-palette';
 import { useMediaShortcuts } from '@/hooks/use-media-shortcuts';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
+import { usePlayerStore } from '@/stores/player-store';
 import { withAlpha } from '@/utils/color';
 
 const SAVE_INTERVAL_SECONDS = 5;
@@ -80,6 +82,7 @@ function lockForOrientation(
  */
 export default function VideoPlayerScreen() {
   const { id } = useLocalSearchParams();
+  const insets = useSafeAreaInsets();
   const baseTheme = useTheme();
   const trackId = String(id ?? '');
   const track = useDbStore((s) => s.tracks.find((t) => t.id === trackId));
@@ -263,10 +266,20 @@ export default function VideoPlayerScreen() {
     [player, trackId, setPlaybackPosition],
   );
 
+  const pauseAudioPlayback = useCallback(() => {
+    const audioState = usePlayerStore.getState();
+    if (audioState.isPlaying) audioState.pause();
+    audioState.audioPlayer?.setActiveForLockScreen(false);
+  }, []);
+
   const togglePlay = useCallback(() => {
-    if (player.playing) player.pause();
-    else player.play();
-  }, [player]);
+    if (player.playing) {
+      player.pause();
+      return;
+    }
+    pauseAudioPlayback();
+    player.play();
+  }, [pauseAudioPlayback, player]);
 
   const seekBy = useCallback(
     (seconds: number) => {
@@ -356,6 +369,11 @@ export default function VideoPlayerScreen() {
 
   // Settings can request fullscreen on playback once per video.
   useEffect(() => {
+    if (!isPlaying) return;
+    pauseAudioPlayback();
+  }, [isPlaying, pauseAudioPlayback]);
+
+  useEffect(() => {
     if (!videoSettings.fullscreenOnPlay || !isPlaying || isFullscreen || autoFullscreenDone.current) {
       return;
     }
@@ -444,6 +462,7 @@ export default function VideoPlayerScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Toggle player controls"
+          accessibilityState={{ expanded: controlsShown }}
           onPress={toggleControls}
           style={StyleSheet.absoluteFill}
         />
@@ -468,6 +487,9 @@ export default function VideoPlayerScreen() {
 
         {statusMessage ? (
           <View
+            accessible
+            accessibilityRole={error ? 'alert' : undefined}
+            accessibilityLiveRegion="polite"
             style={[styles.statusBadge, { backgroundColor: withAlpha(theme.background, 0.78) }]}
             pointerEvents="none">
             <ThemedText type="bodySmall" style={{ color: theme.text }}>
@@ -487,7 +509,13 @@ export default function VideoPlayerScreen() {
         {controlsShown ? (
           <View style={styles.overlay} pointerEvents="box-none">
             <View
-              style={[styles.topBar, { backgroundColor: withAlpha(theme.background, 0.72) }]}>
+              style={[
+                styles.topBar,
+                {
+                  backgroundColor: withAlpha(theme.background, 0.72),
+                  paddingTop: insets.top + Spacing.two,
+                },
+              ]}>
               <IconButton
                 icon={NavArrowLeft}
                 accessibilityLabel="Back to videos"
@@ -514,7 +542,13 @@ export default function VideoPlayerScreen() {
             </View>
 
             <View
-              style={[styles.bottomBar, { backgroundColor: withAlpha(theme.background, 0.8) }]}>
+              style={[
+                styles.bottomBar,
+                {
+                  backgroundColor: withAlpha(theme.background, 0.8),
+                  paddingBottom: insets.bottom + Spacing.three,
+                },
+              ]}>
               <Scrubber
                 currentTime={currentTime}
                 duration={player.duration}
@@ -549,7 +583,7 @@ export default function VideoPlayerScreen() {
                 <IconButton
                   icon={isMuted ? SoundOff : SoundHigh}
                   accessibilityLabel={isMuted ? 'Unmute' : 'Mute'}
-                  size={42}
+                  accessibilityState={{ selected: isMuted }}
                   iconSize={20}
                   style={[styles.glassButton, glassStyle]}
                   onPress={toggleMute}
@@ -557,6 +591,8 @@ export default function VideoPlayerScreen() {
                 <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={`Playback speed ${speed}×`}
+                  accessibilityHint="Double tap to cycle speed"
+                  accessibilityValue={{ text: `${speed} times` }}
                   onPress={cycleSpeed}
                   style={[styles.speedButton, glassStyle]}>
                   <ThemedText type="label" style={{ color: theme.text }}>
@@ -621,7 +657,7 @@ const styles = StyleSheet.create({
   glassButton: {},
   speedButton: {
     minWidth: 46,
-    height: 42,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 21,

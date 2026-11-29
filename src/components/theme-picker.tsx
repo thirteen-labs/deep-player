@@ -20,13 +20,19 @@ export function ThemePicker() {
 
   return (
     <GlassView style={styles.container}>
-      <ThemedText type="callout">Themes</ThemedText>
-      <View style={styles.grid}>
+      <ThemedText type="callout" accessibilityRole="header">
+        Themes
+      </ThemedText>
+      <View style={styles.grid} accessible accessibilityRole="radiogroup" accessibilityLabel="Themes">
         {options.map((opt) => {
           const selected = preference === opt.key;
           return (
             <Pressable
               key={opt.key}
+              accessibilityRole="radio"
+              accessibilityLabel={`${opt.label} theme`}
+              accessibilityState={{ checked: selected }}
+              accessibilityHint={selected ? 'Currently selected theme' : undefined}
               onPress={() => {
                 if (process.env.EXPO_OS === 'ios') {
                   Haptics.selectionAsync();

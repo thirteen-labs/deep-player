@@ -1,5 +1,6 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
@@ -11,14 +12,20 @@ export interface SettingsLoadingProps {
 export function SettingsLoading({ message = 'Loading settings…' }: SettingsLoadingProps) {
   const theme = useTheme();
   return (
-    <View style={styles.container}>
-      <ActivityIndicator color={theme.accent} />
-      <Text style={[styles.message, { color: theme.textSecondary }]}>{message}</Text>
+    <View
+      style={styles.container}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={message}
+      accessibilityLiveRegion="polite">
+      <ActivityIndicator color={theme.accent} accessibilityLabel={message} />
+      <ThemedText type="bodySmall" themeColor="textSecondary">
+        {message}
+      </ThemedText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.five, gap: Spacing.three },
-  message: { fontSize: 14 },
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { cacheArtwork, cacheTrack } from '@/lib/library/cache';
 import { useDbStore, type Track } from '@/lib/db/store';
 import { mapLimit } from '@/utils/async';
@@ -12,6 +13,7 @@ import { mapLimit } from '@/utils/async';
  */
 export function useLibraryCacheWarming(tracks: Track[]) {
   const processedRef = useRef<Set<string>>(new Set());
+  const cacheThumbnails = useSettingsStore((s) => s.settings.storage.thumbnailCache);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +37,7 @@ export function useLibraryCacheWarming(tracks: Track[]) {
             }
           }
 
-          if (track.artworkUri && /^https?:\/\//.test(track.artworkUri)) {
+          if (cacheThumbnails && track.artworkUri && /^https?:\/\//.test(track.artworkUri)) {
             const artworkUri = await cacheArtwork(track);
             if (!active) return;
             if (artworkUri && artworkUri !== track.artworkUri) {
@@ -53,5 +55,5 @@ export function useLibraryCacheWarming(tracks: Track[]) {
     return () => {
       active = false;
     };
-  }, [tracks]);
+  }, [cacheThumbnails, tracks]);
 }

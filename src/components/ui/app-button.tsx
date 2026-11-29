@@ -13,6 +13,8 @@ type AppButtonVariant = 'primary' | 'secondary' | 'ghost';
 
 type AppButtonProps = {
   label: string;
+  /** Spoken label when the visible label needs more context. */
+  accessibilityLabel?: string;
   onPress?: () => void;
   variant?: AppButtonVariant;
   icon?: AppIcon;
@@ -25,6 +27,7 @@ type AppButtonProps = {
 /** Themed action button. Use for primary, secondary and quiet inline actions. */
 export function AppButton({
   label,
+  accessibilityLabel,
   onPress,
   variant = 'secondary',
   icon,
@@ -46,7 +49,8 @@ export function AppButton({
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={[
@@ -72,6 +76,7 @@ export function AppButton({
 
 const styles = StyleSheet.create({
   base: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

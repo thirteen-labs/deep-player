@@ -1,5 +1,7 @@
 import { Pressable, type PressableProps } from 'react-native';
 
+import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
+
 export type PressableScaleProps = PressableProps & {
   /** Scale applied while pressed. Defaults to 0.97. */
   scale?: number;
@@ -14,6 +16,8 @@ export function PressableScale({
   feedbackOpacity = 0.75,
   ...rest
 }: PressableScaleProps) {
+  const motionEnabled = useMotionEnabled();
+
   return (
     <Pressable
       {...rest}
@@ -21,7 +25,10 @@ export function PressableScale({
         const resolved = typeof style === 'function' ? style(state) : style;
         return [
           resolved,
-          state.pressed && { opacity: feedbackOpacity, transform: [{ scale }] },
+          state.pressed && {
+            opacity: feedbackOpacity,
+            ...(motionEnabled ? { transform: [{ scale }] } : null),
+          },
         ];
       }}
     />

@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import type { SettingsCategoryLink } from '@/features/settings/ui/categories';
 import type { SettingsSection } from '@/features/settings/types/settings.types';
 import { settingsForRoute } from '@/features/settings/search/settings.search';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { TopBar } from '@/components/ui';
 import { Screen } from '@/components/ui/screen';
-import { useTheme } from '@/hooks/use-theme';
 
 import { SettingControl } from './SettingControl';
 import { SettingDivider } from './SettingDivider';
@@ -37,7 +37,6 @@ export function SettingsCategoryScreen({
   route,
   children,
 }: SettingsCategoryScreenProps) {
-  const theme = useTheme();
   const resetCategory = useSettingsStore((s) => s.resetCategory);
   const [resetVisible, setResetVisible] = useState(false);
   const entries = useMemo(() => (route ? settingsForRoute(route) : []), [route]);
@@ -62,7 +61,9 @@ export function SettingsCategoryScreen({
               accessibilityLabel={`Reset ${title}`}
               onPress={() => setResetVisible(true)}
               style={styles.resetButton}>
-              <Text style={[styles.resetLabel, { color: theme.accent }]}>Reset</Text>
+              <ThemedText type="bodySmall" themeColor="tint">
+                Reset
+              </ThemedText>
             </Pressable>
           ) : undefined
         }
@@ -109,6 +110,5 @@ export function SettingsCategoryScreen({
 }
 
 const styles = StyleSheet.create({
-  resetButton: { paddingVertical: 6, paddingHorizontal: 10 },
-  resetLabel: { fontSize: 14, fontWeight: '600' },
+  resetButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
 });

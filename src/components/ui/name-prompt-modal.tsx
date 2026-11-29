@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
 import { Spacing } from '@/constants/theme';
 import { getTypographyStyles, Radius } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
@@ -32,6 +33,7 @@ export function NamePromptModal({
 }: NamePromptModalProps) {
   const theme = useTheme();
   const fontScale = useFontScale();
+  const motionEnabled = useMotionEnabled();
   // The parent remounts this modal with a new `key` each time it opens, so the
   // initial value is always fresh without an effect.
   const [text, setText] = useState(value);
@@ -45,16 +47,23 @@ export function NamePromptModal({
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={motionEnabled ? 'fade' : 'none'}
       statusBarTranslucent
       onRequestClose={onCancel}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
-          <Pressable style={styles.dismissArea} accessibilityLabel="Dismiss dialog" onPress={onCancel} />
+        <View style={[styles.backdrop, { backgroundColor: theme.overlay }]} accessibilityViewIsModal>
+          <Pressable
+            style={styles.dismissArea}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss dialog"
+            onPress={onCancel}
+          />
           <GlassView style={[styles.card, { borderColor: theme.glassBorder }]}>
-            <ThemedText type="label">{title}</ThemedText>
+            <ThemedText type="label" accessibilityRole="header">
+              {title}
+            </ThemedText>
             {description ? (
               <ThemedText type="bodySmall" themeColor="textSecondary">
                 {description}
@@ -62,6 +71,8 @@ export function NamePromptModal({
             ) : null}
             <TextInput
               autoFocus
+              accessibilityLabel={title}
+              accessibilityHint="Enter a name"
               value={text}
               onChangeText={setText}
               onSubmitEditing={submit}
@@ -80,7 +91,13 @@ export function NamePromptModal({
             />
             <View style={styles.actions}>
               <AppButton label="Cancel" variant="ghost" size="small" onPress={onCancel} />
-              <AppButton label={confirmLabel} variant="primary" size="small" onPress={submit} />
+              <AppButton
+                label={confirmLabel}
+                variant="primary"
+                size="small"
+                disabled={!text.trim()}
+                onPress={submit}
+              />
             </View>
           </GlassView>
         </View>

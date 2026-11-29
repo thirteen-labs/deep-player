@@ -36,9 +36,10 @@ export function DebugOverlay() {
   return (
     <View
       pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
       style={[styles.panel, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
       {lines.map((line) => (
-        <Text key={line} style={[styles.line, { color: theme.textSecondary }]}>
+        <Text key={line} numberOfLines={1} style={[styles.line, { color: theme.textSecondary }]}>
           {line}
         </Text>
       ))}
@@ -51,6 +52,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 8,
     bottom: 8,
+    maxWidth: '85%',
     zIndex: 1500,
     padding: 8,
     borderRadius: 8,

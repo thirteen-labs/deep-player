@@ -22,8 +22,9 @@ export function ListLayoutPicker() {
 
 const styles = StyleSheet.create({
   segment: {
-    width: 88,
-    height: 44,
+    flex: 1,
+    minWidth: 88,
+    minHeight: 44,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',

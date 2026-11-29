@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
 
 import {
   applyImport,
@@ -104,39 +106,52 @@ export function BackupSettings() {
           {BACKUP_CATEGORIES.map((category) => {
             const active = selected.includes(category);
             return (
-              <Text
+              <Pressable
                 key={category}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
+                accessibilityRole="checkbox"
+                accessibilityLabel={`Include ${labelize(category)} in backup`}
+                accessibilityState={{ checked: active, disabled: busy }}
+                disabled={busy}
                 onPress={() => toggle(category)}
                 style={[
                   styles.chip,
                   {
                     borderColor: active ? theme.accent : theme.border,
                     backgroundColor: active ? theme.accent : theme.backgroundElement,
-                    color: active ? theme.background : theme.text,
                   },
                 ]}>
-                {labelize(category)}
-              </Text>
+                <ThemedText type="label" themeColor={active ? 'background' : 'text'}>
+                  {labelize(category)}
+                </ThemedText>
+              </Pressable>
             );
           })}
         </View>
-        <Text
+        <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Export settings JSON"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
           onPress={() => void onExport()}
-          style={[styles.action, { color: theme.accent }]}>
-          {busy ? 'Working…' : 'Export settings JSON'}
-        </Text>
+          style={styles.action}>
+          <ThemedText type="label" themeColor="tint">
+            {busy ? 'Working…' : 'Export settings JSON'}
+          </ThemedText>
+        </Pressable>
       </SettingsSection>
 
       <SettingsSection title="Restore">
-        <Text
+        <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Choose a backup file"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
           onPress={() => void onPick()}
-          style={[styles.action, { color: theme.accent }]}>
-          {busy ? 'Working…' : 'Choose a backup file'}
-        </Text>
+          style={styles.action}>
+          <ThemedText type="label" themeColor="tint">
+            {busy ? 'Working…' : 'Choose a backup file'}
+          </ThemedText>
+        </Pressable>
         <SettingInfo
           message="Backups never include PINs, credentials, media files, or your wallpaper path. Future schema versions are rejected."
         />
@@ -158,6 +173,12 @@ export function BackupSettings() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.three },
-  chip: { borderWidth: 1, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, fontSize: 13, fontWeight: '600' },
-  action: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 15, fontWeight: '600' },
+  chip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.three,
+  },
+  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.three },
 });

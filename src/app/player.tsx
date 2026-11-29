@@ -41,6 +41,8 @@ import { useArtworkPalette } from '@/hooks/use-artwork-palette';
 import { useMediaShortcuts } from '@/hooks/use-media-shortcuts';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
+import { useSettingsStore } from '@/features/settings/store/settings.store';
+import { useFontScale } from '@/stores/font-size-store';
 import { PLAYBACK_SPEEDS, usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet, useTrackSheetStore } from '@/stores/track-sheet-store';
 import { withAlpha } from '@/utils/color';
@@ -49,11 +51,15 @@ import { withAlpha } from '@/utils/color';
 export default function AudioPlayerScreen() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
+  const fontScale = useFontScale();
+  const queueLines = fontScale === 'large' || fontScale === 'xlarge' ? 2 : 1;
   const [showQueue, setShowQueue] = useState(false);
+  const showArtwork = useSettingsStore((s) => s.settings.player.showArtwork);
 
   const track = usePlayerStore((s) => s.track);
-  const artworkPalette = useArtworkPalette(track?.artworkUri);
+  const artworkPalette = useArtworkPalette(showArtwork ? track?.artworkUri : null);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const isBuffering = usePlayerStore((s) => s.isBuffering);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
   const volume = usePlayerStore((s) => s.volume);
@@ -63,6 +69,8 @@ export default function AudioPlayerScreen() {
   const shuffleMode = usePlayerStore((s) => s.shuffleMode);
   const queue = usePlayerStore((s) => s.queue);
   const queueIndex = usePlayerStore((s) => s.queueIndex);
+  const playbackError = usePlayerStore((s) => s.playbackError);
+  const clearPlaybackError = usePlayerStore((s) => s.clearPlaybackError);
 
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const seekBy = usePlayerStore((s) => s.seekBy);
@@ -168,9 +176,10 @@ export default function AudioPlayerScreen() {
 
           <View style={styles.hero}>
             <MediaArtwork
-              uri={track.artworkUri}
+              uri={showArtwork ? track.artworkUri : null}
               size={artworkSize}
               radius={Radius.huge}
+              shape="player"
               style={[
                 styles.artwork,
                 { boxShadow: `0 18px 45px ${withAlpha(playerTheme.text, 0.22)}` },
@@ -195,6 +204,38 @@ export default function AudioPlayerScreen() {
           </View>
 
           <Scrubber currentTime={currentTime} duration={duration} onSeek={seekTo} />
+          {isBuffering ? (
+            <ThemedText
+              type="caption"
+              themeColor="textSecondary"
+              accessibilityLiveRegion="polite"
+              style={styles.bufferingLabel}>
+              Buffering…
+            </ThemedText>
+          ) : null}
+
+          {playbackError ? (
+            <View
+              style={[
+                styles.errorCard,
+                { backgroundColor: withAlpha(playerTheme.backgroundElement, 0.92), borderColor: playerTheme.border },
+              ]}>
+              <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorCopy}>
+                <ThemedText type="label">Playback issue</ThemedText>
+                <ThemedText type="bodySmall" themeColor="textSecondary">
+                  {playbackError}
+                </ThemedText>
+              </View>
+              <AppButton label="Dismiss" variant="secondary" onPress={clearPlaybackError} />
+              <AppButton
+                label="Try again"
+                onPress={() => {
+                  clearPlaybackError();
+                  if (track) usePlayerStore.getState().play(track);
+                }}
+              />
+            </View>
+          ) : null}
 
           <View style={styles.transport}>
             <IconButton
@@ -216,6 +257,7 @@ export default function AudioPlayerScreen() {
               variant="primary"
               size={72}
               iconSize={IconSize.xxl}
+              accessibilityState={{ busy: isBuffering }}
               onPress={togglePlay}
             />
             <IconButton
@@ -244,6 +286,7 @@ export default function AudioPlayerScreen() {
               Speed
             </ThemedText>
             <SegmentedControl
+              accessibilityLabel="Playback speed"
               options={PLAYBACK_SPEEDS.map((value) => ({ value, label: `${value}×` }))}
               value={speed}
               onValueChange={setSpeed}
@@ -278,7 +321,6 @@ export default function AudioPlayerScreen() {
                 <IconButton
                   icon={Xmark}
                   accessibilityLabel="Hide queue"
-                  size={32}
                   iconSize={IconSize.sm}
                   onPress={() => setShowQueue(false)}
                 />
@@ -298,24 +340,46 @@ export default function AudioPlayerScreen() {
                   >
                     <PressableScale
                       accessibilityRole="button"
-                      accessibilityLabel={`Play ${item.title}`}
+                      accessibilityLabel={`Play ${item.title}${index === queueIndex ? ', now playing' : ''}`}
+                      accessibilityState={{ selected: index === queueIndex }}
+                      accessibilityActions={[
+                        { name: 'moveUp' },
+                        { name: 'moveDown' },
+                        { name: 'remove' },
+                      ]}
+                      onAccessibilityAction={(event) => {
+                        switch (event.nativeEvent.actionName) {
+                          case 'moveUp':
+                            moveQueueItem(index, index - 1);
+                            break;
+                          case 'moveDown':
+                            moveQueueItem(index, index + 1);
+                            break;
+                          case 'remove':
+                            removeFromQueue(index);
+                            break;
+                        }
+                      }}
                       onPress={() => playAt(index)}
                       style={styles.queueInfo}
                     >
-                      <MediaArtwork uri={item.artworkUri} size={40} radius={Radius.xs} />
+                      <MediaArtwork
+                        uri={showArtwork ? item.artworkUri : null}
+                        size={40}
+                        radius={Radius.xs}
+                      />
                       <View style={styles.queueCopy}>
-                        <ThemedText type="label" numberOfLines={1}>
+                        <ThemedText type="label" numberOfLines={queueLines}>
                           {item.title || item.uri}
                         </ThemedText>
-                        <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
+                        <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={queueLines}>
                           {item.artist || 'Unknown artist'}
                         </ThemedText>
                       </View>
                     </PressableScale>
                     <IconButton
                       icon={NavArrowUp}
-                      accessibilityLabel="Move up"
-                      size={30}
+                      accessibilityLabel={`Move ${item.title || item.uri} up`}
                       iconSize={IconSize.sm}
                       variant="plain"
                       disabled={index === 0}
@@ -323,8 +387,7 @@ export default function AudioPlayerScreen() {
                     />
                     <IconButton
                       icon={NavArrowDown}
-                      accessibilityLabel="Move down"
-                      size={30}
+                      accessibilityLabel={`Move ${item.title || item.uri} down`}
                       iconSize={IconSize.sm}
                       variant="plain"
                       disabled={index === queue.length - 1}
@@ -332,8 +395,7 @@ export default function AudioPlayerScreen() {
                     />
                     <IconButton
                       icon={Trash}
-                      accessibilityLabel="Remove from queue"
-                      size={30}
+                      accessibilityLabel={`Remove ${item.title || item.uri} from queue`}
                       iconSize={IconSize.sm}
                       variant="plain"
                       onPress={() => removeFromQueue(index)}
@@ -409,9 +471,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
+  errorCard: {
+    gap: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+  },
+  errorCopy: {
+    gap: Spacing.half,
+  },
   volumeValue: {
-    width: 52,
+    minWidth: 52,
+    flexShrink: 0,
     textAlign: 'right',
+  },
+  bufferingLabel: {
+    textAlign: 'center',
+    marginTop: -Spacing.two,
   },
   queue: {
     gap: Spacing.two,
@@ -442,6 +519,7 @@ const styles = StyleSheet.create({
   },
   queueCopy: {
     flex: 1,
+    minWidth: 0,
     gap: Spacing.half,
   },
 });

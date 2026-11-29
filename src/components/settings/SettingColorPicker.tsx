@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
+import { getTypographyStyles } from '@/constants/typography';
+import { useFontScale } from '@/stores/font-size-store';
 
 export interface SettingColorPickerProps {
   title: string;
@@ -26,7 +29,9 @@ export function SettingColorPicker({
   disabled,
 }: SettingColorPickerProps) {
   const theme = useTheme();
+  const fontScale = useFontScale();
   const [draft, setDraft] = useState(value);
+  const invalid = draft.trim().length > 0 && !HEX.test(draft.trim());
 
   const commit = (text: string) => {
     const t = text.trim();
@@ -37,10 +42,19 @@ export function SettingColorPicker({
     <View style={[styles.container, disabled && styles.disabled]}>
       <View style={styles.header}>
         <View style={styles.labels}>
-          <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-          {description ? <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text> : null}
+          <ThemedText type="body" accessibilityRole="header">
+            {title}
+          </ThemedText>
+          {description ? (
+            <ThemedText type="bodySmall" themeColor="textSecondary">
+              {description}
+            </ThemedText>
+          ) : null}
         </View>
-        <View style={[styles.swatch, { backgroundColor: HEX.test(draft) ? draft : value, borderColor: theme.border }]} />
+        <View
+          style={[styles.swatch, { backgroundColor: HEX.test(draft) ? draft : value, borderColor: theme.border }]}
+          importantForAccessibility="no-hide-descendants"
+        />
       </View>
       <TextInput
         value={draft}
@@ -53,20 +67,29 @@ export function SettingColorPicker({
         placeholderTextColor={theme.textSecondary}
         autoCapitalize="none"
         autoCorrect={false}
-        style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+        style={[getTypographyStyles(fontScale).body, styles.input, { color: theme.text, borderColor: theme.border }]}
         accessibilityLabel={`${title} hex color`}
+        accessibilityHint="Enter a six digit hex color, for example #3B82F6"
+        accessibilityState={{ disabled: !!disabled }}
       />
+      {invalid ? (
+        <ThemedText type="caption" themeColor="accent" accessibilityRole="alert">
+          Enter a valid hex color such as #3B82F6.
+        </ThemedText>
+      ) : null}
       {presets.length ? (
-        <View style={styles.presets}>
+        <View style={styles.presets} accessibilityRole="radiogroup" accessibilityLabel={`${title} presets`}>
           {presets.map((c) => (
             <Pressable
               key={c}
               disabled={disabled}
+              accessibilityRole="radio"
+              accessibilityLabel={`Color ${c}`}
+              accessibilityState={{ checked: value.toLowerCase() === c.toLowerCase(), disabled: !!disabled }}
               onPress={() => {
                 setDraft(c);
                 onValueChange(c);
               }}
-              accessibilityLabel={`Color ${c}`}
               style={[styles.preset, { backgroundColor: c, borderColor: theme.border }]}
             />
           ))}
@@ -81,10 +104,8 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   labels: { flex: 1, gap: 2 },
-  title: { fontSize: 16, fontWeight: '500' },
-  description: { fontSize: 13, lineHeight: 18 },
   swatch: { width: 32, height: 32, borderRadius: 8, borderWidth: 1 },
-  input: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, fontSize: 15 },
+  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  preset: { width: 28, height: 28, borderRadius: 6, borderWidth: 1 },
+  preset: { width: 44, height: 44, borderRadius: 8, borderWidth: 1 },
 });

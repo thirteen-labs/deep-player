@@ -39,12 +39,29 @@ export function Scrubber({
     },
   });
 
+  const seekBy = (seconds: number) => {
+    if (duration > 0) {
+      onSeek(Math.min(duration, Math.max(0, currentTime + seconds)));
+    }
+  };
+
   return (
     <GestureDetector gesture={tap}>
       <Pressable
         accessibilityRole="adjustable"
         accessibilityLabel="Playback position"
-        accessibilityValue={{ now: Math.round(currentTime), max: Math.round(duration) }}
+        accessibilityValue={{
+          min: 0,
+          max: Math.round(duration),
+          now: Math.round(currentTime),
+          text: `${formatTime(currentTime)} of ${formatTime(duration)}`,
+        }}
+        accessibilityState={{ disabled: duration <= 0 }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'increment') seekBy(5);
+          if (event.nativeEvent.actionName === 'decrement') seekBy(-5);
+        }}
         style={styles.track}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         <View
@@ -98,6 +115,8 @@ export function Scrubber({
 const styles = StyleSheet.create({
   track: {
     width: '100%',
+    minHeight: 44,
+    justifyContent: 'center',
   },
   bar: {
     height: 6,

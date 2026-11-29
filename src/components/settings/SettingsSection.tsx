@@ -1,6 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
@@ -15,8 +16,16 @@ export function SettingsSection({ title, description, footer, children }: PropsW
   const theme = useTheme();
   return (
     <View style={styles.container}>
-      {title ? <Text style={[styles.title, { color: theme.textSecondary }]}>{title}</Text> : null}
-      {description ? <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text> : null}
+      {title ? (
+        <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header" style={styles.title}>
+          {title}
+        </ThemedText>
+      ) : null}
+      {description ? (
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.description}>
+          {description}
+        </ThemedText>
+      ) : null}
       <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
         {children}
       </View>
@@ -27,8 +36,8 @@ export function SettingsSection({ title, description, footer, children }: PropsW
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.two },
-  title: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, paddingHorizontal: Spacing.three },
-  description: { fontSize: 12, paddingHorizontal: Spacing.three },
+  title: { paddingHorizontal: Spacing.three },
+  description: { paddingHorizontal: Spacing.three },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, overflow: 'hidden' },
   footer: { paddingHorizontal: Spacing.three },
 });

@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
-import { MusicDoubleNote } from 'iconoir-react-native';
+import { Heart, MusicDoubleNote } from 'iconoir-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { useLayoutStore } from '@/stores/layout-store';
 import { withAlpha } from '@/utils/color';
 
 import { GlassView } from './glass-view';
+import { IconButton } from './icon-button';
 import { InfoRow } from './info-row';
 import { MediaArtwork } from './media-artwork';
 import { PressableScale } from './pressable-scale';
@@ -24,6 +25,9 @@ export type CollectionItem = {
   icon?: AppIcon;
   artworkUri?: string | null;
   onPress: () => void;
+  /** Optional favorite toggle rendered as a sibling of the tile press target. */
+  onFavorite?: () => void;
+  favorite?: boolean;
 };
 
 type CollectionListProps = {
@@ -48,7 +52,17 @@ export function CollectionList({ items }: CollectionListProps) {
             subtitle={item.subtitle}
             value={item.value}
             valueColor="textSecondary"
-            icon={item.icon}
+            icon={item.artworkUri ? undefined : item.icon}
+            leading={
+              item.artworkUri ? (
+                <MediaArtwork
+                  uri={item.artworkUri}
+                  size={40}
+                  radius={Spacing.two}
+                  fallbackIcon={item.icon ?? MusicDoubleNote}
+                />
+              ) : undefined
+            }
             onPress={item.onPress}
           />
         )
@@ -67,37 +81,52 @@ export function CollectionTile({ item }: { item: CollectionItem }) {
       : undefined);
 
   return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={item.label}
-      onPress={item.onPress}
-      style={styles.press}>
-      <GlassView style={styles.tile}>
-        {item.artworkUri || item.icon ? (
-          item.artworkUri ? (
-            <MediaArtwork
-              uri={item.artworkUri}
-              size={72}
-              radius={16}
-              fallbackIcon={item.icon ?? MusicDoubleNote}
-              style={styles.artwork}
-            />
-          ) : (
-            <View style={[styles.iconBadge, { backgroundColor: withAlpha(theme.tint, 0.14) }]}>
-              <ThemedIcon icon={item.icon!} size={24} color="tint" />
-            </View>
-          )
-        ) : null}
-        <ThemedText type="label" numberOfLines={2}>
-          {item.label}
-        </ThemedText>
-        {detail ? (
-          <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
-            {detail}
+    <View style={styles.press}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={item.label}
+        onPress={item.onPress}
+        style={styles.tilePress}>
+        <GlassView style={styles.tile}>
+          {item.artworkUri || item.icon ? (
+            item.artworkUri ? (
+              <MediaArtwork
+                uri={item.artworkUri}
+                size={72}
+                radius={16}
+                fallbackIcon={item.icon ?? MusicDoubleNote}
+                style={styles.artwork}
+              />
+            ) : (
+              <View style={[styles.iconBadge, { backgroundColor: withAlpha(theme.tint, 0.14) }]}>
+                <ThemedIcon icon={item.icon!} size={24} color="tint" />
+              </View>
+            )
+          ) : null}
+          <ThemedText type="label" numberOfLines={3}>
+            {item.label}
           </ThemedText>
-        ) : null}
-      </GlassView>
-    </PressableScale>
+          {detail ? (
+            <ThemedText type="caption" themeColor="textSecondary" numberOfLines={2}>
+              {detail}
+            </ThemedText>
+          ) : null}
+        </GlassView>
+      </PressableScale>
+      {item.onFavorite ? (
+        <IconButton
+          icon={Heart}
+          accessibilityLabel={`Favorite ${item.label}`}
+          accessibilityState={{ checked: !!item.favorite }}
+          size={44}
+          iconSize={20}
+          variant="plain"
+          active={item.favorite}
+          style={styles.tileFavorite}
+          onPress={item.onFavorite}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -107,8 +136,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
     margin: Spacing.one,
   },
+  tilePress: {
+    width: '100%',
+  },
+  tileFavorite: {
+    position: 'absolute',
+    top: Spacing.one,
+    right: Spacing.one,
+  },
   tile: {
-    minHeight: 138,
+    minHeight: 152,
     padding: Spacing.two,
     borderRadius: 18,
     gap: Spacing.two,

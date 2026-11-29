@@ -19,14 +19,21 @@ export function EmptyState({ message, description, icon, action }: EmptyStatePro
   return (
     <View style={styles.container}>
       {icon ? <ThemedIcon icon={icon} size={36} color="textSecondary" strokeWidth={1.5} /> : null}
-      <ThemedText type="label" style={styles.message}>
-        {message}
-      </ThemedText>
-      {description ? (
-        <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.description}>
-          {description}
+      <View
+        accessible
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={`${message}.${description ? ` ${description}` : ''}`}
+        style={styles.copy}>
+        <ThemedText type="label" style={styles.message}>
+          {message}
         </ThemedText>
-      ) : null}
+        {description ? (
+          <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.description}>
+            {description}
+          </ThemedText>
+        ) : null}
+      </View>
       {action}
     </View>
   );
@@ -39,6 +46,10 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingVertical: Spacing.five,
     paddingHorizontal: Spacing.three,
+  },
+  copy: {
+    alignItems: 'center',
+    gap: Spacing.half,
   },
   message: {
     textAlign: 'center',
