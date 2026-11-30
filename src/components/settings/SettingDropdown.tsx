@@ -53,7 +53,9 @@ export function SettingDropdown({
           <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.value}>
             {current?.label ?? value}
           </ThemedText>
-          <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
+          <Text importantForAccessibility="no" style={[styles.chevron, { color: theme.textSecondary }]}>
+            ›
+          </Text>
         </View>
       }
     />

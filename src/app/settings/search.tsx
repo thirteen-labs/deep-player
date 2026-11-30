@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import {
   SettingDivider,
   SettingsEmptyState,
@@ -58,15 +59,23 @@ export default function SettingsSearchScreen() {
                 accessibilityRole="button"
                 onPress={() => setQuery(item)}
                 style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-                <Text style={{ color: theme.text }}>{item}</Text>
+                <ThemedText type="bodySmall" themeColor="text">
+                  {item}
+                </ThemedText>
               </Pressable>
             ))}
           </View>
-          <Pressable accessibilityRole="button" onPress={() => {
-            clearRecentSearches();
-            setRecent([]);
-          }}>
-            <Text style={[styles.clear, { color: theme.accent }]}>Clear recent</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear recent searches"
+            onPress={() => {
+              clearRecentSearches();
+              setRecent([]);
+            }}
+            style={styles.clear}>
+            <ThemedText type="label" themeColor="accent">
+              Clear recent
+            </ThemedText>
           </Pressable>
         </SettingsSection>
       ) : null}
@@ -95,6 +104,12 @@ export default function SettingsSearchScreen() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
-  clear: { paddingHorizontal: 16, marginTop: 8, fontSize: 14, fontWeight: '600' },
+  chip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+  },
+  clear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 },
 });

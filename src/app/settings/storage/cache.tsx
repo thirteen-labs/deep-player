@@ -1,7 +1,8 @@
 import { clearVideoCacheAsync, setVideoCacheSizeAsync } from 'expo-video';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
 import { Spacing } from '@/constants/theme';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
@@ -44,11 +45,13 @@ export default function CacheSettingsScreen() {
       route="/settings/storage/cache"
       section="storage">
       <View style={[styles.card, { borderColor: theme.border }]}>
-        <Text style={[styles.title, { color: theme.text }]}>Clear video cache</Text>
-        <Text style={[styles.description, { color: theme.textSecondary }]}>
+        <ThemedText type="callout" themeColor="text">
+          Clear video cache
+        </ThemedText>
+        <ThemedText type="footnote" themeColor="textSecondary">
           Removes only the video player cache. Library files and downloads are never deleted. Close
           open videos first.
-        </Text>
+        </ThemedText>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Clear video cache"
@@ -60,9 +63,9 @@ export default function CacheSettingsScreen() {
             pressed && styles.pressed,
             busy && styles.disabled,
           ]}>
-          <Text style={[styles.buttonLabel, { color: theme.background }]}>
+          <ThemedText type="label" themeColor="background">
             {busy ? 'Clearing…' : 'Clear cache'}
-          </Text>
+          </ThemedText>
         </Pressable>
       </View>
     </SettingsScreen>
@@ -71,10 +74,13 @@ export default function CacheSettingsScreen() {
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
-  title: { fontSize: 16, fontWeight: '600' },
-  description: { fontSize: 12, lineHeight: 16 },
-  button: { alignSelf: 'flex-start', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999 },
-  buttonLabel: { fontSize: 13, fontWeight: '600' },
+  button: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    borderRadius: 999,
+  },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.5 },
 });

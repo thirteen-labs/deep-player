@@ -44,7 +44,9 @@ export function SettingsCategoryCard({ title, description, value, icon, onPress 
           </ThemedText>
         ) : null}
       </View>
-      <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
+      <Text importantForAccessibility="no" style={[styles.chevron, { color: theme.textSecondary }]}>
+        ›
+      </Text>
     </Pressable>
   );
 }

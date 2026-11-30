@@ -22,17 +22,23 @@ export function SettingsSearchResult({ entry, onPress, valueLabel }: SettingsSea
       onPress={() => onPress(entry)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.labels}>
-        <ThemedText type="body">{entry.title}</ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary">
+        <ThemedText type="body" numberOfLines={2}>
+          {entry.title}
+        </ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={2}>
           {entry.category} › {entry.description}
         </ThemedText>
       </View>
       {valueLabel ? (
-        <ThemedText type="caption" themeColor="textSecondary">
+        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1} style={styles.value}>
           {valueLabel}
         </ThemedText>
       ) : null}
-      <Text style={{ color: theme.textSecondary, fontSize: 16 }}>›</Text>
+      <Text
+        importantForAccessibility="no"
+        style={{ color: theme.textSecondary, fontSize: 16 }}>
+        ›
+      </Text>
     </Pressable>
   );
 }
@@ -41,4 +47,5 @@ const styles = StyleSheet.create({
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
   pressed: { opacity: 0.6 },
   labels: { flex: 1, gap: 2 },
+  value: { flexShrink: 1, maxWidth: '35%' },
 });

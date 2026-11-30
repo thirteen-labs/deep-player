@@ -2,8 +2,9 @@ import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { SettingInfo, SettingsScreen, SettingsSection } from '@/components/settings';
 import { Spacing } from '@/constants/theme';
 import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
@@ -82,10 +83,10 @@ export default function AdvancedDiagnosticsScreen() {
               : 'Diagnostic collection is off. Turn it on to create a shareable report.'
           }
         />
-        <Text style={[styles.description, { color: theme.textSecondary }]}>
+        <ThemedText type="footnote" themeColor="textSecondary" style={styles.description}>
           Reports contain app version, engine capabilities, library totals and player state. They
           never include media files, secrets or credentials.
-        </Text>
+        </ThemedText>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Share diagnostics report"
@@ -97,9 +98,9 @@ export default function AdvancedDiagnosticsScreen() {
             pressed && styles.pressed,
             (!enabled || busy) && styles.disabled,
           ]}>
-          <Text style={[styles.buttonLabel, { color: theme.background }]}>
+          <ThemedText type="label" themeColor="background">
             {busy ? 'Preparing…' : 'Share report'}
-          </Text>
+          </ThemedText>
         </Pressable>
       </SettingsSection>
     </SettingsScreen>
@@ -107,15 +108,15 @@ export default function AdvancedDiagnosticsScreen() {
 }
 
 const styles = StyleSheet.create({
-  description: { fontSize: 12, lineHeight: 16, paddingHorizontal: Spacing.three },
+  description: { paddingHorizontal: Spacing.three },
   button: {
     alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
     marginHorizontal: Spacing.three,
-    paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 999,
   },
-  buttonLabel: { fontSize: 13, fontWeight: '600' },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.5 },
 });

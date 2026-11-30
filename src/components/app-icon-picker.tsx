@@ -57,7 +57,9 @@ export function AppIconPicker() {
 
   return (
     <GlassView style={styles.container}>
-      <ThemedText type="callout">App icon</ThemedText>
+      <ThemedText type="callout" accessibilityRole="header">
+        App icon
+      </ThemedText>
 
       <View accessible accessibilityRole="radiogroup" accessibilityLabel="App icon" style={styles.grid}>
         {OPTIONS.map((option) => {

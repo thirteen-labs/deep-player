@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import {
   SettingInfo,
   SettingsCardList,
@@ -12,11 +13,9 @@ import { Screen, TopBar } from '@/components/ui';
 import { QUICK_ACCESS_CARDS, SETTINGS_CATEGORIES } from '@/features/settings/ui/categories';
 import { openSettingsSearch } from '@/features/settings/ui/navigation';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
-import { useTheme } from '@/hooks/use-theme';
 
 /** Settings landing page (spec §3). */
 export default function SettingsLandingScreen() {
-  const theme = useTheme();
   const resetAll = useSettingsStore((s) => s.resetAll);
   const [resetVisible, setResetVisible] = useState(false);
 
@@ -39,7 +38,9 @@ export default function SettingsLandingScreen() {
             accessibilityLabel="Reset all settings"
             onPress={() => setResetVisible(true)}
             style={styles.resetButton}>
-            <Text style={[styles.resetLabel, { color: theme.accent }]}>Reset all</Text>
+            <ThemedText type="label" themeColor="accent">
+              Reset all
+            </ThemedText>
           </Pressable>
         }
       />
@@ -70,6 +71,11 @@ export default function SettingsLandingScreen() {
 }
 
 const styles = StyleSheet.create({
-  resetButton: { paddingVertical: 6, paddingHorizontal: 10 },
-  resetLabel: { fontSize: 14, fontWeight: '600' },
+  resetButton: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

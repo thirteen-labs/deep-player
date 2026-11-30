@@ -4,7 +4,6 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { useFontScale } from '@/stores/font-size-store';
 
 import { AppLogo } from './app-logo';
 import { IconButton } from './icon-button';
@@ -38,8 +37,6 @@ export function TopBar({
 }: TopBarProps) {
   const { width } = useWindowDimensions();
   const compact = width < 560;
-  const fontScale = useFontScale();
-  const titleLines = fontScale === 'large' || fontScale === 'xlarge' ? 2 : 1;
 
   return (
     <View style={styles.bar}>
@@ -56,7 +53,7 @@ export function TopBar({
       ) : null}
 
       {title && (!showLogo || !compact || showBack) ? (
-        <ThemedText type="heading" style={styles.title} numberOfLines={titleLines}>
+        <ThemedText type="heading" style={styles.title} numberOfLines={2}>
           {title}
         </ThemedText>
       ) : null}

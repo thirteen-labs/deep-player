@@ -523,10 +523,10 @@ export default function VideoPlayerScreen() {
                 onPress={() => router.back()}
               />
               <View style={styles.titleCopy}>
-                <ThemedText type="label" numberOfLines={1} style={{ color: theme.text }}>
+                <ThemedText type="label" themeColor="text" numberOfLines={1}>
                   {track?.title || 'Video'}
                 </ThemedText>
-                <ThemedText type="bodySmall" numberOfLines={1} style={{ color: theme.textSecondary }}>
+                <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
                   {track?.artist || ''}
                 </ThemedText>
               </View>
