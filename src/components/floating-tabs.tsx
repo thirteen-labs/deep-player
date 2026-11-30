@@ -44,10 +44,13 @@ export default function FloatingTabs() {
 }
 
 /**
- * `tabBar` is invoked as a plain function by the navigator, so it must not
- * call hooks itself. Render a real component instead.
+ * `tabBar` is invoked as a plain render function, not as a component, so it
+ * must not call hooks. React Compiler adds a memo cache to functions that look
+ * like components, so this wrapper opts out. The real component below owns
+ * hooks.
  */
 function FloatingTabBar(props: BottomTabBarProps) {
+  'use no memo';
   return <FloatingTabBarContent {...props} />;
 }
 

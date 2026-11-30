@@ -24,7 +24,7 @@ export function SettingsHeader({ title, subtitle, onBack, action }: SettingsHead
           accessibilityLabel="Back"
           onPress={onBack}
           style={[styles.back, { borderColor: theme.border }]}>
-          <ThemedIcon icon={NavArrowLeft} size={IconSize.lg} color="text" />
+          <ThemedIcon icon={NavArrowLeft} size={IconSize.md} color="text" />
         </Pressable>
       ) : null}
       <View style={styles.labels}>
@@ -32,7 +32,7 @@ export function SettingsHeader({ title, subtitle, onBack, action }: SettingsHead
           {title}
         </ThemedText>
         {subtitle ? (
-          <ThemedText type="bodySmall" themeColor="textSecondary">
+          <ThemedText type="footnote" themeColor="textSecondary">
             {subtitle}
           </ThemedText>
         ) : null}

@@ -7,9 +7,9 @@ import { CollectionTile, IconButton, MediaArtwork } from '@/components/ui';
 import type { CollectionItem } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAdaptiveColumns } from '@/features/media-lists/hooks';
+import { videoSubtitle } from '@/features/media-lists/services';
 import { useLayoutStore } from '@/stores/layout-store';
 import type { Track } from '@/lib/db/schema';
-import { formatTime } from '@/utils/format';
 
 type VideoListProps = {
   videos: Track[];
@@ -62,11 +62,6 @@ export function VideoList({ videos, positions, onPress, onFavorite, layout }: Vi
       )}
     />
   );
-}
-
-function videoSubtitle(track: Track, position: number) {
-  const duration = track.durationMs > 0 ? formatTime(track.durationMs / 1000) : '0:00';
-  return position > 10 ? `Resume ${formatTime(position)} · ${duration}` : duration;
 }
 
 function VideoRow({

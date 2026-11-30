@@ -44,7 +44,7 @@ export function SettingRow({
       <View style={styles.labels}>
         <ThemedText type="body">{title}</ThemedText>
         {description ? (
-          <ThemedText type="bodySmall" themeColor="textSecondary">
+          <ThemedText type="footnote" themeColor="textSecondary">
             {description}
           </ThemedText>
         ) : null}
@@ -85,12 +85,12 @@ export function SettingRow({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
-  largeControls: { paddingVertical: Spacing.four, minHeight: 64 },
+  container: { minHeight: 48, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
+  largeControls: { paddingVertical: Spacing.three, minHeight: 56 },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.45 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  icon: { width: 24, alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  icon: { width: 20, alignItems: 'center' },
   labels: { flex: 1, gap: 2 },
   value: { marginLeft: Spacing.two },
 });

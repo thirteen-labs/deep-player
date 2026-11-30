@@ -12,6 +12,7 @@ import {
 } from '@/constants/theme';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import type { SettingMode } from '@/features/settings/types/settings.types';
+import { createStringSetGuard } from '@/utils/guards';
 
 interface ThemeStore {
   preference: ThemePreference;
@@ -32,9 +33,7 @@ export const useThemeStore = create<ThemeStore>((set) => ({
   hydrate: (preference) => set({ preference, hydrated: true }),
 }));
 
-export function isThemePreference(value: unknown): value is ThemePreference {
-  return typeof value === 'string' && (THEME_NAMES as readonly string[]).includes(value);
-}
+export const isThemePreference = createStringSetGuard<ThemePreference>(THEME_NAMES);
 
 function isHexColor(value: unknown): value is string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);

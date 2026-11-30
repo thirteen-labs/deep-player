@@ -1,4 +1,4 @@
-import { Check, HeartSolid, MoreHoriz, MusicDoubleNote as MusicIcon } from 'iconoir-react-native';
+import { HeartSolid, MoreHoriz, MusicDoubleNote as MusicIcon } from 'iconoir-react-native';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -9,6 +9,7 @@ import type { Track } from '@/lib/db/schema';
 import { IconButton } from './icon-button';
 import { MediaArtwork } from './media-artwork';
 import { PressableScale } from './pressable-scale';
+import { SelectionBadge } from './selection-badge';
 import { ThemedIcon } from './themed-icon';
 
 type TrackRowProps = {
@@ -64,18 +65,7 @@ export function TrackRow({
         onPress={onPress}
         onLongPress={onLongPress}
         style={styles.main}>
-        {selectionMode ? (
-          <View
-            style={[
-              styles.checkbox,
-              {
-                borderColor: selected ? theme.tint : theme.border,
-                backgroundColor: selected ? theme.tint : 'transparent',
-              },
-            ]}>
-            {selected ? <ThemedIcon icon={Check} size={14} color={theme.background} /> : null}
-          </View>
-        ) : (
+        {selectionMode ? <SelectionBadge selected={selected} /> : (
           <MediaArtwork uri={track.artworkUri} size={44} radius={Spacing.two} fallbackIcon={MusicIcon} />
         )}
         <View style={styles.copy}>
@@ -126,14 +116,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   copy: {
     flex: 1,

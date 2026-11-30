@@ -6,6 +6,7 @@ import { preload, type AudioPlayer, type AudioStatus } from 'expo-audio';
 import { useAppAudio } from '@/lib/audio/player';
 import { useDbStore } from '@/lib/db/store';
 import type { Track } from '@/lib/db/schema';
+import { clamp } from '@/utils/number';
 
 export type RepeatMode = 'off' | 'one' | 'all';
 export type ShuffleMode = 'off' | 'on';
@@ -254,7 +255,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   setSpeed: (rate) => {
     set({ speed: rate });
     const player = get().audioPlayer;
-    if (player) player.playbackRate = rate;
+    if (player) player.setPlaybackRate(rate);
   },
 
   cycleSpeed: () => {
@@ -265,7 +266,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   setVolume: (volume) => {
-    const clamped = Math.min(1, Math.max(0, volume));
+    const clamped = clamp(volume, 0, 1);
     set({ volume: clamped, isMuted: clamped === 0 });
     const player = get().audioPlayer;
     if (player) {

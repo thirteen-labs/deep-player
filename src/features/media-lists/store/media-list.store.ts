@@ -5,9 +5,9 @@
  * per-list layout/sort/filter choices and user-created smart-list rules.
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
-import { getSettingsStorage } from '@/features/settings/store/settings.persistence';
+import { getSettingsJsonStorage } from '@/features/settings/store/settings.persistence';
 
 import { DEFAULT_LAYOUT_PREFERENCES, DEFAULT_SORT, defaultSectionPreference } from '../types';
 import type {
@@ -24,6 +24,18 @@ import {
   parsePersistedMediaLists,
   type PersistedMediaLists,
 } from './media-list.schema';
+
+/** Copies a record without `key`, leaving the stored map untouched. */
+function withoutKey<K extends string, V>(map: Record<K, V>, key: string): Record<K, V> {
+  const next = { ...map };
+  delete next[key as K];
+  return next;
+}
+
+/** Adds an id when absent, removes it when present. */
+function toggleId(ids: string[], id: string): string[] {
+  return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
+}
 
 function defaults(): PersistedMediaLists {
   return {
@@ -82,11 +94,7 @@ export const useMediaListStore = create<MediaListState>()(
         })),
 
       clearLayout: (listKey) =>
-        set((state) => {
-          const layoutsByList = { ...state.layoutsByList };
-          delete layoutsByList[listKey];
-          return { layoutsByList };
-        }),
+        set((state) => ({ layoutsByList: withoutKey(state.layoutsByList, listKey) })),
 
       setSort: (listKey, sort) =>
         set((state) => ({ sortsByList: { ...state.sortsByList, [listKey]: sort } })),
@@ -95,15 +103,11 @@ export const useMediaListStore = create<MediaListState>()(
         set((state) => ({ filtersByList: { ...state.filtersByList, [listKey]: filter } })),
 
       clearListPreferences: (listKey) =>
-        set((state) => {
-          const layoutsByList = { ...state.layoutsByList };
-          const sortsByList = { ...state.sortsByList };
-          const filtersByList = { ...state.filtersByList };
-          delete layoutsByList[listKey];
-          delete sortsByList[listKey];
-          delete filtersByList[listKey];
-          return { layoutsByList, sortsByList, filtersByList };
-        }),
+        set((state) => ({
+          layoutsByList: withoutKey(state.layoutsByList, listKey),
+          sortsByList: withoutKey(state.sortsByList, listKey),
+          filtersByList: withoutKey(state.filtersByList, listKey),
+        })),
 
       setLastOpenedSection: (lastOpenedSection) =>
         set((state) => ({ preferences: { ...state.preferences, lastOpenedSection } })),
@@ -131,25 +135,17 @@ export const useMediaListStore = create<MediaListState>()(
         })),
 
       toggleSmartListHidden: (id) =>
-        set((state) => ({
-          hiddenSmartListIds: state.hiddenSmartListIds.includes(id)
-            ? state.hiddenSmartListIds.filter((value) => value !== id)
-            : [...state.hiddenSmartListIds, id],
-        })),
+        set((state) => ({ hiddenSmartListIds: toggleId(state.hiddenSmartListIds, id) })),
 
       toggleSmartListPinned: (id) =>
-        set((state) => ({
-          pinnedSmartListIds: state.pinnedSmartListIds.includes(id)
-            ? state.pinnedSmartListIds.filter((value) => value !== id)
-            : [...state.pinnedSmartListIds, id],
-        })),
+        set((state) => ({ pinnedSmartListIds: toggleId(state.pinnedSmartListIds, id) })),
 
       setSmartListOrder: (smartListOrder) => set({ smartListOrder }),
     }),
     {
       name: MEDIA_LIST_STORAGE_KEY,
       version: MEDIA_LIST_SCHEMA_VERSION,
-      storage: createJSONStorage(() => getSettingsStorage()),
+      storage: getSettingsJsonStorage<PersistedMediaLists>(),
       partialize: (state): PersistedMediaLists => ({
         preferences: state.preferences,
         layoutsByList: state.layoutsByList,

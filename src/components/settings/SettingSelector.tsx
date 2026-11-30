@@ -5,6 +5,8 @@ import { useSettingHaptics } from '@/features/settings/hooks/use-setting-haptics
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
+import { SettingHeading } from './SettingHeading';
+
 export interface SettingSelectorOption {
   value: string;
   label: string;
@@ -32,14 +34,7 @@ export function SettingSelector({
   const haptic = useSettingHaptics();
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
-      <ThemedText type="body" accessibilityRole="header">
-        {title}
-      </ThemedText>
-      {description ? (
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          {description}
-        </ThemedText>
-      ) : null}
+      <SettingHeading title={title} description={description} gap={Spacing.two} />
       <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={title}>
         {options.map((opt) => {
           const selected = opt.value === value;

@@ -7,6 +7,7 @@ import {
   type ThemeMode,
   type ThemeName,
 } from '@/constants/theme-config';
+import { withAlpha } from '@/utils/color';
 
 export { THEME_CONFIG, THEME_SETTINGS } from '@/constants/theme-config';
 export type { ThemeColors, ThemeConfig, ThemeDefinition, ThemeMode, ThemeSettings } from '@/constants/theme-config';
@@ -40,18 +41,6 @@ export interface ThemePalette extends ThemeColors {
   tabBarBackground: string;
 }
 
-/** Converts a hex color (including #RRGGBBAA) to an rgba() string. */
-function toRgba(color: string, alpha: number): string {
-  const raw = color.trim().replace(/^#/, '');
-  const hex =
-    raw.length === 3
-      ? raw.split('').map((char) => char + char).join('')
-      : raw.slice(0, 6);
-  const value = /^[0-9a-f]{6}$/i.test(hex) ? hex : '000000';
-  const [r, g, b] = [0, 2, 4].map((offset) => parseInt(value.slice(offset, offset + 2), 16));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
 function toPalette(definition: ThemeDefinition): ThemePalette {
   const { id, name: label, mode, colors } = definition;
   const isDark = mode === 'dark';
@@ -70,7 +59,7 @@ function toPalette(definition: ThemeDefinition): ThemePalette {
     tint: colors.primary,
     accent: colors.secondary,
     border: colors.border,
-    glassBackground: toRgba(isDark ? colors.surfaceElevated : colors.surface, isDark ? 0.62 : 0.72),
+    glassBackground: withAlpha(isDark ? colors.surfaceElevated : colors.surface, isDark ? 0.62 : 0.72),
     glassBorder: colors.border,
     gradient: `linear-gradient(180deg, ${colors.surfaceElevated} 0%, ${colors.background} 100%)`,
     backgroundImage: undefined,

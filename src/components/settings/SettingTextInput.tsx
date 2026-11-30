@@ -6,6 +6,8 @@ import { getTypographyStyles } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 import { useFontScale } from '@/stores/font-size-store';
 
+import { SettingHeading } from './SettingHeading';
+
 export interface SettingTextInputProps {
   title: string;
   description?: string;
@@ -36,14 +38,7 @@ export function SettingTextInput({
   const fontScale = useFontScale();
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
-      <ThemedText type="body" accessibilityRole="header">
-        {title}
-      </ThemedText>
-      {description ? (
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          {description}
-        </ThemedText>
-      ) : null}
+      <SettingHeading title={title} description={description} gap={Spacing.two} />
       <TextInput
         value={value}
         editable={!disabled}
@@ -54,7 +49,7 @@ export function SettingTextInput({
         autoCapitalize="none"
         autoCorrect={false}
         style={[
-          getTypographyStyles(fontScale).body,
+          getTypographyStyles(fontScale).bodySmall,
           styles.input,
           { color: theme.text, borderColor: theme.border, backgroundColor: theme.background },
         ]}

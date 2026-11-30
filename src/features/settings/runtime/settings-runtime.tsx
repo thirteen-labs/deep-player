@@ -21,16 +21,13 @@ import { scanMedia } from '@/lib/library/scan';
 import { useFontSizeStore } from '@/stores/font-size-store';
 import { registerResumePrompt, usePlayerStore } from '@/stores/player-store';
 import { useSortStore } from '@/stores/sort-store';
+import { clampFinite } from '@/utils/number';
 
 import { settingsWarn } from './settings-logger';
 
 import { useSettingsStore } from '../store/settings.store';
 
 const KEEP_AWAKE_TAG = 'deep-player-settings';
-
-function clampSpeed(value: number): number {
-  return Math.min(4, Math.max(0.25, Number.isFinite(value) ? value : 1));
-}
 
 /** `useKeepAwake` must be called unconditionally, so gate it by mounting. */
 function KeepAwakeGate() {
@@ -159,7 +156,12 @@ export function SettingsRuntime() {
   // speed the user changed with the player's speed control.
   useEffect(() => {
     if (!hydrated) return;
-    const preferred = clampSpeed(audio.defaultSpeed !== 1 ? audio.defaultSpeed : playback.defaultSpeed);
+    const preferred = clampFinite(
+      audio.defaultSpeed !== 1 ? audio.defaultSpeed : playback.defaultSpeed,
+      0.25,
+      4,
+      1,
+    );
     if (!initialSpeedApplied.current) {
       initialSpeedApplied.current = true;
       if (Math.abs(usePlayerStore.getState().speed - 1) < 0.01) setSpeed(preferred);

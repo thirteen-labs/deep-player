@@ -29,17 +29,17 @@ export function SettingsCategoryCard({ title, description, value, icon, onPress 
       {icon ? <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>{icon}</View> : null}
       <View style={styles.labels}>
         <View style={styles.titleRow}>
-          <ThemedText type="body" style={styles.title}>
+          <ThemedText type="callout" style={styles.title}>
             {title}
           </ThemedText>
           {value ? (
-            <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.value}>
+            <ThemedText type="footnote" themeColor="textSecondary" style={styles.value}>
               {value}
             </ThemedText>
           ) : null}
         </View>
         {description ? (
-          <ThemedText type="bodySmall" themeColor="textSecondary">
+          <ThemedText type="footnote" themeColor="textSecondary">
             {description}
           </ThemedText>
         ) : null}
@@ -51,7 +51,7 @@ export function SettingsCategoryCard({ title, description, value, icon, onPress 
 
 const styles = StyleSheet.create({
   card: {
-    minHeight: 56,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
@@ -60,10 +60,10 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   pressed: { opacity: 0.7 },
-  icon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   labels: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   title: { flexShrink: 1 },
   value: { flexShrink: 1 },
-  chevron: { fontSize: 20 },
+  chevron: { fontSize: 16 },
 });

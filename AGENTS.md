@@ -9,7 +9,7 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 ## Build approach
 
-<TBD, set by /scope>
+Skateboard (ship small complete slices and carry what they learn). Assumed here because no approach was on record. This entry has no build plan.
 
 ## Expo has changed — do not trust your training data
 
@@ -66,6 +66,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - `android/` and `ios/` are gitignored and CI regenerates them with `npx expo prebuild --platform android --clean`, so hand edits inside those folders are discarded.
 - No unit test runner exists (there is no `test` script). The gates are `npm run lint`, `npm run typecheck`, and the Maestro flows in `.maestro/`.
 - Platform variants use the `.web.tsx` suffix only (`app-tabs`, `animated-icon`, `app-icon`); there are no `.ios` or `.android` source variants.
+- When the same behavior appears in more than one place and callers share a stable contract, extract it into a small shared helper or component. Keep divergent behavior local. See [docs/specs/0001-code-reuse-standard.md](docs/specs/0001-code-reuse-standard.md).
 
 ## Context files
 

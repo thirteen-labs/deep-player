@@ -107,7 +107,7 @@ export default function AdvancedDiagnosticsScreen() {
 }
 
 const styles = StyleSheet.create({
-  description: { fontSize: 13, lineHeight: 18, paddingHorizontal: Spacing.three },
+  description: { fontSize: 12, lineHeight: 16, paddingHorizontal: Spacing.three },
   button: {
     alignSelf: 'flex-start',
     marginHorizontal: Spacing.three,
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderRadius: 999,
   },
-  buttonLabel: { fontSize: 14, fontWeight: '600' },
+  buttonLabel: { fontSize: 13, fontWeight: '600' },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.5 },
 });

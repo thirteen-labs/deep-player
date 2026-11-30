@@ -19,7 +19,7 @@ export function SettingsLoading({ message = 'Loading settings…' }: SettingsLoa
       accessibilityLabel={message}
       accessibilityLiveRegion="polite">
       <ActivityIndicator color={theme.accent} accessibilityLabel={message} />
-      <ThemedText type="bodySmall" themeColor="textSecondary">
+      <ThemedText type="footnote" themeColor="textSecondary">
         {message}
       </ThemedText>
     </View>

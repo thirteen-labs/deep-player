@@ -10,6 +10,8 @@
  * in-memory store (and localStorage on web) if MMKV cannot be created or a
  * read/write throws, so persistence never crashes the app.
  */
+import { createJSONStorage, type PersistStorage } from 'zustand/middleware';
+
 import { getKeyValueStorage, resetKeyValueStorageCache, type SyncStorage } from '@/lib/storage/mmkv';
 
 export const SETTINGS_STORAGE_ID = 'deep-player-settings';
@@ -20,6 +22,11 @@ export type { SyncStorage };
 /** A safe, synchronous storage adapter for zustand persist. */
 export function getSettingsStorage(): SyncStorage {
   return getKeyValueStorage(SETTINGS_STORAGE_ID);
+}
+
+/** Shared zustand `persist` adapter; every envelope keeps its own storage key. */
+export function getSettingsJsonStorage<S>(): PersistStorage<S, unknown> | undefined {
+  return createJSONStorage<S>(() => getSettingsStorage());
 }
 
 /** Reset the cached adapter (tests). */

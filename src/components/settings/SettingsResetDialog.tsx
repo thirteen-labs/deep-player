@@ -40,7 +40,7 @@ export function SettingsResetDialog({
             <ThemedText type="callout" accessibilityRole="header">
               {title}
             </ThemedText>
-            <ThemedText type="bodySmall" themeColor="textSecondary">
+            <ThemedText type="footnote" themeColor="textSecondary">
               {message}
             </ThemedText>
           </View>

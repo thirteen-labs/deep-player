@@ -11,6 +11,8 @@ export * from './info-row';
 export * from './loading-state';
 export * from './loader';
 export * from './media-artwork';
+export * from './media-item-notice';
+export * from './selection-badge';
 export * from './name-prompt-modal';
 export * from './now-playing-card';
 export * from './permission-status-row';

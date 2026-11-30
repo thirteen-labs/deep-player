@@ -17,7 +17,7 @@
  *  - NOT hydrated until migrations + validation finish
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { cloneDefaults, DEFAULT_SETTINGS } from '../defaults/settings.defaults';
 import { migrateSettingsSafe } from '../migrations';
@@ -25,7 +25,7 @@ import { sanitizeSettings } from '../migrations/v1';
 import { SETTINGS_SCHEMA_VERSION } from '../types/settings.types';
 import type { DeepPlayerSettings, SettingsSection } from '../types/settings.types';
 import { getSettingById, keyOf, sectionOf, setSettingById } from './setting-path';
-import { getSettingsStorage, SETTINGS_STORAGE_KEY } from './settings.persistence';
+import { getSettingsJsonStorage, SETTINGS_STORAGE_KEY } from './settings.persistence';
 
 export interface SettingsStore {
   settings: DeepPlayerSettings;
@@ -126,7 +126,7 @@ export const useSettingsStore = create<SettingsStore>()(
     {
       name: SETTINGS_STORAGE_KEY,
       version: SETTINGS_SCHEMA_VERSION,
-      storage: createJSONStorage(() => getSettingsStorage()),
+      storage: getSettingsJsonStorage<PersistedShape>(),
 
       partialize: (state): PersistedShape => ({ settings: state.settings }),
 
@@ -154,12 +154,8 @@ export const useSettingsStore = create<SettingsStore>()(
       },
 
       // Called after migration + merge finish (or on error). Only now hydrated=true.
-      onRehydrateStorage: () => (state, error) => {
-        if (error) {
-          // Storage error fallback: keep current (default-safe) settings, still hydrate.
-          state?.setHydrated(true);
-          return;
-        }
+      onRehydrateStorage: () => (state) => {
+        // On error the merge already kept the default-safe state; still hydrate.
         state?.setHydrated(true);
       },
     },

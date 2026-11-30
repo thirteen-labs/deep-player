@@ -46,7 +46,7 @@ export default function MusicSettingsScreen() {
 
   return (
     <Screen header={<TopBar title="Music" showBack />}>
-      <SectionCard title="Music library" subtitle={`${musicCount} tracks`} icon={MusicDoubleNote} iconSize={20}>
+      <SectionCard title="Music library" subtitle={`${musicCount} tracks`} icon={MusicDoubleNote} iconSize={18}>
         <AppButton
           label={isScanning ? 'Scanning…' : 'Scan media library'}
           icon={Search}
@@ -66,21 +66,21 @@ export default function MusicSettingsScreen() {
         <InfoRow
           label="Hidden tracks"
           icon={EyeClosed}
-          iconSize={22}
+          iconSize={20}
           subtitle="Blacklisted tracks kept out of library lists"
           value={
             <View style={styles.value}>
               <ThemedText type="body" themeColor="textSecondary">
                 {hiddenCount}
               </ThemedText>
-              <ThemedIcon icon={NavArrowRight} size={IconSize.md} color="textSecondary" />
+              <ThemedIcon icon={NavArrowRight} size={IconSize.sm} color="textSecondary" />
             </View>
           }
           onPress={() => router.push('/settings/hidden')}
         />
       </SectionCard>
 
-      <SectionCard title="Permissions" icon={ShieldCheck} iconSize={20}>
+      <SectionCard title="Permissions" icon={ShieldCheck} iconSize={18}>
         <PermissionRow label="Media library" status={mediaPermission} onRequest={() => void requestMedia()} />
         <PermissionRow
           label="Notifications"
@@ -91,7 +91,7 @@ export default function MusicSettingsScreen() {
         <InfoRow
           label="Files"
           icon={Folder}
-          iconSize={22}
+          iconSize={20}
           value={pickedFilesCount ? `${pickedFilesCount} selected` : undefined}
           valueColor="textSecondary"
         />
@@ -102,7 +102,7 @@ export default function MusicSettingsScreen() {
           size="small"
           onPress={() => void pickFiles()}
         />
-        <InfoRow label="Background playback" icon={Bell} iconSize={22} value="Enabled" valueColor="tint" />
+        <InfoRow label="Background playback" icon={Bell} iconSize={20} value="Enabled" valueColor="tint" />
         <AppButton
           label="System settings"
           icon={Settings}

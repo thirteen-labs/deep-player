@@ -11,7 +11,7 @@ The unified architecture behind the music, video, and smart lists (one set of li
 | `src/features/media-lists/store/media-list.store.ts` | Persisted UI state: per list layout and sort, filters, smart lists |
 | `src/features/media-lists/store/media-list.schema.ts` | Zod validation of the persisted blob, `MEDIA_LIST_SCHEMA_VERSION`, storage key `deep-player-media-lists-v1` |
 | `src/features/media-lists/types/` | `media-list.types.ts`, `smart-list.types.ts`, `layout.types.ts`, plus the barrel |
-| `src/features/media-lists/services/` | `media-query`, `media-action`, `smart-list`, `thumbnail`, `media-file` services |
+| `src/features/media-lists/services/` | `media-query`, `media-action`, `smart-list`, `thumbnail`, `media-file`, `video-subtitle` services |
 | `src/features/media-lists/adapters/library.adapter.ts` | Builds a detached media context from the SQLite snapshot, so the engine never mutates store state |
 | `src/features/media-lists/adapters/track-sort.adapter.ts` | Bridge from the legacy sort store into the new sort config |
 | `src/features/media-lists/hooks/` | `useMediaQuery`, `useMediaSort`, `useMediaFilter`, `useMediaLayout`, `useMediaListState`, `useAdaptiveColumns`, `useLegacySortBridge` and friends, exported through the local `index.ts` |
@@ -35,6 +35,6 @@ The unified architecture behind the music, video, and smart lists (one set of li
 
 ## Related specs
 
-No spec files in this repo yet. Store new ones under `docs/specs/` as `NNNN-title.md`.
+The code reuse standard is in `docs/specs/0001-code-reuse-standard.md`. Store new ones under `docs/specs/` as `NNNN-title.md`.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

@@ -63,5 +63,5 @@ export function SettingDropdown({
 const styles = StyleSheet.create({
   valueWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   value: { maxWidth: 160 },
-  chevron: { fontSize: 18 },
+  chevron: { fontSize: 16 },
 });

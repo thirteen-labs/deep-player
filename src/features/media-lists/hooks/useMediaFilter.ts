@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
 
 import { useMediaListStore } from '../store';
-import type { MediaFilter } from '../types';
+import { EMPTY_FILTER, type MediaFilter } from '../types';
 
 /** Read/write a persisted filter scoped to one list. */
 export function useMediaFilter(listKey: string) {
-  const filter = useMediaListStore((state) => state.filtersByList[listKey]);
+  const filter = useMediaListStore((state) => state.filtersByList[listKey] ?? EMPTY_FILTER);
   const setFilterAction = useMediaListStore((state) => state.setFilter);
 
   const setFilter = useCallback(

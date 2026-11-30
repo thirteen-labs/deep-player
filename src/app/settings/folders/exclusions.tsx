@@ -4,26 +4,15 @@ import {
   SettingDivider,
   SettingInfo,
   SettingsCategoryCard,
-  SettingsHeader,
   SettingsSection,
+  SimpleSettingsScreen,
 } from '@/components/settings';
-import { Screen, TopBar } from '@/components/ui';
 
 export default function FolderExclusionsScreen() {
   return (
-    <Screen
-      header={
-        <TopBar
-          title="Exclusions"
-          showBack
-          showSearch
-          onSearchPress={() => router.push('/settings/search' as never)}
-        />
-      }>
-      <SettingsHeader
-        title="Exclusions"
-        subtitle="Hidden media stays in the SQLite library but is omitted from lists."
-      />
+    <SimpleSettingsScreen
+      title="Exclusions"
+      subtitle="Hidden media stays in the SQLite library but is omitted from lists.">
       <SettingsSection title="Manage">
         <SettingsCategoryCard
           title="Hidden tracks"
@@ -38,6 +27,6 @@ export default function FolderExclusionsScreen() {
         />
       </SettingsSection>
       <SettingInfo message="Private folder paths are intentionally excluded from settings backups." />
-    </Screen>
+    </SimpleSettingsScreen>
   );
 }

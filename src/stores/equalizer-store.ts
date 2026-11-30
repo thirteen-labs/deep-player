@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import { clamp } from '@/utils/number';
+
 /** Five-band equalizer centre frequencies, in hertz. */
 export const EQUALIZER_BANDS = [
   { hz: 60, label: '60' },
@@ -47,9 +49,7 @@ type EqualizerStore = EqualizerSettings & {
   hydrate: (settings: EqualizerSettings | null) => void;
 };
 
-function clampDb(value: number) {
-  return Math.min(EQUALIZER_MAX_DB, Math.max(EQUALIZER_MIN_DB, value));
-}
+const clampDb = (value: number) => clamp(value, EQUALIZER_MIN_DB, EQUALIZER_MAX_DB);
 
 export const useEqualizerStore = create<EqualizerStore>((set) => ({
   enabled: false,

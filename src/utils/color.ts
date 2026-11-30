@@ -1,6 +1,7 @@
 import type { ImageColorsResult } from 'react-native-image-colors';
 
 import type { ThemePalette } from '@/constants/theme';
+import { clamp } from '@/utils/number';
 
 type RGB = [number, number, number];
 type HSL = [number, number, number];
@@ -10,8 +11,6 @@ type HslOverrides = {
   s?: number;
   l?: number;
 };
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** Accepts #rgb / #rrggbb and tolerates missing or invalid values. */
 export function normalizeColor(value: string | null | undefined, fallback: string): string {

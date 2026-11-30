@@ -14,7 +14,7 @@ type SettingsPlaceholderProps = {
 export function SettingsPlaceholder({ title, icon, message, children }: SettingsPlaceholderProps) {
   return (
     <Screen header={<TopBar title={title} showBack />}>
-      <SectionCard title={title} icon={icon} iconSize={20}>
+      <SectionCard title={title} icon={icon} iconSize={18}>
         <EmptyState icon={icon} message={message} />
       </SectionCard>
       {children}

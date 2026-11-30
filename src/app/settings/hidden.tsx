@@ -32,7 +32,7 @@ export default function HiddenTracksScreen() {
       <InfoRow
         label="Hidden tracks"
         icon={EyeClosed}
-        iconSize={22}
+        iconSize={20}
         value={`${hiddenTracks.length}`}
         valueColor="textSecondary"
         subtitle="Hidden tracks stay on your device but are left out of library lists."

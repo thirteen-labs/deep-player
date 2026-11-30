@@ -1,18 +1,18 @@
-import { SettingsScreen } from '@/components/settings';
+import { settingsScreen } from '@/components/settings/route-factories';
+import { AppIconPicker } from '@/components/app-icon-picker';
 import { FontSizePicker } from '@/components/font-size-picker';
 import { ListLayoutPicker } from '@/components/list-layout-picker';
-import { AppIconPicker } from '@/components/app-icon-picker';
 
-export default function AppearanceInterfaceScreen() {
-  return (
-    <SettingsScreen
-      title="Interface"
-      subtitle="Density, motion, text size and layout"
-      route="/settings/appearance/interface"
-      section="appearance">
+export default settingsScreen({
+  title: 'Interface',
+  subtitle: 'Density, motion, text size and layout',
+  route: '/settings/appearance/interface',
+  section: 'appearance',
+  children: (
+    <>
       <FontSizePicker />
       <ListLayoutPicker />
       <AppIconPicker />
-    </SettingsScreen>
-  );
-}
+    </>
+  ),
+});

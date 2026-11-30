@@ -8,6 +8,7 @@
  * Every instance falls back to web localStorage and then an in-memory store so
  * a missing native module or corrupted storage never crashes the app.
  */
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 type MmkvLike = {
@@ -127,6 +128,9 @@ function createWebStorage(): KeyValueStorage | null {
 }
 
 function createMmkvStorage(id: string): KeyValueStorage | null {
+  // The Nitro native module is not present in Expo Go. Skip the import so the
+  // fallback stays quiet here; a development build still uses MMKV.
+  if (Constants.expoGoConfig != null) return null;
   try {
     // Lazily require so a missing native module never crashes module init.
     // eslint-disable-next-line @typescript-eslint/no-require-imports

@@ -1,0 +1,189 @@
+# Scope: Deep Player
+
+Deep Player is an Expo and React Native player for local music and video libraries.
+
+**Build approach:** Tracer Bullet (close each gap end to end through storage, native bridge, screen, and verification). This replaces the earlier assumed Skateboard note after you chose Tracer Bullet for the whole roadmap.
+**Workflow:** Beta (after /develop, /check verify then /test). The project default level of rigor. `/architect` is the recommended first stop for a feature with a real decision, but skippable when you already know the build. Any feature can carry its own tag, for example `· GA`, to do more or less.
+
+_These are recommendations to keep your build orderly, not requirements. Skip anything that does not fit: if you already know how to build a feature, use `/develop` and skip `/architect`. You decide when a feature is done._
+
+## At a glance
+
+| # | Feature | Phase | Status |
+|---|---------|-------|--------|
+| A | Code reuse standard | Foundations | existing |
+| B | Playback and player screens | Existing product | existing |
+| C | Library scan and cache | Existing product | existing |
+| D | Music and video browsing | Existing product | existing |
+| E | Playlists and smart lists | Existing product | existing |
+| F | Folders and hidden media | Existing product | existing |
+| G | Settings system | Existing product | existing |
+| H | Appearance and themes | Existing product | existing |
+| I | Notifications and media controls | Existing product | existing |
+| J | Backup, database, and search | Existing product | existing |
+| K | App lock | Existing product | existing |
+| L | Private vault | Slice 1 | in-progress |
+| M | Audio effects that really apply | Slice 2 | in-progress |
+| N | Smoke coverage | Slice 3 | in-progress |
+| 1 | Interruption handling | Slice 3 | planned |
+| 2 | Accessibility and readability pass | Slice 4 | planned |
+| 3 | Placeholder route cleanup | Slice 4 | planned |
+| 4 | Release readiness pass | Slice 5 | planned |
+
+## Foundations
+
+### A. Code reuse standard · existing
+
+One home for behavior that appears in more than one place, with a stable contract test and named exceptions.
+**Done when:** shared helpers and components have one owner, retained copies are named, and reviewers apply the contract check.
+- [x] Decide the standard (spec): `/architect code reuse standard`
+Spec [0001](../specs/0001-code-reuse-standard.md) · code in `src/utils`, `src/components/ui`, `src/components/settings`
+
+## Existing product
+
+### B. Playback and player screens · existing
+
+Audio player with queue, seek, speed, volume, shuffle, repeat, and retry, plus an immersive video screen with PiP, fullscreen, and saved resume position.
+**Done when:** a user can start, control, and resume music or video from the local library.
+code in `src/app/player.tsx`, `src/app/videos/[id].tsx`, `src/components/player-engine.tsx`, `src/stores/player-store.ts`
+
+### C. Library scan and cache · existing
+
+Batched media library scan with metadata, thumbnails, serialized SQLite upserts, startup scan, and manual retry.
+**Done when:** newly added media appears after a scan and a scan never corrupts a concurrent library load.
+code in `src/lib/library/scan.ts`, `src/lib/library/cache.ts`, `src/lib/db/queue.ts`
+
+### D. Music and video browsing · existing
+
+Music and Videos tabs with songs, favorites, albums, artists, video sections, sorting, filtering, selection, and detail routes.
+**Done when:** a user can browse and open every scanned song or video from the main tabs.
+code in `src/app/(tabs)/music.tsx`, `src/app/(tabs)/videos.tsx`, `src/components/music/`, `src/components/videos/`
+
+### E. Playlists and smart lists · existing
+
+Create, rename, and delete playlists and custom smart lists, with rules that evaluate across music and video.
+**Done when:** saved lists survive restart and show the right media when their rules match.
+code in `src/features/media-lists/`, `src/app/playlists/[id].tsx`, `src/app/smart-lists/[id].tsx`, `src/lib/db/store.ts`
+
+### F. Folders and hidden media · existing
+
+Folder browsing, series derived smart folders, and a hidden track blacklist.
+**Done when:** a user can browse folders and keep excluded media out of ordinary lists.
+code in `src/app/(tabs)/folders.tsx`, `src/app/folders/[id].tsx`, `src/app/settings/hidden.tsx`, `src/lib/library/series.ts`
+
+### G. Settings system · existing
+
+Registry driven screens, Zod validation, migrations, MMKV persistence, offline settings search, reset, and one native bridge.
+**Done when:** settings load after validation and migration, apply through SettingsRuntime, and reset cleanly.
+code in `src/features/settings/`, `src/app/settings/`, `src/components/settings/`
+
+### H. Appearance and themes · existing
+
+Theme picker, colors, interface and player appearance, font scale, system bars, and alternate app icons.
+**Done when:** appearance choices persist and apply consistently across screens and the player.
+code in `src/components/theme-picker.tsx`, `src/app/settings/appearance/`, `src/constants/theme.ts`, `app.json`
+
+### I. Notifications and media controls · existing
+
+Permission and channel setup, notification preferences, lock screen controls, artwork, and progress controls for audio and video.
+**Done when:** playback can be controlled from the notification and lock screen with the chosen options.
+code in `src/lib/notifications.ts`, `src/app/settings/notifications/`, `src/stores/player-store.ts`
+
+### J. Backup, database, and search · existing
+
+Settings JSON export and import with validation, SQLite integrity and totals, universal local search, and settings search.
+**Done when:** a user can back up and restore settings, inspect the database, and find local media or settings.
+code in `src/components/settings/BackupSettings.tsx`, `src/features/settings/backup/`, `src/lib/db/`, `src/app/search.tsx`
+
+### K. App lock · existing
+
+Local authentication gate with passcode fallback and a fresh lock when the app goes to the background.
+**Done when:** a locked app blocks entry until authentication succeeds and respects the separate settings auth scope.
+code in `src/features/settings/runtime/app-lock.tsx`, `src/app/settings/privacy/app-lock.tsx`
+
+## Slice 1: Private vault path
+
+### L. Private vault · in-progress · needs a decision
+
+Turn the placeholder vault into a real private area that hides selected folders from ordinary browsing and opens only through app lock.
+**Done when:** a user can add and remove folders from the vault, ordinary lists exclude them, and vault access requires authentication.
+- [ ] Design it (spec): `/architect private vault`
+code in `src/app/settings/private-vault.tsx`, `src/features/settings/capabilities/runtime-capabilities.ts`, `src/lib/db/store.ts`
+
+## Slice 2: Audio effects path
+
+### M. Audio effects that really apply · in-progress · needs a decision
+
+Make equalizer presets, bass boost, and crossfade real playback behavior instead of preference only UI.
+**Done when:** a user can choose an effect and hear it apply during playback, and unsupported engines show a clear disabled state.
+- [ ] Design it (spec): `/architect audio effects that really apply`
+code in `src/components/settings/EqualizerSettings.tsx`, `src/stores/equalizer-store.ts`, `src/app/settings/audio/effects.tsx`, `src/features/settings/capabilities/runtime-capabilities.ts`
+
+## Slice 3: Playback reliability and smoke coverage
+
+### N. Smoke coverage · in-progress
+
+Expand Maestro flows beyond tab labels and one folder assertion to cover the main library and playback paths.
+**Done when:** smoke flows open the app, find media, play a track, open search, and pass through the private vault guard.
+- [ ] Extend the flows: `/develop smoke coverage`
+code in `.maestro/smoke-tabs.yaml`, `.maestro/smoke-folders.yaml`
+
+### 1. Interruption handling · planned · needs a decision
+
+Handle calls, headset events, and audio focus changes so playback pauses or resumes predictably.
+**Done when:** an interruption pauses playback and a completed interruption resumes only when the app was playing before it.
+- [ ] Design it (spec): `/architect interruption handling`
+
+## Slice 4: Usability cleanup
+
+### 2. Accessibility and readability pass · planned
+
+Apply the baseline labels and readable text this product chose, across player controls, library rows, and settings.
+**Done when:** controls have useful labels, dynamic text stays readable, and no primary action depends on color alone.
+- [ ] Apply the baseline: `/develop accessibility and readability pass`
+
+### 3. Placeholder route cleanup · planned
+
+Remove or finish the remaining coming soon screens so the app does not advertise unfinished areas.
+**Done when:** every reachable settings route either works or is hidden behind a clear decision, and no link lands on a generic placeholder.
+- [ ] Decide and clean the routes: `/develop placeholder route cleanup`
+
+## Slice 5: Release proof
+
+### 4. Release readiness pass · planned
+
+Run the real gates, smoke flows, and a device walkthrough of the core loop before calling the app finished.
+**Done when:** lint, typecheck, and all Maestro flows pass, and the scan, browse, play, and resume path works on a real device or emulator.
+- [ ] Run the pass: `/develop release readiness pass`
+
+## Deferred
+
+Out of scope for this build pass, kept so the plan stays honest.
+- **Streaming URLs**: remote streams as a first class source · needs a decision
+- **Supporter payments**: paid extras and billing · needs a decision · GA
+- **Accounts and sync**: preferences and libraries across devices · needs a decision · GA
+- **Crash and usage tracking**: error reporting and core events · needs a decision
+- **Localization and store legal work**: translations, privacy policy, and data controls · needs a decision
+
+## Legend
+
+**The decision box.** Every feature that needs a decision carries one box, the box whose label ends with `(spec)`. Skills locate it by that suffix, never by an exact label. Every other box is an execution box.
+
+**Feature lifecycle**: the scope updates as a feature moves; each row is what it shows and who sets it.
+
+| State | Set by | The feature shows |
+|---|---|---|
+| `planned` · needs a decision | `/scope` | one box, `Design it (spec): /architect <feature>` |
+| `in-progress` (designed) | **`/architect` at spec capture** | `Design it` ticked; spec linked; `Build it: /develop <feature>` plus 2 to 5 milestones; the tier closing boxes; any surfaced follow up enrolled |
+| `in-progress` (building) | `/develop` | milestone sub boxes tick one by one, code pointer filled |
+| `in-progress` (verified) | `/check verify` | `Build it` and milestones ticked, `Verify it` ticked |
+| `done` | you, when you decide it is | boxes you ran ticked, skipped ones marked skipped, the tier last stage complete; `/sync` captures conventions |
+
+- **Next step** = the first unticked box, always a command or a tracked milestone.
+- **needs a decision** = run `/architect` first, otherwise straight to `/develop`.
+- **Atomic build tasks live in the spec**, not here. The scope carries only the milestone rollup.
+- **Status** `planned` → `in-progress` → `done`, plus `existing` and `dropped`.
+- **Approach tag** beside a heading overrides the project default for that feature, no tag means it inherits.
+- **Workflow tier tag** beside a heading sets that feature rigor above or below the project default, no tag inherits.
+- **Workflow** is the project default, what runs after `/develop`: Beta means `/check verify` then `/test`. An unratified decision stays flagged but never blocks `done`.
+- **Pointer line** (`spec <n> · code in <path>`): the spec link added by `/architect`, the code path by `/develop`.

@@ -32,7 +32,7 @@ export function SettingsSearchResult({ entry, onPress, valueLabel }: SettingsSea
           {valueLabel}
         </ThemedText>
       ) : null}
-      <Text style={{ color: theme.textSecondary, fontSize: 18 }}>›</Text>
+      <Text style={{ color: theme.textSecondary, fontSize: 16 }}>›</Text>
     </Pressable>
   );
 }

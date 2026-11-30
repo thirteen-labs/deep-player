@@ -39,14 +39,13 @@ function toContinueItem(
   };
 }
 
-/** Newer items come first, with track age as the tie-breaker. */
-function isNewer(candidate: ContinueItem, current: ContinueItem | null) {
-  if (!current) return true;
-  return (
-    candidate.lastPlayedAt > current.lastPlayedAt ||
-    (candidate.lastPlayedAt === current.lastPlayedAt &&
-      (candidate.track.addedAt ?? 0) > (current.track.addedAt ?? 0))
-  );
+/** Newest playback first, with track age as the tie-breaker. */
+function compareContinueItems(a: ContinueItem, b: ContinueItem): number {
+  return b.lastPlayedAt - a.lastPlayedAt || (b.track.addedAt ?? 0) - (a.track.addedAt ?? 0);
+}
+
+function isNewer(candidate: ContinueItem, current: ContinueItem | null): boolean {
+  return !current || compareContinueItems(candidate, current) > 0;
 }
 
 /**
@@ -67,13 +66,7 @@ export function getContinueItems(
     if (item) items.push(item);
   }
 
-  return items
-    .sort(
-      (a, b) =>
-        b.lastPlayedAt - a.lastPlayedAt ||
-        (b.track.addedAt ?? 0) - (a.track.addedAt ?? 0),
-    )
-    .slice(0, limit);
+  return items.sort(compareContinueItems).slice(0, limit);
 }
 
 /** Finds the latest resumable item without sorting the whole library. */

@@ -1,21 +1,20 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
-import { settingsForRoute } from '@/features/settings/search/settings.search';
-import { useSettingsStore } from '@/features/settings/store/settings.store';
-import type { SettingsSection as SettingsSectionId } from '@/features/settings/types/settings.types';
 import { TopBar } from '@/components/ui';
 import { Screen } from '@/components/ui/screen';
+import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
+import { settingsForRoute } from '@/features/settings/search/settings.search';
+import { openSettingsSearch } from '@/features/settings/ui/navigation';
+import { useSettingsStore } from '@/features/settings/store/settings.store';
+import type { SettingsSection as SettingsSectionId } from '@/features/settings/types/settings.types';
 
-import { SettingControl } from './SettingControl';
-import { SettingDivider } from './SettingDivider';
+import { SettingControlsList } from './SettingControlsList';
 import { SettingInfo } from './SettingInfo';
 import { SettingsHeader } from './SettingsHeader';
 import { SettingsLoading } from './SettingsLoading';
-import { SettingsResetDialog } from './SettingsResetDialog';
+import { SettingsResetAction } from './SettingsResetAction';
 import { SettingsSearchBar } from './SettingsSearchBar';
 import { SettingsSection } from './SettingsSection';
 
@@ -36,8 +35,6 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
   const motionEnabled = useMotionEnabled();
   const focus = typeof params.focus === 'string' ? params.focus : undefined;
   const hydrated = useSettingsStore((s) => s.hydrated);
-  const resetCategory = useSettingsStore((s) => s.resetCategory);
-  const [resetVisible, setResetVisible] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const focusedRowRef = useRef<ViewInstance>(null);
   const entries = useMemo(() => settingsForRoute(route), [route]);
@@ -61,12 +58,7 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
   }, [focus, hydrated, entries, motionEnabled]);
 
   const header = (
-    <TopBar
-      title={title}
-      showBack
-      showSearch
-      onSearchPress={() => router.push('/settings/search' as never)}
-    />
+    <TopBar title={title} showBack showSearch onSearchPress={openSettingsSearch} />
   );
 
   if (!hydrated) {
@@ -84,20 +76,10 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
       <SettingsHeader
         title={title}
         subtitle={subtitle}
-        action={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Reset ${title}`}
-            onPress={() => setResetVisible(true)}
-            style={styles.resetButton}>
-            <ThemedText type="bodySmall" themeColor="tint">
-              Reset
-            </ThemedText>
-          </Pressable>
-        }
+        action={section ? <SettingsResetAction title={title} section={section} /> : undefined}
       />
 
-      <SettingsSearchBar onPress={() => router.push('/settings/search' as never)} />
+      <SettingsSearchBar onPress={openSettingsSearch} />
 
       {focusedEntry ? (
         <SettingInfo tone="info" message={`Jumped to “${focusedEntry.title}”.`} />
@@ -105,35 +87,11 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
 
       {entries.length ? (
         <SettingsSection title="Options">
-          {entries.map((entry, index) => (
-            <Fragment key={entry.id}>
-              {index > 0 ? <SettingDivider /> : null}
-              <SettingControl
-                id={entry.id}
-                focused={entry.id === focus}
-                focusedRef={focusedRowRef}
-              />
-            </Fragment>
-          ))}
+          <SettingControlsList entries={entries} focused={focus} focusedRef={focusedRowRef} />
         </SettingsSection>
       ) : null}
 
       {children}
-
-      <SettingsResetDialog
-        visible={resetVisible}
-        title={`Reset ${title}?`}
-        message="This restores the default values for this category. Media files are not deleted."
-        onCancel={() => setResetVisible(false)}
-        onConfirm={() => {
-          resetCategory(section);
-          setResetVisible(false);
-        }}
-      />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  resetButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-});

@@ -51,7 +51,7 @@ export function SettingsSearchBar({
         onPress={onPress}
         style={[styles.bar, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
         {icon}
-        <ThemedText type="body" themeColor="textSecondary" style={styles.input}>
+        <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.input}>
           {placeholder}
         </ThemedText>
       </Pressable>
@@ -67,7 +67,7 @@ export function SettingsSearchBar({
         editable={editable}
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
-        style={[getTypographyStyles(fontScale).body, styles.input, { color: theme.text }]}
+        style={[getTypographyStyles(fontScale).bodySmall, styles.input, { color: theme.text }]}
         returnKeyType="search"
         accessibilityLabel="Search settings"
       />
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     minHeight: 44,
   },
-  icon: { fontSize: 18 },
+  icon: { fontSize: 16 },
   input: { flex: 1, padding: 0 },
   clear: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

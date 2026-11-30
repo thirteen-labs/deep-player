@@ -24,7 +24,7 @@ export function SettingInfo({ title, message, tone = 'info' }: SettingInfoProps)
           {title}
         </ThemedText>
       ) : null}
-      <ThemedText type="bodySmall" themeColor={tone === 'warning' ? 'accent' : 'textSecondary'}>
+      <ThemedText type="footnote" themeColor={tone === 'warning' ? 'accent' : 'textSecondary'}>
         {message}
       </ThemedText>
     </View>

@@ -6,6 +6,8 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
+import { SettingHeading } from './SettingHeading';
+
 export interface SettingSliderProps {
   title: string;
   description?: string;
@@ -38,19 +40,17 @@ export function SettingSlider({
 
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
-      <View style={styles.header}>
-        <ThemedText type="body" style={styles.title} accessibilityRole="header">
-          {title}
-        </ThemedText>
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          {fmt(shown)}
-        </ThemedText>
-      </View>
-      {description ? (
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          {description}
-        </ThemedText>
-      ) : null}
+      <SettingHeading
+        title={title}
+        description={description}
+        titleStyle={styles.title}
+        gap={Spacing.one}
+        accessory={
+          <ThemedText type="bodySmall" themeColor="textSecondary">
+            {fmt(shown)}
+          </ThemedText>
+        }
+      />
       <Slider
         style={styles.slider}
         value={shown}
@@ -83,7 +83,6 @@ export function SettingSlider({
 const styles = StyleSheet.create({
   container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.one },
   disabled: { opacity: 0.45 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { flex: 1 },
   slider: { width: '100%', height: 44 },
 });

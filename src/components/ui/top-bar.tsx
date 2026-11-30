@@ -56,7 +56,7 @@ export function TopBar({
       ) : null}
 
       {title && (!showLogo || !compact || showBack) ? (
-        <ThemedText type="label" style={styles.title} numberOfLines={titleLines}>
+        <ThemedText type="heading" style={styles.title} numberOfLines={titleLines}>
           {title}
         </ThemedText>
       ) : null}

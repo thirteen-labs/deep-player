@@ -41,7 +41,7 @@ export function SettingsPreview({ compact }: SettingsPreviewProps) {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  art: { width: 44, height: 44, borderRadius: 10 },
+  art: { width: 36, height: 36, borderRadius: 8 },
   labels: { flex: 1, gap: 2 },
   accentDot: { width: 12, height: 12, borderRadius: 6 },
   bars: { gap: Spacing.one },

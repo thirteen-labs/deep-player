@@ -51,7 +51,7 @@ export function CapabilityList() {
               <ThemedText type="bodySmall" style={styles.label}>
                 {item.label}
               </ThemedText>
-              <ThemedText type="bodySmall" themeColor={supported ? 'accent' : 'textSecondary'} style={styles.value}>
+              <ThemedText type="footnote" themeColor={supported ? 'accent' : 'textSecondary'} style={styles.value}>
                 {supported ? 'Supported' : 'Unavailable'}
               </ThemedText>
             </View>

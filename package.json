@@ -7,6 +7,7 @@
     "@gorhom/bottom-sheet": "^5",
     "@obsidian_north/nexa-metadata": "1.0.3",
     "@obsidian_north/nexacore-monorepo": "^0.2.0",
+    "@react-native-community/cli": "^21.0.0",
     "@react-native-community/slider": "5.2.1",
     "@shopify/flash-list": "2.3.2",
     "@solar-icons/react-native": "^2.7.0",

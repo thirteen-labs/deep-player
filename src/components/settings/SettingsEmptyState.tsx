@@ -19,7 +19,7 @@ export function SettingsEmptyState({ title = 'Nothing here', message = 'No setti
       <ThemedText type="heading" accessibilityRole="header">
         {title}
       </ThemedText>
-      <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.message}>
+      <ThemedText type="footnote" themeColor="textSecondary" style={styles.message}>
         {message}
       </ThemedText>
     </View>

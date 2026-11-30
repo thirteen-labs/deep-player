@@ -1,23 +1,21 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { Check, CheckCircle, MediaVideo, MoreHoriz, Play, Xmark } from 'iconoir-react-native';
+import { CheckCircle, MediaVideo, MoreHoriz, Play, Xmark } from 'iconoir-react-native';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { AppBottomSheet, AppButton, IconButton, MediaArtwork, PressableScale, ThemedIcon } from '@/components/ui';
+import { AppBottomSheet, AppButton, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SelectionBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { Radius } from '@/constants/typography';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore, type Track } from '@/lib/db/store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
-import { formatTime } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
 
 import {
   MediaFilterSheet,
-  MediaItemNotice,
   MediaListStateView,
   MediaListToolbar,
   MediaSelectionBar,
@@ -34,7 +32,7 @@ import {
   useMediaSort,
   useMissingMediaIds,
 } from '@/features/media-lists/hooks';
-import { deleteConfirmationMessage } from '@/features/media-lists/services';
+import { deleteConfirmationMessage, videoSubtitle } from '@/features/media-lists/services';
 import { resolutionLabel, type MediaFilter } from '@/features/media-lists/types';
 
 type VideoBrowserProps = {
@@ -273,28 +271,6 @@ export function VideoBrowser({
   );
 }
 
-function videoSubtitle(track: Track, position: number) {
-  const duration = track.durationMs > 0 ? formatTime(track.durationMs / 1000) : '0:00';
-  const parts = [duration, resolutionLabel(track)].filter(Boolean);
-  return position > 10 ? `Resume ${formatTime(position)} · ${parts.join(' · ')}` : parts.join(' · ');
-}
-
-function SelectionBadge({ selected }: { selected: boolean }) {
-  const theme = useTheme();
-  return (
-    <View
-      style={[
-        styles.selectionBadge,
-        {
-          backgroundColor: selected ? theme.tint : withAlpha(theme.background, 0.8),
-          borderColor: selected ? theme.tint : theme.border,
-        },
-      ]}>
-      {selected ? <ThemedIcon icon={Check} size={14} color={theme.background} /> : null}
-    </View>
-  );
-}
-
 function VideoTile({
   track,
   position,
@@ -349,12 +325,12 @@ function VideoTile({
             {track.title || track.uri}
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-            {videoSubtitle(track, position)}
+            {videoSubtitle(track, position, [resolutionLabel(track)])}
           </ThemedText>
           {notice ? <MediaItemNotice label={notice} /> : null}
         </PressableScale>
 
-        {selectionMode ? <SelectionBadge selected={selected} /> : null}
+        {selectionMode ? <SelectionBadge selected={selected} overlay /> : null}
         {!selectionMode ? (
           <IconButton
             icon={MoreHoriz}
@@ -432,7 +408,7 @@ function VideoRow({
             {track.title || track.uri}
           </ThemedText>
           <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
-            {videoSubtitle(track, position)}
+            {videoSubtitle(track, position, [resolutionLabel(track)])}
           </ThemedText>
           {notice ? <MediaItemNotice label={notice} /> : null}
         </View>
@@ -507,17 +483,6 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-  },
-  selectionBadge: {
-    position: 'absolute',
-    top: Spacing.two,
-    left: Spacing.two,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   tileMore: {
     position: 'absolute',

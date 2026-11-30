@@ -2,7 +2,6 @@ import { EyeClosed, InfoCircle, Search } from 'iconoir-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { EmptyState, LoadingState } from '@/components/ui';
 import type { AppIcon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -76,15 +75,6 @@ export function MediaListStateView({
       description={description ?? copy.description}
       action={action}
     />
-  );
-}
-
-/** Small inline caption used by rows with missing files or no artwork. */
-export function MediaItemNotice({ label }: { label: string }) {
-  return (
-    <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-      {label}
-    </ThemedText>
   );
 }
 

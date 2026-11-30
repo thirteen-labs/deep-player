@@ -14,7 +14,7 @@ export default function VideoSettingsScreen() {
 
   return (
     <Screen header={<TopBar title="Video settings" showBack />}>
-      <SectionCard title="Video library" subtitle={`${videoCount} videos`} icon={MediaVideo} iconSize={20}>
+      <SectionCard title="Video library" subtitle={`${videoCount} videos`} icon={MediaVideo} iconSize={18}>
         <AppButton
           label={isScanning ? 'Scanning…' : 'Scan videos'}
           icon={Search}
@@ -33,8 +33,8 @@ export default function VideoSettingsScreen() {
         />
       </SectionCard>
 
-      <SectionCard title="Smart lists" icon={Sparks} iconSize={20}>
-        <InfoRow label="Active smart lists" value={smartListCount} icon={Sparks} iconSize={22} />
+      <SectionCard title="Smart lists" icon={Sparks} iconSize={18}>
+        <InfoRow label="Active smart lists" value={smartListCount} icon={Sparks} iconSize={20} />
       </SectionCard>
     </Screen>
   );

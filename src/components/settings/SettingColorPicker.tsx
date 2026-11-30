@@ -7,6 +7,8 @@ import { Spacing } from '@/constants/theme';
 import { getTypographyStyles } from '@/constants/typography';
 import { useFontScale } from '@/stores/font-size-store';
 
+import { SettingHeading } from './SettingHeading';
+
 export interface SettingColorPickerProps {
   title: string;
   description?: string;
@@ -40,22 +42,16 @@ export function SettingColorPicker({
 
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
-      <View style={styles.header}>
-        <View style={styles.labels}>
-          <ThemedText type="body" accessibilityRole="header">
-            {title}
-          </ThemedText>
-          {description ? (
-            <ThemedText type="bodySmall" themeColor="textSecondary">
-              {description}
-            </ThemedText>
-          ) : null}
-        </View>
-        <View
-          style={[styles.swatch, { backgroundColor: HEX.test(draft) ? draft : value, borderColor: theme.border }]}
-          importantForAccessibility="no-hide-descendants"
-        />
-      </View>
+      <SettingHeading
+        title={title}
+        description={description}
+        accessory={
+          <View
+            style={[styles.swatch, { backgroundColor: HEX.test(draft) ? draft : value, borderColor: theme.border }]}
+            importantForAccessibility="no-hide-descendants"
+          />
+        }
+      />
       <TextInput
         value={draft}
         editable={!disabled}
@@ -67,7 +63,7 @@ export function SettingColorPicker({
         placeholderTextColor={theme.textSecondary}
         autoCapitalize="none"
         autoCorrect={false}
-        style={[getTypographyStyles(fontScale).body, styles.input, { color: theme.text, borderColor: theme.border }]}
+        style={[getTypographyStyles(fontScale).bodySmall, styles.input, { color: theme.text, borderColor: theme.border }]}
         accessibilityLabel={`${title} hex color`}
         accessibilityHint="Enter a six digit hex color, for example #3B82F6"
         accessibilityState={{ disabled: !!disabled }}
@@ -102,8 +98,6 @@ export function SettingColorPicker({
 const styles = StyleSheet.create({
   container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.two },
   disabled: { opacity: 0.45 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  labels: { flex: 1, gap: 2 },
   swatch: { width: 32, height: 32, borderRadius: 8, borderWidth: 1 },
   input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

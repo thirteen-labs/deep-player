@@ -37,6 +37,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
 import { usePlayerStore } from '@/stores/player-store';
 import { withAlpha } from '@/utils/color';
+import { clampFinite } from '@/utils/number';
 
 const SAVE_INTERVAL_SECONDS = 5;
 const MIN_SAVE_SECONDS = 10;
@@ -54,10 +55,6 @@ function resolveContentFit(
 }
 
 /** Converts the current physical orientation into a lock policy. */
-function clampSpeed(value: number): number {
-  return Math.min(4, Math.max(0.25, Number.isFinite(value) ? value : 1));
-}
-
 function lockForOrientation(
   orientation: ScreenOrientation.Orientation,
 ): ScreenOrientation.OrientationLock {
@@ -101,8 +98,11 @@ export default function VideoPlayerScreen() {
   // The configured default speed is applied once, at player creation.
   const [speed, setSpeed] = useState(() => {
     const { audio: audioPrefs, playback: playbackPrefs } = useSettingsStore.getState().settings;
-    return clampSpeed(
+    return clampFinite(
       audioPrefs.defaultSpeed !== 1 ? audioPrefs.defaultSpeed : playbackPrefs.defaultSpeed,
+      0.25,
+      4,
+      1,
     );
   });
   // Prefer the offline copy when one exists; fall back to the scanned URI.

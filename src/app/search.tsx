@@ -29,14 +29,13 @@ import {
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getTypographyStyles } from '@/constants/typography';
-import { getSystemSmartLists } from '@/features/media-lists/services';
+import { getSystemSmartLists, videoSubtitle } from '@/features/media-lists/services';
 import { useMediaListStore } from '@/features/media-lists/store';
 import { useTheme } from '@/hooks/use-theme';
-import { useDbStore, type Track } from '@/lib/db/store';
+import { useDbStore } from '@/lib/db/store';
 import { useFontScale } from '@/stores/font-size-store';
 import { usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
-import { formatTime } from '@/utils/format';
 import { hasSearchResults, SEARCH_RESULT_LIMIT, searchLibrary } from '@/utils/search';
 
 /** Universal search across songs, videos, artists, albums, playlists and folders. */
@@ -252,11 +251,6 @@ function ResultSection({
       {children}
     </SectionCard>
   );
-}
-
-function videoSubtitle(track: Track, position: number): string {
-  const duration = formatTime(track.durationMs / 1000);
-  return position > 10 ? `Resume ${formatTime(position)} · ${duration}` : duration;
 }
 
 const styles = StyleSheet.create({

@@ -72,9 +72,9 @@ export default function CacheSettingsScreen() {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
   title: { fontSize: 16, fontWeight: '600' },
-  description: { fontSize: 13, lineHeight: 18 },
+  description: { fontSize: 12, lineHeight: 16 },
   button: { alignSelf: 'flex-start', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999 },
-  buttonLabel: { fontSize: 14, fontWeight: '600' },
+  buttonLabel: { fontSize: 13, fontWeight: '600' },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.5 },
 });
