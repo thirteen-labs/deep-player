@@ -66,7 +66,7 @@ export function detectRuntimeCapabilities(): PlayerCapabilities {
         backgroundAudio,
         navigationBar: Platform.OS === 'android',
         statusBar: Platform.OS !== 'web',
-        privateFolders: false,
+        privateFolders: Platform.OS !== 'web',
         // expo-video-thumbnails generates scan-time posters on native builds.
         thumbnailGeneration: Platform.OS !== 'web',
       },

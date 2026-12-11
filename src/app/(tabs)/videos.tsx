@@ -12,7 +12,7 @@ let didScanVideos = false;
 
 /** Video library tab. */
 export default function VideosScreen() {
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
   const error = useDbStore((s) => s.error);
   const load = useDbStore((s) => s.load);

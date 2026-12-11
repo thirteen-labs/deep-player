@@ -42,7 +42,7 @@ export default function MusicScreen() {
   const setSection = (next: MusicSection) =>
     setTabState({ param: requestedSection, section: next });
 
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
   const error = useDbStore((s) => s.error);
   const load = useDbStore((s) => s.load);

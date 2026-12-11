@@ -27,6 +27,7 @@ import {
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { IconSize } from '@/constants/typography';
+import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
 
 const QUICK_ACCESS: {
   label: string;
@@ -48,6 +49,10 @@ function Chevron() {
 }
 
 export default function UserScreen() {
+  const privateFoldersSupported = useCapabilityStore((s) => s.capabilities.system.privateFolders);
+  const quickAccess = privateFoldersSupported
+    ? QUICK_ACCESS
+    : QUICK_ACCESS.filter((item) => item.href !== '/settings/private-vault');
   return (
     <Screen header={<ProfileTopBar />}>
       <SectionCard
@@ -59,7 +64,7 @@ export default function UserScreen() {
         <View style={styles.grid}>
           {[0, 2].map((start) => (
             <View style={styles.gridRow} key={start}>
-              {QUICK_ACCESS.slice(start, start + 2).map((item) => (
+              {quickAccess.slice(start, start + 2).map((item) => (
                 <SettingsTile
                   key={item.label}
                   label={item.label}

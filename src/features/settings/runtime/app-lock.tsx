@@ -1,20 +1,25 @@
 /**
- * Enforces privacy.appLockEnabled and privacy.requireAuthForSettings (spec §4.10).
- * Authentication state is per foreground session: backgrounding the app locks
- * it again, so a random app switcher snapshot cannot reopen the library.
+ * Enforces privacy.appLockEnabled and privacy.requireAuthForSettings (spec §4.10)
+ * plus the private vault lock from spec 0002. Authentication state is per
+ * foreground session: backgrounding the app locks it again, so a random app
+ * switcher snapshot cannot reopen the library. The vault always requires
+ * device authentication on native platforms, even when the app lock is off,
+ * and relocks when its route is left.
  */
 import * as LocalAuthentication from 'expo-local-authentication';
 import { usePathname } from 'expo-router';
 import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { setVaultUnlocked } from '@/lib/vault/vault-access';
+import { usePlayerStore } from '@/stores/player-store';
 
 import { useSettingsStore } from '../store/settings.store';
 
-type AuthScope = 'app' | 'settings';
+type AuthScope = 'app' | 'settings' | 'vault';
 
 export function AppLockGate({ children }: PropsWithChildren) {
   const theme = useTheme();
@@ -23,38 +28,63 @@ export function AppLockGate({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const [appUnlocked, setAppUnlocked] = useState(false);
   const [settingsUnlocked, setSettingsUnlocked] = useState(false);
+  const [vaultUnlocked, setVaultUnlockedState] = useState(false);
+  const [authFailed, setAuthFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const attempted = useRef<AuthScope | null>(null);
   const inSettings = pathname.startsWith('/settings');
+  const inVault =
+    pathname === '/settings/private-vault' || pathname.startsWith('/settings/private-vault/');
 
-  const locked =
+  const lockVault = useCallback(() => {
+    setVaultUnlockedState(false);
+    setVaultUnlocked(false);
+    // Pending queue items from the vault must not survive the lock. The
+    // currently playing track is exempt so it can finish.
+    usePlayerStore.getState().pruneVaultQueue();
+  }, []);
+
+  const vaultLocked = hydrated && Platform.OS !== 'web' && inVault && !vaultUnlocked;
+  const ordinaryLocked =
     hydrated &&
+    !inVault &&
     ((privacy.appLockEnabled && !appUnlocked) ||
       (privacy.requireAuthForSettings && inSettings && !settingsUnlocked));
+  const locked = vaultLocked || ordinaryLocked;
 
-  const authenticate = useCallback(
-    async (scope: AuthScope) => {
-      setBusy(true);
-      try {
-        // No enrolled biometrics still permits the OS passcode fallback.
-        const result = await LocalAuthentication.authenticateAsync({
-          promptMessage: scope === 'settings' ? 'Unlock settings' : 'Unlock Deep Player',
-          fallbackLabel: 'Use passcode',
-          // Device passcode remains a valid fallback when biometrics are enabled.
-          disableDeviceFallback: false,
-        });
-        if (result.success) {
-          if (scope === 'app') setAppUnlocked(true);
-          else setSettingsUnlocked(true);
+  const authenticate = useCallback(async (scope: AuthScope) => {
+    setBusy(true);
+    try {
+      // No enrolled biometrics still permits the OS passcode fallback.
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage:
+          scope === 'vault' ? 'Unlock vault' : scope === 'settings' ? 'Unlock settings' : 'Unlock Deep Player',
+        fallbackLabel: 'Use passcode',
+        // Device passcode remains a valid fallback when biometrics are enabled.
+        disableDeviceFallback: false,
+      });
+      if (result.success) {
+        setAuthFailed(false);
+        if (scope === 'app') setAppUnlocked(true);
+        else if (scope === 'settings') setSettingsUnlocked(true);
+        else {
+          // One device authentication also satisfies the surrounding app and
+          // settings scopes for this foreground session.
+          setVaultUnlockedState(true);
+          setVaultUnlocked(true);
+          setSettingsUnlocked(true);
+          setAppUnlocked(true);
         }
-      } catch {
-        // Keep the gate visible; the user can retry from the button.
-      } finally {
-        setBusy(false);
+      } else {
+        setAuthFailed(true);
       }
-    },
-    [],
-  );
+    } catch {
+      // Keep the gate visible; the user can retry from the button.
+      setAuthFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -62,10 +92,12 @@ export function AppLockGate({ children }: PropsWithChildren) {
       if (state === 'active') return;
       setAppUnlocked(false);
       setSettingsUnlocked(false);
+      lockVault();
+      setAuthFailed(false);
       attempted.current = null;
     });
     return () => subscription.remove();
-  }, [hydrated]);
+  }, [hydrated, lockVault]);
 
   // Turning the lock on must take effect immediately, including in Settings.
   // Defer the reset so React can flush the setting update before re-locking.
@@ -74,20 +106,32 @@ export function AppLockGate({ children }: PropsWithChildren) {
     void Promise.resolve().then(() => {
       setAppUnlocked(false);
       setSettingsUnlocked(false);
+      lockVault();
+      setAuthFailed(false);
       attempted.current = null;
     });
-  }, [privacy.appLockEnabled]);
+  }, [privacy.appLockEnabled, lockVault]);
+
+  // Leaving the vault route relocks it for the next visit.
+  useEffect(() => {
+    if (!inVault && vaultUnlocked) {
+      void Promise.resolve().then(() => lockVault());
+    }
+  }, [inVault, vaultUnlocked, lockVault]);
 
   useEffect(() => {
     if (!locked) {
       attempted.current = null;
+      void Promise.resolve().then(() => setAuthFailed(false));
       return;
     }
-    const scope: AuthScope = inSettings ? 'settings' : 'app';
+    const scope: AuthScope = vaultLocked ? 'vault' : inSettings ? 'settings' : 'app';
     if (attempted.current === scope) return;
     attempted.current = scope;
     void authenticate(scope);
-  }, [locked, inSettings, authenticate]);
+  }, [locked, vaultLocked, inSettings, authenticate]);
+
+  const activeScope: AuthScope = vaultLocked ? 'vault' : inSettings ? 'settings' : 'app';
 
   return (
     <View style={styles.root}>
@@ -100,18 +144,22 @@ export function AppLockGate({ children }: PropsWithChildren) {
         <View style={[StyleSheet.absoluteFill, styles.gate, { backgroundColor: theme.background }]}>
           <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.copy}>
             <ThemedText type="heading" accessibilityRole="header">
-              Deep Player is locked
+              {inVault ? 'Vault is locked' : 'Deep Player is locked'}
             </ThemedText>
             <ThemedText type="bodySmall" themeColor="textSecondary">
-              {inSettings ? 'Authenticate to continue in Settings.' : 'Authenticate to open your library.'}
+              {inVault
+                ? 'Authenticate to open your private vault'
+                : inSettings
+                  ? 'Authenticate to continue in Settings.'
+                  : 'Authenticate to open your library.'}
             </ThemedText>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Unlock Deep Player"
+            accessibilityLabel={inVault ? 'Unlock vault' : 'Unlock Deep Player'}
             accessibilityState={{ disabled: busy, busy }}
             disabled={busy}
-            onPress={() => void authenticate(inSettings ? 'settings' : 'app')}
+            onPress={() => void authenticate(activeScope)}
             style={({ pressed }) => [
               styles.button,
               { backgroundColor: theme.primary },
@@ -119,7 +167,7 @@ export function AppLockGate({ children }: PropsWithChildren) {
               busy && styles.disabled,
             ]}>
             <ThemedText type="body" themeColor="background">
-              {busy ? 'Unlocking…' : 'Unlock'}
+              {busy ? 'Unlocking…' : authFailed ? 'Try again' : 'Unlock'}
             </ThemedText>
           </Pressable>
         </View>

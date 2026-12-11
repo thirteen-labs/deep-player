@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 
-import { MusicSortBar } from './music-sort-bar';
+import { MusicSortButton } from './music-sort-button';
 import { MusicTabs, type MusicSection } from './music-tabs';
 
 type MusicTopBarProps = {
@@ -12,18 +12,24 @@ type MusicTopBarProps = {
   listKey?: string;
 };
 
-/** Music tab header: section tabs with a dedicated sort bar underneath. */
+/** Music tab header: section tabs with a sort button that opens the bottom sheet. */
 export function MusicTopBar({ value, onValueChange, listKey }: MusicTopBarProps) {
   return (
     <View style={styles.container}>
-      <MusicTabs value={value} onValueChange={onValueChange} />
-      <MusicSortBar listKey={listKey} />
+      <View style={styles.tabs}>
+        <MusicTabs value={value} onValueChange={onValueChange} />
+      </View>
+      <MusicSortButton listKey={listKey} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    flexDirection: 'row',
     gap: Spacing.two,
+  },
+  tabs: {
+    flex: 1,
   },
 });

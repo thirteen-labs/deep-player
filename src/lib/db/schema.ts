@@ -63,6 +63,12 @@ export type FolderTrackRow = {
   position: number;
 };
 
+/** A vault entry. The key is a normalized folder path from a track URI. */
+export type VaultFolderRow = {
+  folderKey: string;
+  addedAt: number;
+};
+
 /** A distinct (artist, album) pair with tracks. */
 export type AlbumRow = {
   title: string;
@@ -124,6 +130,11 @@ const SCHEMA_SQL = `
     trackId TEXT NOT NULL,
     position INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (folderId, trackId)
+  );
+
+  CREATE TABLE IF NOT EXISTS vaultFolders (
+    folderKey TEXT PRIMARY KEY NOT NULL,
+    addedAt INTEGER NOT NULL DEFAULT 0
   );
 `;
 

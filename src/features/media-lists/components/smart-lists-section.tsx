@@ -45,7 +45,7 @@ function orderSmartLists(
 
 /** Smart-list card section: logical collections evaluated from the library. */
 export function SmartListsSection() {
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
   const error = useDbStore((s) => s.error);
   const context = useLibraryMediaContext();

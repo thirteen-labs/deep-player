@@ -49,7 +49,6 @@ export const SETTINGS_ROUTES = {
   storageDatabase: '/settings/storage/database',
   storageBackup: '/settings/storage/backup',
   privacyAppLock: '/settings/privacy/app-lock',
-  privacyPrivateFolders: '/settings/privacy/private-folders',
   notifications: '/settings/notifications',
   accessibility: '/settings/accessibility',
   advancedEngine: '/settings/advanced/engine',
@@ -217,10 +216,9 @@ export const SETTINGS_REGISTRY: SettingSearchEntry[] = [
   /* ---- 4.10 Privacy and security ---- */
   e('privacy.appLockEnabled', 'App lock', 'Require authentication to open app.', PRI, SETTINGS_ROUTES.privacyAppLock, 'boolean', ['lock', 'pin', 'biometric']),
   e('privacy.biometricEnabled', 'Biometric', 'Use biometric authentication.', PRI, SETTINGS_ROUTES.privacyAppLock, 'boolean', ['biometric', 'fingerprint', 'face']),
-  e('privacy.hidePrivateFolders', 'Hide private folders', 'Hide private folders.', PRI, SETTINGS_ROUTES.privacyPrivateFolders, 'boolean', ['private', 'hide']),
-  e('privacy.clearHistoryOnExit', 'Clear history on exit', 'Clear history on exit.', PRI, SETTINGS_ROUTES.privacyPrivateFolders, 'boolean', ['history', 'clear']),
-  e('privacy.hideRecentMedia', 'Hide recent media', 'Hide recent media.', PRI, SETTINGS_ROUTES.privacyPrivateFolders, 'boolean', ['recent', 'hide']),
-  e('privacy.hideSensitiveThumbnails', 'Hide sensitive thumbnails', 'Hide sensitive thumbnails.', PRI, SETTINGS_ROUTES.privacyPrivateFolders, 'boolean', ['sensitive', 'thumbnail']),
+  e('privacy.clearHistoryOnExit', 'Clear history on exit', 'Clear history on exit.', PRI, SETTINGS_ROUTES.privacyAppLock, 'boolean', ['history', 'clear']),
+  e('privacy.hideRecentMedia', 'Hide recent media', 'Hide recent media.', PRI, SETTINGS_ROUTES.privacyAppLock, 'boolean', ['recent', 'hide']),
+  e('privacy.hideSensitiveThumbnails', 'Hide sensitive thumbnails', 'Hide sensitive thumbnails.', PRI, SETTINGS_ROUTES.privacyAppLock, 'boolean', ['sensitive', 'thumbnail']),
   e('privacy.requireAuthForSettings', 'Require auth for settings', 'Require authentication for settings.', PRI, SETTINGS_ROUTES.privacyAppLock, 'boolean', ['auth', 'settings']),
 
   /* ---- 4.11 Notifications ---- */

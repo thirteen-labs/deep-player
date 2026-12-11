@@ -10,9 +10,19 @@ import {
   PlaylistTrackRow,
   PlaybackPosition,
   Track,
+  VaultFolderRow,
   getDb,
 } from '@/lib/db/schema';
 import { enqueueDbTask } from '@/lib/db/queue';
+import { isVaultUnlocked, requireVaultUnlocked } from '@/lib/vault/vault-access';
+import {
+  existingFolderKeys,
+  listEligibleFolders,
+  publicTracksFrom,
+  staleVaultKeys,
+  vaultTracksFrom,
+  type EligibleVaultFolder,
+} from '@/lib/vault/vault-paths';
 import { syncSeriesFolders } from '@/lib/library/series';
 import {
   clearPlaybackCache,
@@ -34,6 +44,7 @@ export type {
   PlaylistTrackRow,
   PlaybackPosition,
   Track,
+  VaultFolderRow,
 };
 
 type PlaybackStateRow = PlaybackPosition & { lastPlayedAt: number };
@@ -65,6 +76,20 @@ async function fetchRecentlyPlayed(db: Awaited<ReturnType<typeof getDb>>) {
   );
 }
 
+/** Builds the public (ordinary browsing) view from the full library and vault rows. */
+function buildPublicSnapshot(tracks: Track[], vaultFolders: VaultFolderRow[], recentlyPlayed: Track[] = []) {
+  const publicTracks = publicTracksFrom(
+    tracks,
+    vaultFolders.map((row) => row.folderKey),
+  );
+  const publicIds = new Set(publicTracks.map((track) => track.id));
+  return {
+    publicTracks,
+    recentlyPlayed: recentlyPlayed.filter((track) => publicIds.has(track.id)),
+    ...deriveLibraryIndexes(publicTracks),
+  };
+}
+
 /** Rebuild the artist/album indexes from the current track list. */
 function deriveLibraryIndexes(tracks: Track[]) {
   const artists = [...new Set(tracks.map((t) => t.artist || t.albumArtist).filter(Boolean))].sort();
@@ -89,6 +114,10 @@ type DbStore = {
   folders: Folder[];
   folderTracks: FolderTrackRow[];
   tracks: Track[];
+  /** Ordinary browsing view: `tracks` minus anything under a vault folder. Empty until first load. */
+  publicTracks: Track[];
+  /** Vault folder rows ordered by addedAt ascending. Read by vault screens behind the lock. */
+  vaultFolders: VaultFolderRow[];
   /** Distinct artist names across the library, sorted. */
   artists: string[];
   /** Distinct (artist, album) pairs with tracks, sorted. */
@@ -129,12 +158,19 @@ type DbStore = {
   deleteTracks: (trackIds: string[]) => Promise<void>;
   /** Hides (blacklists) or unhides a track without deleting it. */
   setTrackHidden: (trackId: string, hidden: boolean) => Promise<void>;
+  loadVaultFolders: () => Promise<void>;
+  addVaultFolder: (folderKey: string) => Promise<void>;
+  removeVaultFolder: (folderKey: string) => Promise<void>;
+  getEligibleFolders: () => EligibleVaultFolder[];
+  getVaultTracks: (folderKey?: string) => Track[];
 };
 
 export const useDbStore = create<DbStore>((set, get) => ({
   folders: [],
   folderTracks: [],
   tracks: [],
+  publicTracks: [],
+  vaultFolders: [],
   artists: [],
   albums: [],
   playlists: [],
@@ -178,8 +214,41 @@ export const useDbStore = create<DbStore>((set, get) => ({
 
         const tracks = await db.getAllAsync<Track>('SELECT * FROM tracks WHERE hidden = 0 ORDER BY addedAt DESC');
         const hiddenTracks = await db.getAllAsync<Track>('SELECT * FROM tracks WHERE hidden = 1 ORDER BY addedAt DESC');
-        // Generated series folders are derived from the library, so refresh them first.
-        await syncSeriesFolders(db, tracks);
+
+        // Vault rows load with the library so the public snapshot is correct
+        // before anything renders. Stale entries (no remaining tracks at or
+        // below their path, hidden tracks included) are pruned in one queued
+        // transaction. This only runs after the reads above succeeded.
+        const vaultRows = await db.getAllAsync<VaultFolderRow>(
+          'SELECT * FROM vaultFolders ORDER BY addedAt ASC, folderKey ASC',
+        );
+        const allUriRows = await db.getAllAsync<{ uri: string }>('SELECT uri FROM tracks');
+        // An empty library snapshot never prunes: it cannot tell a deleted
+        // library apart from a failed scan, and pruning is destructive.
+        const stale =
+          allUriRows.length === 0
+            ? []
+            : staleVaultKeys(
+                vaultRows.map((row) => row.folderKey),
+                existingFolderKeys(allUriRows.map((row) => row.uri)),
+              );
+        let vaultFolders = vaultRows;
+        if (stale.length > 0) {
+          await db.withTransactionAsync(async () => {
+            for (const key of stale) {
+              await db.runAsync('DELETE FROM vaultFolders WHERE folderKey = ?', key);
+            }
+          });
+          vaultFolders = vaultRows.filter((row) => !stale.includes(row.folderKey));
+        }
+        const publicTracks = publicTracksFrom(
+          tracks,
+          vaultFolders.map((row) => row.folderKey),
+        );
+
+        // Generated series folders are derived from the public library only,
+        // so vault titles cannot leak through a generated folder name.
+        await syncSeriesFolders(db, publicTracks);
 
         const [folders, folderTracks, positions, playlists, playlistTracks, recentlyPlayed] = await Promise.all([
           db.getAllAsync<Folder>('SELECT * FROM folders ORDER BY name'),
@@ -190,8 +259,9 @@ export const useDbStore = create<DbStore>((set, get) => ({
           fetchRecentlyPlayed(db),
         ]);
 
-        // Derived artist and album indexes (used by the Artists and Albums screens).
-        const { artists, albums } = deriveLibraryIndexes(tracks);
+        // Derived artist and album indexes come from the public snapshot.
+        const { artists, albums } = deriveLibraryIndexes(publicTracks);
+        const publicIds = new Set(publicTracks.map((track) => track.id));
 
         // SQLite is the durable source, but a newer MMKV write may not have
         // reached it yet (progress is throttled), so keep the newer timestamp.
@@ -210,12 +280,14 @@ export const useDbStore = create<DbStore>((set, get) => ({
           folders,
           folderTracks,
           tracks,
+          publicTracks,
+          vaultFolders,
           hiddenTracks,
           artists,
           albums,
           playlists,
           playlistTracks,
-          recentlyPlayed,
+          recentlyPlayed: recentlyPlayed.filter((track) => publicIds.has(track.id)),
           playbackPositions: Object.fromEntries(
             Object.entries(merged).map(([id, entry]) => [id, entry.positionMs / 1000] as const),
           ),
@@ -227,8 +299,17 @@ export const useDbStore = create<DbStore>((set, get) => ({
         });
       } catch (error) {
         // Finish loading even on failure so screens can show an actionable
-        // error/retry state instead of spinning forever.
-        set({ isLoaded: true, error: String(error) });
+        // error/retry state instead of spinning forever. The public snapshot
+        // fails closed to empty so a failed load never exposes the vault.
+        set({
+          isLoaded: true,
+          error: String(error),
+          publicTracks: [],
+          vaultFolders: [],
+          artists: [],
+          albums: [],
+          recentlyPlayed: [],
+        });
       }
     });
 
@@ -289,6 +370,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
     const apply = (list: Track[]) => list.map((t) => (t.id === trackId ? { ...t, favorite } : t));
     set((state) => ({
       tracks: apply(state.tracks),
+      publicTracks: apply(state.publicTracks),
       hiddenTracks: apply(state.hiddenTracks),
       recentlyPlayed: apply(state.recentlyPlayed),
     }));
@@ -376,16 +458,16 @@ export const useDbStore = create<DbStore>((set, get) => ({
   getPlaylistTracks: (playlistId) => {
     const state = get();
     const rows = state.playlistTracks.filter((r) => r.playlistId === playlistId).sort((a, b) => a.position - b.position);
-    const trackById = new Map(state.tracks.map((t) => [t.id, t]));
+    const trackById = new Map(state.publicTracks.map((t) => [t.id, t]));
     return rows.map((r) => trackById.get(r.trackId)).filter((t): t is Track => t !== undefined);
   },
 
   getArtistTracks: (name) => {
-    return get().tracks.filter((t) => t.artist === name || t.albumArtist === name);
+    return get().publicTracks.filter((t) => t.artist === name || t.albumArtist === name);
   },
 
   getAlbumTracks: (artist, title) => {
-    return get().tracks.filter((t) => t.album === title && (t.artist || t.albumArtist) === artist);
+    return get().publicTracks.filter((t) => t.album === title && (t.artist || t.albumArtist) === artist);
   },
 
   setTrackArtworkUri: async (trackId, uri) => {
@@ -394,6 +476,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
     const apply = (list: Track[]) => list.map((t) => (t.id === trackId ? { ...t, artworkUri: uri } : t));
     set((state) => ({
       tracks: apply(state.tracks),
+      publicTracks: apply(state.publicTracks),
       hiddenTracks: apply(state.hiddenTracks),
       recentlyPlayed: apply(state.recentlyPlayed),
     }));
@@ -405,6 +488,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
     const apply = (list: Track[]) => list.map((t) => (t.id === trackId ? { ...t, localUri: uri } : t));
     set((state) => ({
       tracks: apply(state.tracks),
+      publicTracks: apply(state.publicTracks),
       hiddenTracks: apply(state.hiddenTracks),
       recentlyPlayed: apply(state.recentlyPlayed),
     }));
@@ -422,7 +506,11 @@ export const useDbStore = create<DbStore>((set, get) => ({
     const recentlyPlayed = await fetchRecentlyPlayed(db);
     touchCachedPosition(trackId, now);
     set((state) => ({
-      recentlyPlayed,
+      // Recently played is an ordinary surface, so vault tracks stay out even
+      // when playback was started from inside the vault.
+      recentlyPlayed: recentlyPlayed.filter((track) =>
+        state.publicTracks.some((publicTrack) => publicTrack.id === track.id),
+      ),
       lastPlayedAt: { ...state.lastPlayedAt, [trackId]: now },
     }));
   },
@@ -455,8 +543,11 @@ export const useDbStore = create<DbStore>((set, get) => ({
       return {
         tracks,
         hiddenTracks: state.hiddenTracks.map((t) => (t.id === trackId ? next : t)),
-        recentlyPlayed: state.recentlyPlayed.map((t) => (t.id === trackId ? next : t)),
-        ...deriveLibraryIndexes(tracks),
+        ...buildPublicSnapshot(
+          tracks,
+          state.vaultFolders,
+          state.recentlyPlayed.map((t) => (t.id === trackId ? next : t)),
+        ),
       };
     });
   },
@@ -476,8 +567,11 @@ export const useDbStore = create<DbStore>((set, get) => ({
       return {
         tracks,
         hiddenTracks,
-        ...deriveLibraryIndexes(tracks),
-        recentlyPlayed: hidden ? state.recentlyPlayed.filter((t) => t.id !== trackId) : state.recentlyPlayed,
+        ...buildPublicSnapshot(
+          tracks,
+          state.vaultFolders,
+          hidden ? state.recentlyPlayed.filter((t) => t.id !== trackId) : state.recentlyPlayed,
+        ),
       };
     });
   },
@@ -502,15 +596,107 @@ export const useDbStore = create<DbStore>((set, get) => ({
       return {
         tracks,
         hiddenTracks: state.hiddenTracks.filter((t) => !ids.has(t.id)),
-        ...deriveLibraryIndexes(tracks),
+        ...buildPublicSnapshot(
+          tracks,
+          state.vaultFolders,
+          state.recentlyPlayed.filter((t) => !ids.has(t.id)),
+        ),
         playlistTracks: state.playlistTracks.filter((r) => !ids.has(r.trackId)),
         folderTracks: state.folderTracks.filter((r) => !ids.has(r.trackId)),
-        recentlyPlayed: state.recentlyPlayed.filter((t) => !ids.has(t.id)),
         playbackPositions: Object.fromEntries(
           Object.entries(state.playbackPositions).filter(([id]) => !ids.has(id))
         ),
         lastPlayedAt: Object.fromEntries(Object.entries(state.lastPlayedAt).filter(([id]) => !ids.has(id))),
       };
     });
+  },
+
+  loadVaultFolders: async () => {
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      const rows = await db.getAllAsync<VaultFolderRow>(
+        'SELECT * FROM vaultFolders ORDER BY addedAt ASC, folderKey ASC',
+      );
+      const uriRows = await db.getAllAsync<{ uri: string }>('SELECT uri FROM tracks');
+      const stale =
+        uriRows.length === 0
+          ? []
+          : staleVaultKeys(
+              rows.map((row) => row.folderKey),
+              existingFolderKeys(uriRows.map((row) => row.uri)),
+            );
+      let vaultFolders = rows;
+      if (stale.length > 0) {
+        await db.withTransactionAsync(async () => {
+          for (const key of stale) {
+            await db.runAsync('DELETE FROM vaultFolders WHERE folderKey = ?', key);
+          }
+        });
+        vaultFolders = rows.filter((row) => !stale.includes(row.folderKey));
+      }
+      set((state) => ({
+        vaultFolders,
+        ...buildPublicSnapshot(state.tracks, vaultFolders, state.recentlyPlayed),
+      }));
+    });
+  },
+
+  addVaultFolder: async (folderKey) => {
+    requireVaultUnlocked();
+    const clean = folderKey.trim().replace(/\/+$/, '');
+    if (!clean || clean.split('/').some((segment) => !segment)) {
+      throw new Error('Invalid vault folder');
+    }
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync(
+        'INSERT OR IGNORE INTO vaultFolders (folderKey, addedAt) VALUES (?, ?)',
+        clean,
+        Date.now(),
+      );
+      const vaultFolders = await db.getAllAsync<VaultFolderRow>(
+        'SELECT * FROM vaultFolders ORDER BY addedAt ASC, folderKey ASC',
+      );
+      set((state) => ({
+        vaultFolders,
+        ...buildPublicSnapshot(state.tracks, vaultFolders, state.recentlyPlayed),
+      }));
+    });
+  },
+
+  removeVaultFolder: async (folderKey) => {
+    requireVaultUnlocked();
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync('DELETE FROM vaultFolders WHERE folderKey = ?', folderKey);
+      const vaultFolders = await db.getAllAsync<VaultFolderRow>(
+        'SELECT * FROM vaultFolders ORDER BY addedAt ASC, folderKey ASC',
+      );
+      set((state) => ({
+        vaultFolders,
+        ...buildPublicSnapshot(state.tracks, vaultFolders, state.recentlyPlayed),
+      }));
+    });
+  },
+
+  getEligibleFolders: () => {
+    if (!isVaultUnlocked()) return [];
+    const state = get();
+    return listEligibleFolders(
+      state.tracks,
+      state.vaultFolders.map((row) => row.folderKey),
+    );
+  },
+
+  getVaultTracks: (folderKey) => {
+    if (!isVaultUnlocked()) return [];
+    const state = get();
+    const keys = folderKey
+      ? [folderKey]
+      : state.vaultFolders.map((row) => row.folderKey);
+    return vaultTracksFrom(state.tracks, keys).sort(
+      (a, b) =>
+        (a.title || a.uri).localeCompare(b.title || b.uri) || a.uri.localeCompare(b.uri),
+    );
   },
 }));

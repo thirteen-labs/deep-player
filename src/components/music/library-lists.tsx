@@ -46,7 +46,7 @@ function LibraryRowList({ rows, isLoading, emptyMessage, emptyDescription }: Row
 /** Albums section of the Music page. */
 export function AlbumList() {
   const albums = useDbStore((s) => s.albums);
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
 
   const rows = useMemo<LibraryRow[]>(
@@ -88,7 +88,7 @@ export function AlbumList() {
 /** Artists section of the Music page. */
 export function ArtistList() {
   const artists = useDbStore((s) => s.artists);
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
 
   const rows = useMemo<LibraryRow[]>(
@@ -121,20 +121,22 @@ export function ArtistList() {
 export function PlaylistList() {
   const playlists = useDbStore((s) => s.playlists);
   const playlistTracks = useDbStore((s) => s.playlistTracks);
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
   const createPlaylist = useDbStore((s) => s.createPlaylist);
   const [isNaming, setIsNaming] = useState(false);
 
+  const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
+
   const trackCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const row of playlistTracks) {
+      // Counts follow the public snapshot, so vault tracks stay out of them.
+      if (!trackById.has(row.trackId)) continue;
       counts.set(row.playlistId, (counts.get(row.playlistId) ?? 0) + 1);
     }
     return counts;
-  }, [playlistTracks]);
-
-  const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
+  }, [playlistTracks, trackById]);
 
   const rows = useMemo<LibraryRow[]>(
     () =>

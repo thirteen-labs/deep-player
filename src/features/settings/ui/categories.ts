@@ -108,7 +108,7 @@ export const SETTINGS_CATEGORIES: SettingsCategoryDefinition[] = [
     section: 'privacy',
     cards: [
       card('App lock', 'PIN and biometric preferences', '/settings/privacy/app-lock'),
-      card('Private folders', 'Hidden and sensitive media', '/settings/privacy/private-folders'),
+      card('Private vault', 'Hidden folders behind device lock', '/settings/private-vault'),
     ],
   },
   {

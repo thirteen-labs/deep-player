@@ -103,12 +103,20 @@ code in `src/features/settings/runtime/app-lock.tsx`, `src/app/settings/privacy/
 
 ## Slice 1: Private vault path
 
-### L. Private vault · in-progress · needs a decision
+### L. Private vault · in-progress
 
 Turn the placeholder vault into a real private area that hides selected folders from ordinary browsing and opens only through app lock.
 **Done when:** a user can add and remove folders from the vault, ordinary lists exclude them, and vault access requires authentication.
-- [ ] Design it (spec): `/architect private vault`
-code in `src/app/settings/private-vault.tsx`, `src/features/settings/capabilities/runtime-capabilities.ts`, `src/lib/db/store.ts`
+- [x] Design it (spec): `/architect private vault`
+Spec [0002](../specs/0002-private-vault.md) · code in `src/app/settings/private-vault.tsx`, `src/features/settings/capabilities/runtime-capabilities.ts`, `src/lib/db/store.ts`
+- [x] Build it: `/develop private vault`
+  - [x] Storage and lock thread: SQLite folder keys, fail closed public snapshot, vault lock scope (AC-1, AC-3, AC-4, AC-6, AC-8, AC-9, AC-12, AC-13, AC-14)
+  - [x] Vault screen: folder list, add picker, remove confirmation, empty state (AC-1, AC-2, AC-7, AC-11, AC-15)
+  - [x] Ordinary consumers and derived values switch to the public snapshot (AC-3, AC-9)
+  - [x] Vault browsing, playback, and vault only search (AC-5, AC-10)
+  - [x] Edge hardening, web state, and honest privacy wording (AC-8, AC-12, AC-15)
+- [ ] Verify it: `/check verify private vault`
+- [ ] Test it: `/test private vault`
 
 ## Slice 2: Audio effects path
 

@@ -1,8 +1,6 @@
-import { settingsScreen } from '@/components/settings/route-factories';
+import { Redirect } from 'expo-router';
 
-export default settingsScreen({
-  title: 'Private folders',
-  subtitle: 'Hidden and sensitive media preferences',
-  route: '/settings/privacy/private-folders',
-  section: 'privacy',
-});
+/** Retired route (spec 0002): the vault now lives at /settings/private-vault. */
+export default function PrivateFoldersRedirect() {
+  return <Redirect href="/settings/private-vault" />;
+}

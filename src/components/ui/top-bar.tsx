@@ -60,10 +60,10 @@ export function TopBar({
 
       <View style={styles.actions}>
         {showUniversalSort ? (
-          <SortMenuButton label={compact ? 'Sort' : 'Sort by'} icon={Sort} kind="universal" />
+          <SortMenuButton accessibilityLabel="Sort by" icon={Sort} kind="universal" />
         ) : null}
         {showSmartSort ? (
-          <SortMenuButton label={compact ? 'Lists' : 'Smart lists'} icon={Sparks} kind="smart" />
+          <SortMenuButton accessibilityLabel="Smart lists" icon={Sparks} kind="smart" />
         ) : null}
         {showSearch ? (
           <IconButton

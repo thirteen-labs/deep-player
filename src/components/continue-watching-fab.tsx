@@ -19,7 +19,7 @@ import { IconButton } from './ui';
 export function ContinueWatchingFab() {
   const theme = useTheme();
   const bottomInset = useScreenBottomInset();
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const positions = useDbStore((s) => s.playbackPositions);
   const lastPlayedAt = useDbStore((s) => s.lastPlayedAt);
   const isLoaded = useDbStore((s) => s.isLoaded);

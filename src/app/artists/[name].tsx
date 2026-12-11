@@ -7,7 +7,7 @@ import { useDbStore } from '@/lib/db/store';
 export default function ArtistDetailScreen() {
   const { name } = useLocalSearchParams();
   const artistName = String(name ?? '');
-  const allTracks = useDbStore((s) => s.tracks);
+  const allTracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
 
   const tracks = useMemo(

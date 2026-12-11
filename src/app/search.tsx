@@ -45,7 +45,7 @@ export default function SearchScreen() {
   const theme = useTheme();
   const fontScale = useFontScale();
 
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const artists = useDbStore((s) => s.artists);
   const albums = useDbStore((s) => s.albums);
   const playlists = useDbStore((s) => s.playlists);

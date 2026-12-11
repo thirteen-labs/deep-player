@@ -18,7 +18,7 @@ export const SMART_LIST_SORT_OPTIONS: SortOption<SmartListSort>[] = [
   { value: 'type', label: 'Type' },
 ];
 
-/** Compact options for the Music tab's dedicated sort bar. */
+/** Options shown in the bottom sheet for the Music tab's per-section sort. */
 export const MUSIC_SORT_OPTIONS: SortOption<UniversalSort>[] = [
   { value: 'title-asc', label: 'Title' },
   { value: 'duration-desc', label: 'Duration' },

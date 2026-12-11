@@ -5,7 +5,7 @@ import { useLibraryScan } from '@/hooks/use-library-scan';
 import { useDbStore } from '@/lib/db/store';
 
 export default function VideoSettingsScreen() {
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const folders = useDbStore((s) => s.folders);
   const { isScanning, scan, refresh } = useLibraryScan();
 

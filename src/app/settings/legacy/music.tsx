@@ -30,7 +30,7 @@ import { isNotificationSupported } from '@/lib/notifications';
 import { openAppSettings } from '@/lib/permissions';
 
 export default function MusicSettingsScreen() {
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const hiddenCount = useDbStore((s) => s.hiddenTracks.length);
   const { isScanning, scan, refresh } = useLibraryScan();
   const {

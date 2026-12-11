@@ -14,7 +14,7 @@ export default function PlaylistScreen() {
   const playlist = useDbStore((s) => s.playlists.find((item) => item.id === playlistId));
   // Keep the selector stable: selecting derived arrays would re-render forever.
   const playlistLinks = useDbStore((s) => s.playlistTracks);
-  const allTracks = useDbStore((s) => s.tracks);
+  const allTracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
   const load = useDbStore((s) => s.load);
   const renamePlaylist = useDbStore((s) => s.renamePlaylist);

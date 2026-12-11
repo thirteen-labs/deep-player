@@ -8,7 +8,7 @@ export default function AlbumDetailScreen() {
   const { artist: artistParam, album: albumParam } = useLocalSearchParams();
   const artistName = artistParam === '_' ? '' : String(artistParam ?? '');
   const albumName = String(albumParam ?? '');
-  const allTracks = useDbStore((s) => s.tracks);
+  const allTracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
 
   const tracks = useMemo(

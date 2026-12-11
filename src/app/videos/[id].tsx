@@ -82,7 +82,7 @@ export default function VideoPlayerScreen() {
   const insets = useSafeAreaInsets();
   const baseTheme = useTheme();
   const trackId = String(id ?? '');
-  const track = useDbStore((s) => s.tracks.find((t) => t.id === trackId));
+  const track = useDbStore((s) => s.publicTracks.find((t) => t.id === trackId));
   const artworkPalette = useArtworkPalette(track?.artworkUri);
   const theme = artworkPalette ?? baseTheme;
   const setPlaybackPosition = useDbStore((s) => s.setPlaybackPosition);

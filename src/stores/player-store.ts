@@ -169,6 +169,8 @@ export type PlayerStore = {
   removeFromQueue: (index: number) => void;
   moveQueueItem: (fromIndex: number, toIndex: number) => void;
   clearQueue: () => void;
+  /** Removes vault tracks from the pending queue. The playing track stays so it can finish. */
+  pruneVaultQueue: () => void;
   toggleRepeat: () => void;
   toggleShuffle: () => void;
   /** Starts, replaces or clears the sleep timer. */
@@ -720,6 +722,25 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       duration: 0,
       playbackError: null,
     });
+  },
+
+  pruneVaultQueue: () => {
+    const state = get();
+    if (state.queue.length === 0) return;
+    const publicIds = new Set(useDbStore.getState().publicTracks.map((track) => track.id));
+    const kept: Track[] = [];
+    let nextIndex = -1;
+    state.queue.forEach((track, index) => {
+      const isCurrent = index === state.queueIndex || track.id === state.track?.id;
+      if (publicIds.has(track.id) || isCurrent) {
+        if (index === state.queueIndex) nextIndex = kept.length;
+        kept.push(track);
+      }
+    });
+    if (nextIndex === -1 && state.track && kept.some((track) => track.id === state.track?.id)) {
+      nextIndex = kept.findIndex((track) => track.id === state.track?.id);
+    }
+    set({ queue: kept, queueIndex: nextIndex });
   },
 
   toggleRepeat: () =>

@@ -2,24 +2,24 @@ import type { AppIcon } from './themed-icon';
 
 import { useSortSheetStore, type SortSheetKind } from '@/stores/sort-sheet-store';
 
-import { AppButton } from './app-button';
+import { IconButton } from './icon-button';
 
 type SortMenuButtonProps = {
-  label: string;
+  accessibilityLabel: string;
   icon: AppIcon;
-  kind: Exclude<SortSheetKind, null>;
+  kind: Extract<SortSheetKind, 'universal' | 'smart'>;
 };
 
-/** Small trigger that opens the root-level sort sheet. */
-export function SortMenuButton({ label, icon, kind }: SortMenuButtonProps) {
+/** Icon-only trigger that opens the root-level sort sheet. The words live on the accessibility label. */
+export function SortMenuButton({ accessibilityLabel, icon, kind }: SortMenuButtonProps) {
   const openSheet = useSortSheetStore((s) => s.openSheet);
 
   return (
-    <AppButton
-      label={label}
+    <IconButton
       icon={icon}
-      variant="ghost"
-      size="small"
+      accessibilityLabel={accessibilityLabel}
+      size={36}
+      iconSize={18}
       onPress={() => openSheet(kind)}
     />
   );

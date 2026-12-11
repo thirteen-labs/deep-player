@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import { TopBar } from '@/components/ui';
 import { Screen } from '@/components/ui/screen';
+import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
 import { settingsForRoute } from '@/features/settings/search/settings.search';
 import { openSettingsSearch } from '@/features/settings/ui/navigation';
 import type { SettingsSection } from '@/features/settings/types/settings.types';
@@ -34,6 +35,14 @@ export function SettingsCategoryScreen({
   children,
 }: SettingsCategoryScreenProps) {
   const entries = useMemo(() => (route ? settingsForRoute(route) : []), [route]);
+  const privateFoldersSupported = useCapabilityStore((s) => s.capabilities.system.privateFolders);
+  const visibleCards = privateFoldersSupported
+    ? cards
+    : cards.filter(
+        (item) =>
+          item.route !== '/settings/private-vault' &&
+          item.route !== '/settings/privacy/private-folders',
+      );
 
   return (
     <Screen
@@ -45,7 +54,7 @@ export function SettingsCategoryScreen({
           section ? <SettingsResetAction title={title} section={section} /> : undefined
         }
       />
-      {cards.length ? <SettingsCardList title="Sections" items={cards} /> : null}
+      {visibleCards.length ? <SettingsCardList title="Sections" items={visibleCards} /> : null}
       {entries.length ? (
         <SettingsSectionGroup title="General">
           <SettingControlsList entries={entries} />

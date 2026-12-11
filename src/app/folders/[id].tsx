@@ -20,7 +20,7 @@ export default function FolderDetailScreen() {
   const isLoaded = useDbStore((s) => s.isLoaded);
   const error = useDbStore((s) => s.error);
   const folders = useDbStore((s) => s.folders);
-  const tracks = useDbStore((s) => s.tracks);
+  const tracks = useDbStore((s) => s.publicTracks);
   const folderTracks = useDbStore((s) => s.folderTracks);
   const positions = useDbStore((s) => s.playbackPositions);
 
