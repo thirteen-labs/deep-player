@@ -54,7 +54,7 @@ import { AppButton, EmptyState, Screen, SectionCard } from '@/components/ui';
 | `ThemedIcon` | Iconoir icon with a palette key or explicit color. |
 | `PermissionRow` | Label + status + request button for system permissions. |
 | `NowPlayingCard` | Compact now-playing bar that opens `/player`. Reads the player store itself; no props needed. |
-| `AppBottomSheet` | Themed `@gorhom/bottom-sheet` wrapper; starts closed, control via ref (`present()`, `snapToIndex()`, `close()`). Supports `icon`, `scrollable`, and `scrollToTopKey` for long action lists. |
+| `AppBottomSheet` | Themed `@gorhom/bottom-sheet` wrapper rendered as a `BottomSheetModal` (renders nothing until presented, so it is safe inside scroll content); control via ref (`present()`, `dismiss()`). Supports `icon`, `scrollable`, and `scrollToTopKey` for long action lists. |
 
 ## Typography and sizing
 

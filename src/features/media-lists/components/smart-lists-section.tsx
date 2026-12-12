@@ -103,12 +103,12 @@ export function SmartListsSection() {
   const openList = (id: string) => router.push(`/smart-lists/${encodeURIComponent(id)}`);
   const openActions = (list: SmartList) => {
     setActionList(list);
-    actionsRef.current?.expand();
+    actionsRef.current?.present();
   };
   const openEditor = (target?: SmartList) => {
     setEditingList(target ?? null);
     setEditorVersion((value) => value + 1);
-    editorRef.current?.expand();
+    editorRef.current?.present();
   };
 
   const moveList = (direction: 'up' | 'down') => {
@@ -116,13 +116,13 @@ export function SmartListsSection() {
     const index = visibleLists.findIndex((list) => list.id === actionList.id);
     const target = index + (direction === 'up' ? -1 : 1);
     if (index < 0 || target < 0 || target >= visibleLists.length) {
-      actionsRef.current?.close();
+      actionsRef.current?.dismiss();
       return;
     }
     const next = [...visibleLists];
     [next[index], next[target]] = [next[target], next[index]];
     setListOrder(next.map((list) => list.id));
-    actionsRef.current?.close();
+    actionsRef.current?.dismiss();
   };
 
   const hasAnyHidden = hiddenIds.length > 0;
@@ -203,9 +203,9 @@ export function SmartListsSection() {
           onSave={(list) => {
             if (editingList) updateSmartList(list);
             else createSmartList(list);
-            editorRef.current?.close();
+            editorRef.current?.dismiss();
           }}
-          onCancel={() => editorRef.current?.close()}
+          onCancel={() => editorRef.current?.dismiss()}
         />
       </AppBottomSheet>
 
@@ -217,7 +217,7 @@ export function SmartListsSection() {
               icon={StarsIcon}
               onPress={() => {
                 togglePinned(actionList.id);
-                actionsRef.current?.close();
+                actionsRef.current?.dismiss();
               }}
             />
             <InfoRow
@@ -225,7 +225,7 @@ export function SmartListsSection() {
               icon={EyeIcon}
               onPress={() => {
                 toggleHidden(actionList.id);
-                actionsRef.current?.close();
+                actionsRef.current?.dismiss();
               }}
             />
             <InfoRow label="Move up" icon={AltArrowUpIcon} onPress={() => moveList('up')} />
@@ -236,7 +236,7 @@ export function SmartListsSection() {
                 icon={PenIcon}
                 onPress={() => {
                   const list = actionList;
-                  actionsRef.current?.close();
+                  actionsRef.current?.dismiss();
                   openEditor(list);
                 }}
               />
@@ -247,7 +247,7 @@ export function SmartListsSection() {
                 valueColor="tint"
                 onPress={() => {
                   deleteSmartList(actionList.id);
-                  actionsRef.current?.close();
+                  actionsRef.current?.dismiss();
                 }}
               />
             ) : null}

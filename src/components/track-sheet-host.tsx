@@ -1,8 +1,6 @@
-import BottomSheet from '@gorhom/bottom-sheet';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { useEffect, useRef, type ComponentRef } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { TrackActionsSheet } from '@/components/music/track-actions-sheet';
 import { AppBottomSheet } from '@/components/ui/app-bottom-sheet';
@@ -18,7 +16,7 @@ export function TrackSheetHost({ owner = 'root' }: { owner?: TrackSheetHostOwner
   const view = useTrackSheetStore((s) => s.view);
   const close = useTrackSheetStore((s) => s.close);
   const activeHost = useTrackSheetStore((s) => s.host);
-  const sheetRef = useRef<ComponentRef<typeof BottomSheet>>(null);
+  const sheetRef = useRef<ComponentRef<typeof AppBottomSheet>>(null);
 
   // Follow the live DB row so favorite/edit/hide changes show up immediately
   // instead of leaving the sheet on a stale snapshot.
@@ -32,9 +30,9 @@ export function TrackSheetHost({ owner = 'root' }: { owner?: TrackSheetHostOwner
 
   useEffect(() => {
     if (track) {
-      sheetRef.current?.snapToIndex(0);
+      sheetRef.current?.present();
     } else {
-      sheetRef.current?.close();
+      sheetRef.current?.dismiss();
     }
   }, [track]);
 
@@ -42,28 +40,15 @@ export function TrackSheetHost({ owner = 'root' }: { owner?: TrackSheetHostOwner
   if (activeHost !== owner) return null;
 
   return (
-    <View pointerEvents="box-none" style={styles.overlay}>
-      <AppBottomSheet
-        ref={sheetRef}
-        title={current?.mediaType === 'video' ? 'Video options' : 'Track options'}
-        icon={current?.mediaType === 'video' ? VideoLibraryIcon : MusicNoteIcon}
-        snapPoints={['65%', '92%']}
-        scrollable
-        scrollToTopKey={`${current?.id ?? 'none'}:${view}`}
-        onClose={close}>
-        {current ? <TrackActionsSheet track={current} /> : null}
-      </AppBottomSheet>
-    </View>
+    <AppBottomSheet
+      ref={sheetRef}
+      title={current?.mediaType === 'video' ? 'Video options' : 'Track options'}
+      icon={current?.mediaType === 'video' ? VideoLibraryIcon : MusicNoteIcon}
+      snapPoints={['65%', '92%']}
+      scrollable
+      scrollToTopKey={`${current?.id ?? 'none'}:${view}`}
+      onClose={close}>
+      {current ? <TrackActionsSheet track={current} /> : null}
+    </AppBottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 21,
-  },
-});

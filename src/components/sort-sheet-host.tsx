@@ -1,5 +1,4 @@
 import { useEffect, useRef, type ComponentRef } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { InfoRow } from '@/components/ui/info-row';
 import {
@@ -49,9 +48,9 @@ export function SortSheetHost() {
 
   useEffect(() => {
     if (open) {
-      sheetRef.current?.snapToIndex(0);
+      sheetRef.current?.present();
     } else {
-      sheetRef.current?.close();
+      sheetRef.current?.dismiss();
     }
   }, [open]);
 
@@ -70,33 +69,20 @@ export function SortSheetHost() {
   };
 
   return (
-    <View pointerEvents="box-none" style={styles.overlay}>
-      <AppBottomSheet
-        ref={sheetRef}
-        title={isUniversal || isMusic ? 'Sort by' : 'Sort smart lists'}
-        index={-1}
-        onClose={closeSheet}>
-        {options.map((option) => (
-          <InfoRow
-            key={option.value}
-            label={option.label}
-            value={option.value === value ? '✓' : undefined}
-            valueColor="tint"
-            onPress={() => handleSelect(option.value)}
-          />
-        ))}
-      </AppBottomSheet>
-    </View>
+    <AppBottomSheet
+      ref={sheetRef}
+      title={isUniversal || isMusic ? 'Sort by' : 'Sort smart lists'}
+      index={-1}
+      onClose={closeSheet}>
+      {options.map((option) => (
+        <InfoRow
+          key={option.value}
+          label={option.label}
+          value={option.value === value ? '✓' : undefined}
+          valueColor="tint"
+          onPress={() => handleSelect(option.value)}
+        />
+      ))}
+    </AppBottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 20,
-  },
-});

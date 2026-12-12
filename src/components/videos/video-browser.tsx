@@ -133,7 +133,7 @@ export function VideoBrowser({
 
   const openFilters = () => {
     setSheetVersion((value) => value + 1);
-    filterSheetRef.current?.expand();
+    filterSheetRef.current?.present();
   };
 
   // Dedicated Continue Watching rail (new-design.md §8.4): resumable videos
@@ -311,11 +311,11 @@ export function VideoBrowser({
           availableMediaTypes={['video']}
           onApply={(next) => {
             setFilter(next);
-            filterSheetRef.current?.close();
+            filterSheetRef.current?.dismiss();
           }}
           onReset={() => {
             clearFilter();
-            filterSheetRef.current?.close();
+            filterSheetRef.current?.dismiss();
           }}
         />
       </AppBottomSheet>

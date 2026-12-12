@@ -133,7 +133,7 @@ export function TrackBrowser({
 
   const openFilters = () => {
     setSheetVersion((value) => value + 1);
-    filterSheetRef.current?.expand();
+    filterSheetRef.current?.present();
   };
 
   return (
@@ -258,11 +258,11 @@ export function TrackBrowser({
           availableMediaTypes={['music']}
           onApply={(next) => {
             setFilter(next);
-            filterSheetRef.current?.close();
+            filterSheetRef.current?.dismiss();
           }}
           onReset={() => {
             clearFilter();
-            filterSheetRef.current?.close();
+            filterSheetRef.current?.dismiss();
           }}
         />
       </AppBottomSheet>

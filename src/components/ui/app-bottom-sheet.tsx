@@ -1,5 +1,6 @@
-import BottomSheet, {
+import {
   BottomSheetBackdrop,
+  BottomSheetModal,
   BottomSheetScrollView,
   BottomSheetView,
   type BottomSheetBackdropProps,
@@ -37,8 +38,19 @@ type AppBottomSheetProps = PropsWithChildren<
   }
 >;
 
-/** Themed gorhom bottom sheet wrapper. Starts closed and opens via ref.snapToIndex()/close(). */
-export const AppBottomSheet = forwardRef<ComponentRef<typeof BottomSheet>, AppBottomSheetProps>(
+/**
+ * Themed gorhom bottom sheet wrapper.
+ *
+ * Rendered as a BottomSheetModal (through the root BottomSheetModalProvider)
+ * rather than a plain BottomSheet: a modal renders nothing until present()
+ * is called, so a closed sheet can never peek out from inside a ScrollView
+ * whose height changes as content loads. Open with ref.present() and close
+ * with ref.dismiss().
+ */
+export const AppBottomSheet = forwardRef<
+  ComponentRef<typeof BottomSheetModal>,
+  AppBottomSheetProps
+>(
   function AppBottomSheet(
     {
       children,
@@ -73,14 +85,16 @@ export const AppBottomSheet = forwardRef<ComponentRef<typeof BottomSheet>, AppBo
       ) : null;
 
     return (
-      <BottomSheet
+      <BottomSheetModal
         ref={ref}
         snapPoints={snapPoints}
-        index={index}
+        // A modal only mounts when presented, so the closed index (-1) maps
+        // to the first snap point as the presentation target.
+        index={index < 0 ? 0 : index}
         enableDynamicSizing={enableDynamicSizing}
         enablePanDownToClose={enablePanDownToClose}
         onChange={onChange}
-        onClose={onClose}
+        onDismiss={onClose}
         backgroundStyle={{
           backgroundColor: theme.surfaceSheet,
           borderTopLeftRadius: Radius.sheet,
@@ -116,7 +130,7 @@ export const AppBottomSheet = forwardRef<ComponentRef<typeof BottomSheet>, AppBo
             {children}
           </BottomSheetView>
         )}
-      </BottomSheet>
+      </BottomSheetModal>
     );
   },
 );
