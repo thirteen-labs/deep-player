@@ -1,22 +1,21 @@
-import {
-  NavArrowDown,
-  NavArrowUp,
-  Heart,
-  MoreHoriz,
-  Playlist,
-  MusicDoubleNote,
-  Pause,
-  Play,
-  Repeat,
-  RepeatOnce,
-  Shuffle,
-  SkipPrev,
-  SkipNext,
-  Trash,
-  SoundHigh,
-  SoundOff,
-  Xmark,
-} from 'iconoir-react-native';
+import { AltArrowDownIcon } from '@solar-icons/react-native/linear/alt-arrow-down';
+import { AltArrowUpIcon } from '@solar-icons/react-native/linear/alt-arrow-up';
+import { CloseIcon } from '@solar-icons/react-native/linear/close';
+import { HeartIcon } from '@solar-icons/react-native/linear/heart';
+import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { PauseIcon } from '@solar-icons/react-native/linear/pause';
+import { PlayIcon } from '@solar-icons/react-native/linear/play';
+import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
+import { RepeatIcon } from '@solar-icons/react-native/linear/repeat';
+import { RepeatOneIcon } from '@solar-icons/react-native/linear/repeat-one';
+import { ShuffleIcon } from '@solar-icons/react-native/linear/shuffle';
+import { SkipNextIcon } from '@solar-icons/react-native/linear/skip-next';
+import { SkipPreviousIcon } from '@solar-icons/react-native/linear/skip-previous';
+import { TrashBin2Icon } from '@solar-icons/react-native/linear/trash-bin-2';
+import { VolumeCrossIcon } from '@solar-icons/react-native/linear/volume-cross';
+import { VolumeLoudIcon } from '@solar-icons/react-native/linear/volume-loud';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -33,6 +32,7 @@ import {
   PressableScale,
   Scrubber,
   SegmentedControl,
+  ThemedIcon,
   VolumeSlider,
 } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -115,9 +115,10 @@ export default function AudioPlayerScreen() {
   );
   useMediaShortcuts(shortcuts);
 
-  const artworkSize = Math.min(340, Math.max(220, width - Spacing.four * 3));
+  // Spec artwork (new-design.md §10): 80–88% of screen width, max 360dp.
+  const artworkSize = Math.min(360, Math.round(width * 0.86));
   const playerTheme = artworkPalette ?? theme;
-  const RepeatIcon = repeatMode === 'one' ? RepeatOnce : Repeat;
+  const RepeatModeIcon = repeatMode === 'one' ? RepeatOneIcon : RepeatIcon;
 
   if (!track) {
     return (
@@ -128,11 +129,11 @@ export default function AudioPlayerScreen() {
             contentContainerStyle={styles.empty}
           >
             <EmptyState
-              icon={MusicDoubleNote}
+              icon={MusicNoteIcon}
               message="Nothing playing"
               description="Open the music library to pick a track and it will show up here."
             />
-            <AppButton label="Browse music" icon={MusicDoubleNote} onPress={() => router.push('/music')} />
+            <AppButton label="Browse music" icon={MusicNoteIcon} onPress={() => router.push('/music')} />
           </ScrollView>
         </ScreenBackground>
         <TrackSheetHost owner="player" />
@@ -142,14 +143,20 @@ export default function AudioPlayerScreen() {
 
   return (
     <ThemeOverrideProvider theme={playerTheme}>
-      <ScreenBackground backdropBlur={artworkPalette ? 36 : 0}>
+      <ScreenBackground
+        backdropBlur={artworkPalette ? 36 : 0}
+        gradientColors={[
+          playerTheme.playerGradientTop,
+          playerTheme.playerGradientMid,
+          playerTheme.playerGradientBottom,
+        ]}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
         >
           <View style={styles.header}>
             <IconButton
-              icon={NavArrowDown}
+              icon={AltArrowDownIcon}
               accessibilityLabel="Close player"
               onPress={() => router.back()}
             />
@@ -162,13 +169,13 @@ export default function AudioPlayerScreen() {
               </ThemedText>
             </View>
             <IconButton
-              icon={Playlist}
+              icon={PlaylistIcon}
               accessibilityLabel={showQueue ? 'Hide queue' : 'Show queue'}
               active={showQueue}
               onPress={() => setShowQueue((visible) => !visible)}
             />
             <IconButton
-              icon={MoreHoriz}
+              icon={MenuDotsIcon}
               accessibilityLabel="Track options"
               onPress={() => openTrackSheet(track)}
             />
@@ -178,7 +185,7 @@ export default function AudioPlayerScreen() {
             <MediaArtwork
               uri={showArtwork ? track.artworkUri : null}
               size={artworkSize}
-              radius={Radius.huge}
+              radius={Radius.cardLarge}
               shape="player"
               style={[
                 styles.artwork,
@@ -187,15 +194,15 @@ export default function AudioPlayerScreen() {
             />
             <View style={styles.trackInfo}>
               <View style={styles.trackCopy}>
-                <ThemedText type="title" numberOfLines={2} selectable>
+                <ThemedText type="subtitle" numberOfLines={2} selectable>
                   {track.title || track.uri}
                 </ThemedText>
-                <ThemedText type="body" themeColor="textSecondary" numberOfLines={1} selectable>
+                <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1} selectable>
                   {track.artist || 'Unknown artist'}
                 </ThemedText>
               </View>
               <IconButton
-                icon={Heart}
+                icon={HeartIcon}
                 accessibilityLabel={track.favorite ? 'Remove from favorites' : 'Add to favorites'}
                 active={track.favorite}
                 onPress={() => toggleFavorite(track.id)}
@@ -239,36 +246,47 @@ export default function AudioPlayerScreen() {
 
           <View style={styles.transport}>
             <IconButton
-              icon={Shuffle}
+              icon={ShuffleIcon}
               accessibilityLabel="Shuffle"
+              iconSize={22}
               active={shuffleMode === 'on'}
               onPress={toggleShuffle}
             />
             <IconButton
-              icon={SkipPrev}
+              icon={SkipPreviousIcon}
               accessibilityLabel="Previous track"
               size={54}
               iconSize={IconSize.xl}
               onPress={previous}
             />
-            <IconButton
-              icon={isPlaying ? Pause : Play}
+            <PressableScale
+              accessibilityRole="button"
               accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
-              variant="primary"
-              size={72}
-              iconSize={IconSize.xxl}
               accessibilityState={{ busy: isBuffering }}
               onPress={togglePlay}
-            />
+              style={styles.playButton}>
+              <LinearGradient
+                colors={[playerTheme.gradientPrimaryStart, playerTheme.gradientPrimaryEnd]}
+                start={{ x: 0, y: 0.25 }}
+                end={{ x: 1, y: 0.75 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <ThemedIcon
+                icon={isPlaying ? PauseIcon : PlayIcon}
+                size={30}
+                color="#FFFFFF"
+                fill="#FFFFFF"
+              />
+            </PressableScale>
             <IconButton
-              icon={SkipNext}
+              icon={SkipNextIcon}
               accessibilityLabel="Next track"
               size={54}
               iconSize={IconSize.xl}
               onPress={next}
             />
             <IconButton
-              icon={RepeatIcon}
+              icon={RepeatModeIcon}
               accessibilityLabel={
                 repeatMode === 'one'
                   ? 'Repeat one'
@@ -276,6 +294,7 @@ export default function AudioPlayerScreen() {
                     ? 'Repeat all'
                     : 'Repeat off'
               }
+              iconSize={22}
               active={repeatMode !== 'off'}
               onPress={toggleRepeat}
             />
@@ -295,10 +314,10 @@ export default function AudioPlayerScreen() {
 
           <View style={styles.settingRow}>
             <IconButton
-              icon={isMuted || volume === 0 ? SoundOff : SoundHigh}
+              icon={isMuted || volume === 0 ? VolumeCrossIcon : VolumeLoudIcon}
               accessibilityLabel={isMuted ? 'Unmute' : 'Mute'}
-              size={36}
-              iconSize={IconSize.md}
+              size={44}
+              iconSize={IconSize.action}
               onPress={toggleMute}
             />
             <VolumeSlider volume={volume} muted={isMuted} onVolumeChange={setVolume} />
@@ -319,9 +338,9 @@ export default function AudioPlayerScreen() {
               <View style={styles.queueHeader}>
                 <ThemedText type="label">Queue ({queue.length})</ThemedText>
                 <IconButton
-                  icon={Xmark}
+                  icon={CloseIcon}
                   accessibilityLabel="Hide queue"
-                  iconSize={IconSize.sm}
+                  iconSize={IconSize.smallAction}
                   onPress={() => setShowQueue(false)}
                 />
               </View>
@@ -366,7 +385,7 @@ export default function AudioPlayerScreen() {
                       <MediaArtwork
                         uri={showArtwork ? item.artworkUri : null}
                         size={40}
-                        radius={Radius.xs}
+                        radius={10}
                       />
                       <View style={styles.queueCopy}>
                         <ThemedText type="label" numberOfLines={queueLines}>
@@ -378,25 +397,25 @@ export default function AudioPlayerScreen() {
                       </View>
                     </PressableScale>
                     <IconButton
-                      icon={NavArrowUp}
+                      icon={AltArrowUpIcon}
                       accessibilityLabel={`Move ${item.title || item.uri} up`}
-                      iconSize={IconSize.sm}
+                      iconSize={IconSize.smallAction}
                       variant="plain"
                       disabled={index === 0}
                       onPress={() => moveQueueItem(index, index - 1)}
                     />
                     <IconButton
-                      icon={NavArrowDown}
+                      icon={AltArrowDownIcon}
                       accessibilityLabel={`Move ${item.title || item.uri} down`}
-                      iconSize={IconSize.sm}
+                      iconSize={IconSize.smallAction}
                       variant="plain"
                       disabled={index === queue.length - 1}
                       onPress={() => moveQueueItem(index, index + 1)}
                     />
                     <IconButton
-                      icon={Trash}
+                      icon={TrashBin2Icon}
                       accessibilityLabel={`Remove ${item.title || item.uri} from queue`}
-                      iconSize={IconSize.sm}
+                      iconSize={IconSize.smallAction}
                       variant="plain"
                       onPress={() => removeFromQueue(index)}
                     />
@@ -456,6 +475,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+    // 12dp here + 16dp screen padding = the spec's 28dp info inset (§10).
+    paddingHorizontal: Spacing.md,
   },
   trackCopy: {
     flex: 1,
@@ -465,6 +486,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  playButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   settingRow: {
     flexDirection: 'row',

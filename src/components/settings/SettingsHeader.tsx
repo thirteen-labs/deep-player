@@ -1,4 +1,4 @@
-import { NavArrowLeft } from 'iconoir-react-native';
+import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -24,7 +24,7 @@ export function SettingsHeader({ title, subtitle, onBack, action }: SettingsHead
           accessibilityLabel="Back"
           onPress={onBack}
           style={[styles.back, { borderColor: theme.border }]}>
-          <ThemedIcon icon={NavArrowLeft} size={IconSize.md} color="text" />
+          <ThemedIcon icon={AltArrowLeftIcon} size={IconSize.md} color="text" />
         </Pressable>
       ) : null}
       <View style={styles.labels}>

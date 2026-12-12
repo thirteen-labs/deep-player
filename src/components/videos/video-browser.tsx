@@ -1,17 +1,24 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { CheckCircle, MediaVideo, MoreHoriz, Play, Xmark } from 'iconoir-react-native';
+import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
+import { CloseIcon } from '@solar-icons/react-native/linear/close';
+import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
+import { PlayCircleIcon } from '@solar-icons/react-native/linear/play-circle';
+import { PlayIcon } from '@solar-icons/react-native/linear/play';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { AppBottomSheet, AppButton, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SelectionBadge } from '@/components/ui';
+import { AppBottomSheet, AppButton, ContinueCard, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SelectionBadge, ThemedIcon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { Radius } from '@/constants/typography';
+import { IconSize, Radius } from '@/constants/typography';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore, type Track } from '@/lib/db/store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
+import { getContinueItems } from '@/utils/continue';
+import { formatTime } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
 
 import {
@@ -45,6 +52,8 @@ type VideoBrowserProps = {
   onRetry?: () => void;
   listKey?: string;
   showSearch?: boolean;
+  /** Shows the dedicated Continue Watching rail (new-design.md §8.4). */
+  showContinueWatching?: boolean;
 };
 
 /** Responsive video grid/list backed by the shared media-list engine. */
@@ -57,6 +66,7 @@ export function VideoBrowser({
   onRetry,
   listKey = 'video:all',
   showSearch = true,
+  showContinueWatching = false,
 }: VideoBrowserProps) {
   const resolvedKey = `video:${listKey.replace(/^video:/, '')}`;
   useLegacySortBridge(resolvedKey, 'video');
@@ -65,6 +75,7 @@ export function VideoBrowser({
   const { layout, setLayout, preference } = useMediaLayout(resolvedKey, 'video');
   const context = useLibraryMediaContext();
   const hideArtwork = useSettingsStore((s) => s.settings.privacy.hideSensitiveThumbnails);
+  const hideRecentMedia = useSettingsStore((s) => s.settings.privacy.hideRecentMedia);
   const columns = useAdaptiveColumns(preference.columns);
 
   const [query, setQuery] = useState('');
@@ -125,6 +136,46 @@ export function VideoBrowser({
     filterSheetRef.current?.expand();
   };
 
+  // Dedicated Continue Watching rail (new-design.md §8.4): resumable videos
+  // from the detached library context, newest playback first. Hidden while
+  // searching, filtering or selecting so it never fights the list state.
+  const continueItems = useMemo(
+    () =>
+      showContinueWatching && !hideRecentMedia
+        ? getContinueItems(
+            videos,
+            context.playbackPositions ?? {},
+            context.lastPlayedAt ?? {},
+            'video',
+            8,
+          )
+        : [],
+    [context, hideRecentMedia, showContinueWatching, videos],
+  );
+
+  const continueHeader =
+    continueItems.length > 0 &&
+    !selection.selectionMode &&
+    !query.trim() &&
+    !filterActive ? (
+      <View style={styles.continueSection}>
+        <ThemedText type="heading">Continue Watching</ThemedText>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.continueContent}>
+          {continueItems.map((item) => (
+            <ContinueCard
+              key={item.track.id}
+              item={item}
+              mediaType="video"
+              onPress={() => openVideo(item.track)}
+            />
+          ))}
+        </ScrollView>
+      </View>
+    ) : undefined;
+
   return (
     <View style={styles.container}>
       <MediaListToolbar
@@ -140,7 +191,7 @@ export function VideoBrowser({
           <View style={styles.toolbarActions}>
             <AppButton
               label={selection.selectionMode ? 'Cancel' : 'Select'}
-              icon={selection.selectionMode ? Xmark : CheckCircle}
+              icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
               variant="ghost"
               size="small"
               onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
@@ -200,6 +251,7 @@ export function VideoBrowser({
             data={visibleVideos}
             keyExtractor={(item) => item.id}
             numColumns={layout === 'grid' ? columns : 1}
+            ListHeaderComponent={continueHeader}
             renderItem={({ item }) =>
               layout === 'grid' ? (
                 <VideoTile
@@ -249,7 +301,7 @@ export function VideoBrowser({
       <AppBottomSheet
         ref={filterSheetRef}
         title={`Filter ${title.toLowerCase()}`}
-        icon={MediaVideo}
+        icon={VideoLibraryIcon}
         scrollable
         snapPoints={['85%']}>
         <MediaFilterSheet
@@ -310,11 +362,23 @@ function VideoTile({
           <View style={styles.artworkWrap}>
             <MediaArtwork
               uri={track.artworkUri}
-              size={120}
-              radius={Radius.md}
-              fallbackIcon={MediaVideo}
+              size={72}
+              radius={Radius.lg}
+              fallbackIcon={VideoLibraryIcon}
               style={styles.tileArtwork}
             />
+            {ratio > 0 ? (
+              <View style={styles.playIndicator} pointerEvents="none">
+                <ThemedIcon icon={PlayCircleIcon} size={40} color="#FFFFFF" />
+              </View>
+            ) : null}
+            {track.durationMs > 0 ? (
+              <View style={styles.durationBadge} pointerEvents="none">
+                <ThemedText type="navLabel" style={styles.badgeText}>
+                  {formatTime(track.durationMs / 1000)}
+                </ThemedText>
+              </View>
+            ) : null}
             {ratio > 0 ? (
               <View style={[styles.progressTrack, { backgroundColor: withAlpha(theme.background, 0.5) }]}>
                 <View style={[styles.progressFill, { backgroundColor: theme.tint, width: `${ratio * 100}%` }]} />
@@ -333,10 +397,10 @@ function VideoTile({
         {selectionMode ? <SelectionBadge selected={selected} overlay /> : null}
         {!selectionMode ? (
           <IconButton
-            icon={MoreHoriz}
+            icon={MenuDotsIcon}
             accessibilityLabel={`More options for ${track.title || track.uri}`}
-            size={32}
-            iconSize={16}
+            size={44}
+            iconSize={IconSize.md}
             variant="plain"
             style={styles.tileMore}
             onPress={onMorePress}
@@ -393,8 +457,8 @@ function VideoRow({
             <MediaArtwork
               uri={track.artworkUri}
               size={48}
-              radius={Spacing.two}
-              fallbackIcon={MediaVideo}
+              radius={10}
+              fallbackIcon={VideoLibraryIcon}
             />
             {ratio > 0 ? (
               <View style={[styles.progressTrack, { backgroundColor: withAlpha(theme.background, 0.5) }]}>
@@ -415,20 +479,20 @@ function VideoRow({
       </PressableScale>
       {!selectionMode ? (
         <IconButton
-          icon={Play}
+          icon={PlayIcon}
           accessibilityLabel={`Play ${track.title || track.uri}`}
-          size={36}
-          iconSize={18}
+          size={44}
+          iconSize={IconSize.md}
           variant="plain"
           onPress={onPress}
         />
       ) : null}
       {!selectionMode ? (
         <IconButton
-          icon={MoreHoriz}
+          icon={MenuDotsIcon}
           accessibilityLabel={`More options for ${track.title || track.uri}`}
-          size={36}
-          iconSize={18}
+          size={44}
+          iconSize={IconSize.md}
           variant="plain"
           onPress={onMorePress}
         />
@@ -439,6 +503,7 @@ function VideoRow({
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
     gap: Spacing.two,
   },
   toolbarActions: {
@@ -447,12 +512,22 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   list: {
-    minHeight: 200,
+    flex: 1,
+    minHeight: 0,
+  },
+  continueSection: {
+    paddingHorizontal: Spacing.two,
+    paddingTop: Spacing.three,
+    gap: Spacing.two,
+  },
+  continueContent: {
+    gap: Spacing.two,
+    paddingRight: Spacing.two,
   },
   gridItem: {
     flex: 1,
     minWidth: 0,
-    padding: Spacing.half,
+    padding: Spacing.one,
   },
   tile: {
     borderRadius: Radius.md,
@@ -467,12 +542,35 @@ const styles = StyleSheet.create({
   },
   artworkWrap: {
     position: 'relative',
-    alignSelf: 'flex-start',
+    width: '100%',
   },
   tileArtwork: {
     width: '100%',
-    height: 110,
+    height: undefined,
+    aspectRatio: 16 / 9,
     alignSelf: 'stretch',
+  },
+  playIndicator: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
+  durationBadge: {
+    position: 'absolute',
+    right: Spacing.two,
+    bottom: Spacing.two,
+    paddingHorizontal: Spacing.one,
+    paddingVertical: Spacing.half,
+    borderRadius: Radius.sm,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+  },
+  badgeText: {
+    color: '#FFFFFF',
   },
   progressTrack: {
     position: 'absolute',

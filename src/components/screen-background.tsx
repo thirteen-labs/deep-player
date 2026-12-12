@@ -10,9 +10,15 @@ type Props = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
   /** Blur applied to the background image; useful for artwork backdrops. */
   backdropBlur?: number;
+  /**
+   * Explicit top→bottom gradient ramp (e.g. the player background tokens,
+   * new-design.md §2.2). Ignored while a themed background image is shown,
+   * where the image scrim takes over.
+   */
+  gradientColors?: readonly [string, string, ...string[]];
 }>;
 
-export function ScreenBackground({ children, style, backdropBlur }: Props) {
+export function ScreenBackground({ children, style, backdropBlur, gradientColors }: Props) {
   const theme = useTheme();
   const background = theme.playerBackground ?? theme.background;
 
@@ -42,9 +48,11 @@ export function ScreenBackground({ children, style, backdropBlur }: Props) {
                   withAlpha(background, 0.25),
                   withAlpha(background, 0.85),
                 ]
-            : [theme.surface, background]
+            : (gradientColors ?? [theme.surface, background])
         }
-        locations={theme.backgroundImage ? [0, 0.45, 1] : [0, 0.7]}
+        locations={
+          theme.backgroundImage ? [0, 0.45, 1] : gradientColors ? [0, 0.55, 1] : [0, 0.7]
+        }
         style={StyleSheet.absoluteFill}
       />
       <View style={styles.content}>{children}</View>

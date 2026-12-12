@@ -1,4 +1,7 @@
-import { NavArrowUp, MusicDoubleNote, Pause, Play, SkipNext } from 'iconoir-react-native';
+import { AltArrowUpIcon } from '@solar-icons/react-native/linear/alt-arrow-up';
+import { PauseIcon } from '@solar-icons/react-native/linear/pause';
+import { PlayIcon } from '@solar-icons/react-native/linear/play';
+import { SkipNextIcon } from '@solar-icons/react-native/linear/skip-next';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,7 +14,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { usePlayerStore } from '@/stores/player-store';
 import { formatTime } from '@/utils/format';
 
-import { EmptyState } from './empty-state';
 import { GlassView } from './glass-view';
 import { IconButton } from './icon-button';
 import { MediaArtwork } from './media-artwork';
@@ -19,8 +21,9 @@ import { PressableScale } from './pressable-scale';
 import { ThemedIcon } from './themed-icon';
 
 /**
- * Compact now-playing bar. The full transport lives in `/player` so browsing
- * the library never has to scroll past a giant player card.
+ * Compact now-playing bar (new-design.md §12): 64dp tall, 44dp artwork,
+ * 13dp title / 11dp artist, 28dp play-pause. Sits above the floating
+ * navigation; tapping opens the full-screen player.
  */
 export function NowPlayingCard() {
   const track = usePlayerStore((s) => s.track);
@@ -34,19 +37,7 @@ export function NowPlayingCard() {
   const artworkPalette = useArtworkPalette(showArtwork ? track?.artworkUri : null);
   const cardTheme = artworkPalette ?? theme;
 
-  if (!track) {
-    return (
-      <ThemeOverrideProvider theme={cardTheme}>
-        <GlassView style={styles.card}>
-          <EmptyState
-            icon={MusicDoubleNote}
-            message="Nothing playing"
-            description="Select a track from the library to start playing."
-          />
-        </GlassView>
-      </ThemeOverrideProvider>
-    );
-  }
+  if (!track) return null;
 
   const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
 
@@ -62,31 +53,33 @@ export function NowPlayingCard() {
           >
             <MediaArtwork
               uri={showArtwork ? track.artworkUri : null}
-              size={54}
-              radius={Spacing.two}
+              size={44}
+              radius={10}
               shape="player"
             />
             <View style={styles.copy}>
-              <ThemedText type="label" numberOfLines={1}>
+              <ThemedText type="footnote" numberOfLines={1}>
                 {track.title || track.uri}
               </ThemedText>
-              <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
+              <ThemedText type="navLabel" themeColor="textSecondary" numberOfLines={1}>
                 {track.artist || 'Unknown artist'}
               </ThemedText>
             </View>
-            <ThemedIcon icon={NavArrowUp} size={18} color={cardTheme.textSecondary} />
+            <ThemedIcon icon={AltArrowUpIcon} size={18} color={cardTheme.textSecondary} />
           </PressableScale>
           <IconButton
-            icon={isPlaying ? Pause : Play}
+            icon={isPlaying ? PauseIcon : PlayIcon}
             accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
             variant="secondary"
-            iconSize={18}
+            size={44}
+            iconSize={24}
             onPress={togglePlay}
           />
           <IconButton
-            icon={SkipNext}
+            icon={SkipNextIcon}
             accessibilityLabel="Next track"
-            iconSize={18}
+            size={44}
+            iconSize={20}
             onPress={next}
           />
         </View>
@@ -115,14 +108,16 @@ export function NowPlayingCard() {
 
 const styles = StyleSheet.create({
   card: {
-    padding: Spacing.two,
-    borderRadius: 22,
-    gap: Spacing.two,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 18,
+    gap: Spacing.one,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+    minHeight: 44,
   },
   info: {
     flex: 1,

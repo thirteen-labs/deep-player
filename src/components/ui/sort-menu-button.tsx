@@ -18,8 +18,8 @@ export function SortMenuButton({ accessibilityLabel, icon, kind }: SortMenuButto
     <IconButton
       icon={icon}
       accessibilityLabel={accessibilityLabel}
-      size={36}
-      iconSize={18}
+      size={44}
+      iconSize={21}
       onPress={() => openSheet(kind)}
     />
   );

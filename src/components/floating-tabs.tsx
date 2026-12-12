@@ -1,14 +1,19 @@
 import { FolderIcon } from '@solar-icons/react-native/linear/folder';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
-import { UserIcon } from '@solar-icons/react-native/linear/user';
+import { SettingsIcon } from '@solar-icons/react-native/linear/settings';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { Tabs } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
+import { ThemedText } from '@/components/themed-text';
 import { GlassView } from '@/components/ui/glass-view';
 import { ThemedIcon, type AppIcon } from '@/components/ui/themed-icon';
 import { Spacing } from '@/constants/theme';
+import { IconSize, Radius } from '@/constants/typography';
+import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { withAlpha } from '@/utils/color';
 
@@ -16,7 +21,7 @@ const TABS = [
   { name: 'folders', label: 'Folders', icon: FolderIcon },
   { name: 'music', label: 'Music', icon: MusicNoteIcon },
   { name: 'videos', label: 'Videos', icon: VideoLibraryIcon },
-  { name: 'user', label: 'Settings', icon: UserIcon },
+  { name: 'user', label: 'Settings', icon: SettingsIcon },
 ] as const satisfies readonly {
   name: string;
   label: string;
@@ -60,15 +65,16 @@ function FloatingTabBarContent({ state, navigateToTab, insets }: BottomTabBarPro
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.tabListContainer, { paddingBottom: insets.bottom + Spacing.two }]}>
+      style={[styles.tabListContainer, { paddingBottom: insets.bottom + Spacing.sm }]}>
       <GlassView
         accessibilityRole="tablist"
         accessibilityLabel="Main tabs"
         style={[
           styles.innerContainer,
           {
-            borderColor: theme.glassBorder,
-            boxShadow: `0 8px 24px ${withAlpha(theme.text, 0.18)}`,
+            backgroundColor: theme.surfaceGlass,
+            borderColor: theme.border,
+            boxShadow: `0 10px 28px ${withAlpha('#000000', 0.38)}`,
           },
         ]}>
         {state.routes.map((route, index) => {
@@ -99,6 +105,18 @@ type TabButtonProps = {
 
 function TabButton({ label, icon: Icon, focused, onPress }: TabButtonProps) {
   const theme = useTheme();
+  const motionEnabled = useMotionEnabled();
+  const scale = useSharedValue(1);
+
+  // Subtle spring for the selected item (new-design.md §17); static when the
+  // user prefers reduced motion.
+  useEffect(() => {
+    scale.value = motionEnabled
+      ? withSpring(focused ? 1.07 : 1, { damping: 18, stiffness: 280 })
+      : 1;
+  }, [focused, motionEnabled, scale]);
+
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
     <Pressable
@@ -108,16 +126,24 @@ function TabButton({ label, icon: Icon, focused, onPress }: TabButtonProps) {
       onPress={onPress}
       style={({ pressed }) => [
         styles.tabButton,
-        focused && { backgroundColor: theme.backgroundSelected },
+        focused && {
+          backgroundColor: theme.selectedNavBackground,
+          borderColor: theme.selectedNavBorder,
+        },
         pressed && styles.pressed,
       ]}>
-      <ThemedIcon
-        icon={Icon}
-        size={22}
-        color={focused ? 'tint' : 'textSecondary'}
-        strokeWidth={focused ? 2.4 : 1.9}
-        fill={focused ? theme.tint : 'none'}
-      />
+      <Animated.View style={[styles.tabContent, animatedStyle]}>
+        <ThemedIcon
+          icon={Icon}
+          size={IconSize.nav}
+          color={focused ? 'textAccent' : 'textMuted'}
+          strokeWidth={focused ? 2.2 : 1.8}
+          fill={focused ? theme.textAccent : 'none'}
+        />
+        <ThemedText type="navLabel" themeColor={focused ? 'textAccent' : 'textMuted'} numberOfLines={1}>
+          {label}
+        </ThemedText>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -128,29 +154,39 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.base,
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
   },
   innerContainer: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.one,
-    borderRadius: 999,
+    height: 72,
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.xs,
+    borderRadius: Radius.nav,
     borderCurve: 'continuous',
+    borderWidth: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
     justifyContent: 'space-evenly',
-    gap: Spacing.one,
+    gap: Spacing.xs,
     width: '100%',
     maxWidth: 420,
   },
   tabButton: {
-    width: 52,
-    height: 48,
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 999,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderCurve: 'continuous',
+  },
+  tabContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.half,
   },
   pressed: {
     opacity: 0.7,

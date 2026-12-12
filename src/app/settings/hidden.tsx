@@ -1,4 +1,5 @@
-import { Eye, EyeClosed } from 'iconoir-react-native';
+import { EyeClosedIcon } from '@solar-icons/react-native/linear/eye-closed';
+import { EyeIcon } from '@solar-icons/react-native/linear/eye';
 import { useEffect } from 'react';
 
 import { AppButton, InfoRow, Screen, TopBar, TrackList } from '@/components/ui';
@@ -31,7 +32,7 @@ export default function HiddenTracksScreen() {
     <Screen fullWidth header={<TopBar title="Hidden tracks" showBack />}>
       <InfoRow
         label="Hidden tracks"
-        icon={EyeClosed}
+        icon={EyeClosedIcon}
         iconSize={20}
         value={`${hiddenTracks.length}`}
         valueColor="textSecondary"
@@ -40,7 +41,7 @@ export default function HiddenTracksScreen() {
       {hiddenTracks.length > 0 ? (
         <AppButton
           label="Restore all"
-          icon={Eye}
+          icon={EyeIcon}
           variant="ghost"
           size="small"
           onPress={restoreAll}

@@ -22,6 +22,37 @@ export interface ThemeColors {
   playerBackground: string;
   tabBarBackground: string;
   overlay: string;
+  /**
+   * Deep Player design tokens (see new-design.md §2). Optional in the config:
+   * `toPalette` in theme.ts derives any missing value from the base colors so
+   * alternate themes stay coherent while the default theme is spec-exact.
+   */
+  backgroundSecondary?: string;
+  backgroundElevated?: string;
+  surfaceSecondary?: string;
+  surfaceTertiary?: string;
+  surfaceGlass?: string;
+  surfaceInput?: string;
+  surfaceSheet?: string;
+  primaryLight?: string;
+  primaryDark?: string;
+  accentBlue?: string;
+  accentCyan?: string;
+  success?: string;
+  danger?: string;
+  warning?: string;
+  textMuted?: string;
+  textDisabled?: string;
+  textAccent?: string;
+  selectedNavBackground?: string;
+  selectedNavBorder?: string;
+  gradientPrimaryStart?: string;
+  gradientPrimaryEnd?: string;
+  playerGradientTop?: string;
+  playerGradientMid?: string;
+  playerGradientBottom?: string;
+  glowGradientStart?: string;
+  glowGradientMid?: string;
 }
 
 export interface ThemeDefinition {
@@ -52,17 +83,44 @@ export const THEME_CONFIG = {
       name: 'Midnight',
       mode: 'dark',
       colors: {
-        background: '#090B12',
-        surface: '#171C2B',
-        surfaceElevated: '#222A3D',
-        primary: '#7887FF',
-        secondary: '#A5B0FF',
-        textPrimary: '#F5F6FF',
-        textSecondary: '#AAB4CE',
-        border: '#30374A',
-        playerBackground: '#090B12',
-        tabBarBackground: '#101421',
-        overlay: '#00000099',
+        // Deep Player cinematic palette (new-design.md §2). This is the spec-exact theme.
+        background: '#070711',
+        backgroundSecondary: '#0B0B19',
+        backgroundElevated: '#111124',
+        surface: '#141427',
+        surfaceSecondary: '#1B1B32',
+        surfaceTertiary: '#22223C',
+        surfaceElevated: '#22223C',
+        surfaceGlass: 'rgba(25,25,50,0.82)',
+        surfaceInput: '#19192E',
+        surfaceSheet: '#17172B',
+        primary: '#8B35FF',
+        primaryLight: '#A75CFF',
+        primaryDark: '#5C16D6',
+        secondary: '#315BFF',
+        accentBlue: '#248BFF',
+        accentCyan: '#21C5F5',
+        success: '#42D77D',
+        danger: '#FF4565',
+        warning: '#FFB547',
+        textPrimary: '#FFFFFF',
+        textSecondary: '#C1BEDA',
+        textMuted: '#85839F',
+        textDisabled: '#55546D',
+        textAccent: '#B58AFF',
+        border: '#2A2A4A',
+        playerBackground: '#080816',
+        tabBarBackground: 'rgba(25,25,50,0.82)',
+        overlay: 'rgba(0,0,0,0.55)',
+        selectedNavBackground: 'rgba(117,42,255,0.30)',
+        selectedNavBorder: 'rgba(165,105,255,0.30)',
+        gradientPrimaryStart: '#951BFF',
+        gradientPrimaryEnd: '#315BFF',
+        playerGradientTop: '#101027',
+        playerGradientMid: '#090916',
+        playerGradientBottom: '#05050C',
+        glowGradientStart: '#8D22FF',
+        glowGradientMid: '#5817C9',
       },
     },
     {

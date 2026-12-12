@@ -1,25 +1,24 @@
-import { Folder, Safe, Search, Xmark } from 'iconoir-react-native';
+import { FolderIcon } from '@solar-icons/react-native/linear/folder';
+import { LockKeyholeIcon } from '@solar-icons/react-native/linear/lock-keyhole';
+import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TrackRow } from '@/components/track-row';
 import {
   AppButton,
   EmptyState,
-  IconButton,
   InfoRow,
   LoadingState,
   Screen,
+  SearchBar,
   SectionCard,
-  ThemedIcon,
   TopBar,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { getTypographyStyles } from '@/constants/typography';
 import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
 import { applySearch } from '@/features/media-lists/services/media-query.service';
-import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/db/schema';
 import { useDbStore } from '@/lib/db/store';
 import { isVaultUnlocked, subscribeVaultAccess } from '@/lib/vault/vault-access';
@@ -28,7 +27,6 @@ import {
   listEligibleFolders,
   vaultTracksFrom,
 } from '@/lib/vault/vault-paths';
-import { useFontScale } from '@/stores/font-size-store';
 import { usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
 
@@ -45,8 +43,6 @@ function sortTracks(list: Track[]): Track[] {
  * so tracks listed here stay hidden everywhere else.
  */
 export default function PrivateVaultScreen() {
-  const theme = useTheme();
-  const fontScale = useFontScale();
   const privateFoldersSupported = useCapabilityStore((s) => s.capabilities.system.privateFolders);
   const unlocked = useSyncExternalStore(subscribeVaultAccess, isVaultUnlocked, () => false);
 
@@ -152,9 +148,9 @@ export default function PrivateVaultScreen() {
   if (!privateFoldersSupported) {
     return (
       <Screen header={<TopBar title="Private Vault" showBack showSearch={false} />}>
-        <SectionCard title="Private Vault" icon={Safe} iconSize={18}>
+        <SectionCard title="Private Vault" icon={LockKeyholeIcon} iconSize={18}>
           <EmptyState
-            icon={Safe}
+            icon={LockKeyholeIcon}
             message="Private vault is available on iOS and Android only"
           />
         </SectionCard>
@@ -165,11 +161,11 @@ export default function PrivateVaultScreen() {
   if (!unlocked) {
     return (
       <Screen header={<TopBar title="Private Vault" showBack showSearch={false} />}>
-        <SectionCard title="Private Vault" icon={Safe} iconSize={18}>
+        <SectionCard title="Private Vault" icon={LockKeyholeIcon} iconSize={18}>
           <EmptyState
-            icon={Safe}
+            icon={LockKeyholeIcon}
             message="Vault is locked"
-            description="Authenticate to open your private vault"
+            description="Authenticate to open your private vault. Hidden folders stay out of library lists — files are not encrypted."
           />
         </SectionCard>
       </Screen>
@@ -189,25 +185,12 @@ export default function PrivateVaultScreen() {
 
   return (
     <Screen header={<TopBar title="Private Vault" showBack showSearch={false} />}>
-      <View
-        style={[
-          styles.field,
-          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        ]}>
-        <ThemedIcon icon={Search} size={18} color="textSecondary" />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search hidden tracks"
-          placeholderTextColor={theme.textSecondary}
-          style={[getTypographyStyles(fontScale).body, styles.input, { color: theme.text }]}
-          accessibilityLabel="Search hidden tracks"
-          returnKeyType="search"
-        />
-        {hasQuery ? (
-          <IconButton icon={Xmark} accessibilityLabel="Clear search" onPress={() => setQuery('')} />
-        ) : null}
-      </View>
+      <SearchBar
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search hidden tracks"
+        accessibilityLabel="Search hidden tracks"
+      />
 
       {actionError ? (
         <ThemedText type="bodySmall" themeColor="tint" accessibilityRole="alert">
@@ -218,21 +201,21 @@ export default function PrivateVaultScreen() {
       {!isLoaded ? (
         <LoadingState message="Loading vault…" />
       ) : error ? (
-        <SectionCard title="Private Vault" icon={Safe} iconSize={18}>
+        <SectionCard title="Private Vault" icon={LockKeyholeIcon} iconSize={18}>
           <EmptyState
-            icon={Safe}
+            icon={LockKeyholeIcon}
             message="Library unavailable"
             description={error}
             action={<AppButton label="Retry" onPress={() => void load()} />}
           />
         </SectionCard>
       ) : hasQuery ? (
-        <SectionCard title="Hidden tracks" icon={Search} iconSize={18} gap={Spacing.one}>
+        <SectionCard title="Hidden tracks" icon={MagnifierIcon} iconSize={18} gap={Spacing.one}>
           {searchResults.length > 0 ? (
             trackList(searchResults)
           ) : (
             <EmptyState
-              icon={Search}
+              icon={MagnifierIcon}
               message="No hidden tracks found"
               description="Try a different title, artist or album."
             />
@@ -248,34 +231,34 @@ export default function PrivateVaultScreen() {
           <SectionCard
             title={folderNameFromKey(selectedFolderKey)}
             subtitle={`${selectedTracks.length} tracks`}
-            icon={Folder}
+            icon={FolderIcon}
             iconSize={18}
             gap={Spacing.one}>
             {selectedTracks.length > 0 ? (
               trackList(selectedTracks)
             ) : (
-              <EmptyState icon={Folder} message="No tracks in this folder" />
+              <EmptyState icon={FolderIcon} message="No tracks in this folder" />
             )}
           </SectionCard>
         </>
       ) : vaultFolders.length === 0 ? (
-        <SectionCard title="Private Vault" icon={Safe} iconSize={18}>
+        <SectionCard title="Private Vault" icon={LockKeyholeIcon} iconSize={18}>
           <EmptyState
-            icon={Safe}
+            icon={LockKeyholeIcon}
             message="Your vault is empty"
             description="The vault hides folders from the app but not from someone with access to the device storage"
             action={
               <AppButton
                 label="Add folders"
                 accessibilityLabel="Add folders"
-                icon={Folder}
+                icon={FolderIcon}
                 onPress={() => setPickerOpen((open) => !open)}
               />
             }
           />
         </SectionCard>
       ) : (
-        <SectionCard title="Vault folders" icon={Folder} iconSize={18} gap={Spacing.one}>
+        <SectionCard title="Vault folders" icon={FolderIcon} iconSize={18} gap={Spacing.one}>
           {vaultFolders.map((folder) => {
             const name = folderNameFromKey(folder.folderKey);
             const count = folderTrackCounts.get(folder.folderKey) ?? 0;
@@ -285,7 +268,7 @@ export default function PrivateVaultScreen() {
                   <InfoRow
                     label={name}
                     subtitle={`${count} tracks · ${folder.folderKey}`}
-                    icon={Folder}
+                    icon={FolderIcon}
                     onPress={() => setSelectedFolderKey(folder.folderKey)}
                   />
                 </View>
@@ -302,7 +285,7 @@ export default function PrivateVaultScreen() {
           <AppButton
             label="Add folders"
             accessibilityLabel="Add folders"
-            icon={Folder}
+            icon={FolderIcon}
             variant="ghost"
             onPress={() => setPickerOpen((open) => !open)}
           />
@@ -310,14 +293,14 @@ export default function PrivateVaultScreen() {
       )}
 
       {pickerOpen && !hasQuery && !selectedFolderKey ? (
-        <SectionCard title="Add folders" icon={Folder} iconSize={18} gap={Spacing.one}>
+        <SectionCard title="Add folders" icon={FolderIcon} iconSize={18} gap={Spacing.one}>
           {eligibleFolders.length > 0 ? (
             eligibleFolders.map((folder) => (
               <InfoRow
                 key={folder.folderKey}
                 label={folder.name}
                 subtitle={`${folder.count} tracks · ${folder.folderKey}`}
-                icon={Folder}
+                icon={FolderIcon}
                 onPress={() => void handleAddFolder(folder.folderKey)}
               />
             ))
@@ -334,20 +317,6 @@ export default function PrivateVaultScreen() {
 }
 
 const styles = StyleSheet.create({
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderWidth: 1,
-    borderRadius: 28,
-    borderCurve: 'continuous',
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-  },
   folderRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,39 +1,31 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  Album,
-  Folder,
-  MediaVideo,
-  MusicDoubleNote,
-  Playlist,
-  Search,
-  Sparks,
-  User,
-  Xmark,
-} from 'iconoir-react-native';
+import { AlbumIcon } from '@solar-icons/react-native/linear/album';
+import { FolderIcon } from '@solar-icons/react-native/linear/folder';
+import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
+import { StarsIcon } from '@solar-icons/react-native/linear/stars';
+import { UserRoundedIcon } from '@solar-icons/react-native/linear/user-rounded';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { type PropsWithChildren, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TrackRow } from '@/components/track-row';
 import {
   AppButton,
   EmptyState,
-  IconButton,
   InfoRow,
   LoadingState,
   Screen,
+  SearchBar,
   SectionCard,
-  ThemedIcon,
   TopBar,
   type AppIcon,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { getTypographyStyles } from '@/constants/typography';
 import { getSystemSmartLists, videoSubtitle } from '@/features/media-lists/services';
 import { useMediaListStore } from '@/features/media-lists/store';
-import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
-import { useFontScale } from '@/stores/font-size-store';
 import { usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
 import { hasSearchResults, SEARCH_RESULT_LIMIT, searchLibrary } from '@/utils/search';
@@ -42,8 +34,6 @@ import { hasSearchResults, SEARCH_RESULT_LIMIT, searchLibrary } from '@/utils/se
 export default function SearchScreen() {
   const params = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(() => String(params.q ?? ''));
-  const theme = useTheme();
-  const fontScale = useFontScale();
 
   const tracks = useDbStore((s) => s.publicTracks);
   const artists = useDbStore((s) => s.artists);
@@ -79,30 +69,17 @@ export default function SearchScreen() {
 
   return (
     <Screen header={<TopBar title="Search" showBack showSearch={false} />}>
-      <View
-        style={[
-          styles.field,
-          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        ]}>
-        <ThemedIcon icon={Search} size={18} color="textSecondary" />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search songs, videos, lists, artists…"
-          placeholderTextColor={theme.textSecondary}
-          style={[getTypographyStyles(fontScale).body, styles.input, { color: theme.text }]}
-          accessibilityLabel="Search your library"
-          autoFocus
-          returnKeyType="search"
-        />
-        {hasQuery ? (
-          <IconButton icon={Xmark} accessibilityLabel="Clear search" onPress={() => setQuery('')} />
-        ) : null}
-      </View>
+      <SearchBar
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search songs, videos, lists, artists…"
+        accessibilityLabel="Search your library"
+        autoFocus
+      />
 
       {error ? (
         <EmptyState
-          icon={Search}
+          icon={MagnifierIcon}
           message="Library unavailable"
           description={error}
           action={<AppButton label="Retry" onPress={() => void load()} />}
@@ -110,21 +87,21 @@ export default function SearchScreen() {
       ) : !isLoaded ? (
         <LoadingState message="Loading library…" />
       ) : !hasQuery ? (
-        <SectionCard title="Search everything" icon={Search} iconSize={20}>
+        <SectionCard title="Search everything" icon={MagnifierIcon} iconSize={20}>
           <ThemedText type="bodySmall" themeColor="textSecondary">
             Find songs, videos, smart lists, artists, albums, playlists and folders in one place.
           </ThemedText>
         </SectionCard>
       ) : !found ? (
         <EmptyState
-          icon={Search}
+          icon={MagnifierIcon}
           message="No results found"
           description="Try a different title, artist, album, list or folder name."
         />
       ) : (
         <>
           {results.songs.length > 0 ? (
-            <ResultSection title="Songs" icon={MusicDoubleNote} count={results.songs.length}>
+            <ResultSection title="Songs" icon={MusicNoteIcon} count={results.songs.length}>
               {results.songs.map((track) => (
                 <TrackRow
                   key={track.id}
@@ -138,13 +115,13 @@ export default function SearchScreen() {
           ) : null}
 
           {results.videos.length > 0 ? (
-            <ResultSection title="Videos" icon={MediaVideo} count={results.videos.length}>
+            <ResultSection title="Videos" icon={VideoLibraryIcon} count={results.videos.length}>
               {results.videos.map((track) => (
                 <InfoRow
                   key={track.id}
                   label={track.title || track.uri}
                   subtitle={videoSubtitle(track, positions[track.id] ?? 0)}
-                  icon={MediaVideo}
+                  icon={VideoLibraryIcon}
                   value="Play"
                   valueColor="textSecondary"
                   onPress={() => router.push(`/videos/${encodeURIComponent(track.id)}`)}
@@ -155,12 +132,12 @@ export default function SearchScreen() {
           ) : null}
 
           {results.artists.length > 0 ? (
-            <ResultSection title="Artists" icon={User} count={results.artists.length}>
+            <ResultSection title="Artists" icon={UserRoundedIcon} count={results.artists.length}>
               {results.artists.map((artist) => (
                 <InfoRow
                   key={artist}
                   label={artist}
-                  icon={User}
+                  icon={UserRoundedIcon}
                   onPress={() => router.push(`/artists/${encodeURIComponent(artist)}`)}
                 />
               ))}
@@ -168,13 +145,13 @@ export default function SearchScreen() {
           ) : null}
 
           {results.albums.length > 0 ? (
-            <ResultSection title="Albums" icon={Album} count={results.albums.length}>
+            <ResultSection title="Albums" icon={AlbumIcon} count={results.albums.length}>
               {results.albums.map((album) => (
                 <InfoRow
                   key={`${album.artist}/${album.title}`}
                   label={album.title || 'Untitled album'}
                   subtitle={album.artist || undefined}
-                  icon={Album}
+                  icon={AlbumIcon}
                   onPress={() =>
                     router.push(
                       `/albums/${encodeURIComponent(album.artist || '_')}/${encodeURIComponent(album.title)}`,
@@ -186,12 +163,12 @@ export default function SearchScreen() {
           ) : null}
 
           {results.playlists.length > 0 ? (
-            <ResultSection title="Playlists" icon={Playlist} count={results.playlists.length}>
+            <ResultSection title="Playlists" icon={PlaylistIcon} count={results.playlists.length}>
               {results.playlists.map((playlist) => (
                 <InfoRow
                   key={playlist.id}
                   label={playlist.name}
-                  icon={Playlist}
+                  icon={PlaylistIcon}
                   onPress={() => router.push(`/playlists/${playlist.id}`)}
                 />
               ))}
@@ -199,13 +176,13 @@ export default function SearchScreen() {
           ) : null}
 
           {results.folders.length > 0 ? (
-            <ResultSection title="Folders" icon={Folder} count={results.folders.length}>
+            <ResultSection title="Folders" icon={FolderIcon} count={results.folders.length}>
               {results.folders.map((folder) => (
                 <InfoRow
                   key={folder.id}
                   label={folder.name}
                   subtitle={folder.mediaType === 'video' ? 'Videos' : 'Music'}
-                  icon={Folder}
+                  icon={FolderIcon}
                   onPress={() => router.push(`/folders/${encodeURIComponent(folder.id)}`)}
                 />
               ))}
@@ -213,13 +190,13 @@ export default function SearchScreen() {
           ) : null}
 
           {results.smartLists.length > 0 ? (
-            <ResultSection title="Smart Lists" icon={Sparks} count={results.smartLists.length}>
+            <ResultSection title="Smart Lists" icon={StarsIcon} count={results.smartLists.length}>
               {results.smartLists.map((list) => (
                 <InfoRow
                   key={list.id}
                   label={list.name}
                   subtitle={list.description || 'Saved search'}
-                  icon={Sparks}
+                  icon={StarsIcon}
                   onPress={() => router.push(`/smart-lists/${encodeURIComponent(list.id)}`)}
                 />
               ))}
@@ -253,19 +230,4 @@ function ResultSection({
   );
 }
 
-const styles = StyleSheet.create({
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderWidth: 1,
-    borderRadius: 28,
-    borderCurve: 'continuous',
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-  },
-});
+

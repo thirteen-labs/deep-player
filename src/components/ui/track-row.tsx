@@ -1,10 +1,14 @@
-import { HeartSolid, MoreHoriz, MusicDoubleNote as MusicIcon } from 'iconoir-react-native';
+import { HeartIcon } from '@solar-icons/react-native/linear/heart';
+import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { IconSize } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/db/schema';
+import { formatTime } from '@/utils/format';
 
 import { IconButton } from './icon-button';
 import { MediaArtwork } from './media-artwork';
@@ -22,12 +26,17 @@ type TrackRowProps = {
   onLongPress?: () => void;
   /** Opens the shared track options sheet. */
   onMorePress?: () => void;
+  /** Toggles the favorite state; renders the 21dp favorite button when given. */
+  onFavorite?: () => void;
   /** Inline status such as a missing file or absent artwork. */
   notice?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-/** Compact library track row with artwork, metadata and a track-options button. */
+/**
+ * Library song row (new-design.md §7.4): 52dp artwork (10dp radius), title,
+ * artist + duration metadata, favorite and more-actions buttons.
+ */
 export function TrackRow({
   track,
   index,
@@ -37,11 +46,15 @@ export function TrackRow({
   onPress,
   onLongPress,
   onMorePress,
+  onFavorite,
   notice,
   style,
 }: TrackRowProps) {
   const theme = useTheme();
-  const subtitle = [track.artist || 'Unknown artist', track.album].filter(Boolean).join(' • ');
+  const durationLabel = track.durationMs > 0 ? formatTime(track.durationMs / 1000) : '';
+  const subtitle = [track.artist || 'Unknown artist', durationLabel]
+    .filter(Boolean)
+    .join(' • ');
 
   return (
     <View
@@ -66,19 +79,19 @@ export function TrackRow({
         onLongPress={onLongPress}
         style={styles.main}>
         {selectionMode ? <SelectionBadge selected={selected} /> : (
-          <MediaArtwork uri={track.artworkUri} size={44} radius={Spacing.two} fallbackIcon={MusicIcon} />
+          <MediaArtwork uri={track.artworkUri} size={52} radius={10} fallbackIcon={MusicNoteIcon} />
         )}
         <View style={styles.copy}>
           <View style={styles.titleLine}>
-            <ThemedText type="label" numberOfLines={1} themeColor={active ? 'tint' : 'text'} style={styles.title}>
+            <ThemedText type="bodySmall" numberOfLines={1} themeColor={active ? 'tint' : 'text'} style={styles.title}>
               {index != null ? `${index + 1}. ` : ''}
               {track.title || track.uri}
             </ThemedText>
-            {track.favorite ? (
-              <ThemedIcon icon={HeartSolid} size={12} color="tint" fill="tint" />
+            {!onFavorite && track.favorite ? (
+              <ThemedIcon icon={HeartIcon} size={IconSize.meta} color="tint" fill={theme.tint} />
             ) : null}
           </View>
-          <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
+          <ThemedText type="metadata" themeColor="textSecondary" numberOfLines={1}>
             {subtitle}
           </ThemedText>
           {notice ? (
@@ -88,11 +101,27 @@ export function TrackRow({
           ) : null}
         </View>
       </PressableScale>
+      {!selectionMode && onFavorite ? (
+        <IconButton
+          icon={HeartIcon}
+          accessibilityLabel={
+            track.favorite
+              ? `Remove ${track.title || track.uri} from favorites`
+              : `Add ${track.title || track.uri} to favorites`
+          }
+          size={44}
+          iconSize={IconSize.action}
+          variant="plain"
+          active={track.favorite}
+          onPress={onFavorite}
+        />
+      ) : null}
       {!selectionMode && onMorePress ? (
         <IconButton
-          icon={MoreHoriz}
+          icon={MenuDotsIcon}
           accessibilityLabel={`More options for ${track.title || track.uri}`}
-          iconSize={18}
+          size={44}
+          iconSize={IconSize.md}
           variant="plain"
           onPress={onMorePress}
         />
@@ -106,9 +135,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.half,
-    marginBottom: Spacing.one,
+    minHeight: 68,
+    paddingVertical: Spacing.two,
+    marginBottom: Spacing.two,
     borderCurve: 'continuous',
   },
   main: {
@@ -116,9 +145,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
+    minWidth: 0,
   },
   copy: {
     flex: 1,
+    minWidth: 0,
     gap: Spacing.half,
   },
   titleLine: {

@@ -23,6 +23,8 @@ type ScreenProps = PropsWithChildren<{
   headerAction?: ReactNode;
   /** Replace the automatic header entirely. */
   header?: ReactNode;
+  /** Disable the outer scroll view when the screen contains its own virtualized list. */
+  scrollable?: boolean;
   /** Use the device's full width with a minimal (< 8px) outer padding. */
   fullWidth?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
@@ -32,7 +34,7 @@ type ScreenProps = PropsWithChildren<{
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }>;
 
-/** Scrollable screen shell: themed background, safe-area padding, centered page. */
+/** Themed screen shell with safe-area padding and optional page scrolling. */
 export function Screen({
   title,
   description,
@@ -40,6 +42,7 @@ export function Screen({
   header,
   children,
   fullWidth = false,
+  scrollable = true,
   contentContainerStyle,
   pageStyle,
   style,
@@ -48,6 +51,40 @@ export function Screen({
   const bottomInset = useScreenBottomInset();
   const { width } = useWindowDimensions();
   const compact = width < 560;
+
+  const page = (
+    <View
+      style={[
+        styles.page,
+        !scrollable && styles.fillPage,
+        fullWidth && styles.fullWidthPage,
+        pageStyle,
+      ]}>
+      {header ??
+        (title ? (
+          <ScreenHeader title={title} description={description} action={headerAction} />
+        ) : null)}
+      {children}
+    </View>
+  );
+
+  if (!scrollable) {
+    return (
+      <ScreenBackground style={style}>
+        <View
+          style={[
+            styles.fillContent,
+            {
+              paddingBottom: bottomInset,
+              paddingHorizontal: fullWidth ? Spacing.one : compact ? Spacing.three : Spacing.four,
+            },
+            contentContainerStyle,
+          ]}>
+          {page}
+        </View>
+      </ScreenBackground>
+    );
+  }
 
   return (
     <ScreenBackground style={style}>
@@ -63,13 +100,7 @@ export function Screen({
           contentContainerStyle,
         ]}
         showsVerticalScrollIndicator={false}>
-        <View style={[styles.page, fullWidth && styles.fullWidthPage, pageStyle]}>
-          {header ??
-            (title ? (
-              <ScreenHeader title={title} description={description} action={headerAction} />
-            ) : null)}
-          {children}
-        </View>
+        {page}
       </ScrollView>
     </ScreenBackground>
   );
@@ -79,11 +110,18 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: Spacing.five,
   },
+  fillContent: {
+    flex: 1,
+    paddingTop: Spacing.five,
+  },
   page: {
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     gap: Spacing.four,
+  },
+  fillPage: {
+    flex: 1,
   },
   fullWidthPage: {
     maxWidth: '100%',

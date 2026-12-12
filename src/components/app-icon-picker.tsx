@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { Check } from 'iconoir-react-native';
+import { CheckIcon } from '@solar-icons/react-native/linear/check';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
@@ -86,7 +86,7 @@ export function AppIconPicker() {
                 <Image source={option.source} style={styles.image} contentFit="cover" cachePolicy="memory-disk" />
                 {selected ? (
                   <View style={[styles.checkBadge, { backgroundColor: theme.tint }]}>
-                    <ThemedIcon icon={Check} size={12} color={theme.background} strokeWidth={3} />
+                    <ThemedIcon icon={CheckIcon} size={12} color={theme.background} strokeWidth={3} />
                   </View>
                 ) : null}
                 {busy ? (

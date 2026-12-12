@@ -1,4 +1,3 @@
-import { NavArrowRight } from 'iconoir-react-native';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -15,7 +14,10 @@ type SettingsTileProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Compact glass tile used by the settings quick-access grid. */
+/**
+ * Quick-access tile (new-design.md §14): 100dp tall, 20dp radius, 28dp icon.
+ * Tiles share the row width equally via the grid in the Settings tab.
+ */
 export function SettingsTile({ label, icon, onPress, style }: SettingsTileProps) {
   const theme = useTheme();
 
@@ -32,7 +34,6 @@ export function SettingsTile({ label, icon, onPress, style }: SettingsTileProps)
         <ThemedText type="label" numberOfLines={2} style={styles.label}>
           {label}
         </ThemedText>
-        <ThemedIcon icon={NavArrowRight} size={IconSize.md} color="textSecondary" />
       </GlassView>
     </PressableScale>
   );
@@ -46,22 +47,22 @@ const styles = StyleSheet.create({
   },
   tile: {
     flex: 1,
-    minHeight: 72,
-    padding: Spacing.three,
+    minHeight: 100,
+    padding: Spacing.two,
     borderRadius: Radius.xl,
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: Spacing.two,
   },
   iconBadge: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
-    flex: 1,
-    flexShrink: 1,
+    textAlign: 'center',
   },
 });

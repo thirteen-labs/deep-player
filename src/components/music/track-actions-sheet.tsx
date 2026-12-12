@@ -1,42 +1,39 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
-import {
-  Album,
-  AlbumList,
-  Calendar,
-  Check,
-  Clock,
-  DashboardSpeed,
-  Database,
-  EditPencil,
-  Eye,
-  EyeClosed,
-  Folder,
-  HardDrive,
-  Heart,
-  InfoCircle,
-  MediaVideo,
-  Minus,
-  MusicDoubleNote,
-  NavArrowLeft,
-  NavArrowRight,
-  Page,
-  Playlist,
-  PlaylistPlus,
-  Plus,
-  Restart,
-  ShareAndroid,
-  ShareIos,
-  SkipNext,
-  SoundHigh,
-  Timer,
-  TimerOff,
-  Trash,
-  User,
-  Xmark,
-} from 'iconoir-react-native';
+import { AddIcon } from '@solar-icons/react-native/linear/add';
+import { AlbumIcon } from '@solar-icons/react-native/linear/album';
+import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
+import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
+import { AlarmTurnOffIcon } from '@solar-icons/react-native/linear/alarm-turn-off';
+import { CalendarIcon } from '@solar-icons/react-native/linear/calendar';
+import { CheckIcon } from '@solar-icons/react-native/linear/check';
+import { ClockCircleIcon } from '@solar-icons/react-native/linear/clock-circle';
+import { CloseIcon } from '@solar-icons/react-native/linear/close';
+import { DatabaseIcon } from '@solar-icons/react-native/linear/database';
+import { EyeIcon } from '@solar-icons/react-native/linear/eye';
+import { EyeClosedIcon } from '@solar-icons/react-native/linear/eye-closed';
+import { FileTextIcon } from '@solar-icons/react-native/linear/file-text';
+import { FolderIcon } from '@solar-icons/react-native/linear/folder';
+import { HeartIcon } from '@solar-icons/react-native/linear/heart';
+import { InfoCircleIcon } from '@solar-icons/react-native/linear/info-circle';
+import { ListIcon } from '@solar-icons/react-native/linear/list';
+import { ListPlusIcon } from '@solar-icons/react-native/linear/list-plus';
+import { MinusIcon } from '@solar-icons/react-native/linear/minus';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { PenIcon } from '@solar-icons/react-native/linear/pen';
+import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
+import { RestartIcon } from '@solar-icons/react-native/linear/restart';
+import { ServerSquareIcon } from '@solar-icons/react-native/linear/server-square';
+import { ShareIcon } from '@solar-icons/react-native/linear/share';
+import { SkipNextIcon } from '@solar-icons/react-native/linear/skip-next';
+import { SpeedometerMiddleIcon } from '@solar-icons/react-native/linear/speedometer-middle';
+import { StopwatchIcon } from '@solar-icons/react-native/linear/stopwatch';
+import { TrashBin2Icon } from '@solar-icons/react-native/linear/trash-bin-2';
+import { UserRoundedIcon } from '@solar-icons/react-native/linear/user-rounded';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
+import { VolumeLoudIcon } from '@solar-icons/react-native/linear/volume-loud';
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { AppButton, InfoRow, MediaArtwork, PressableScale, ThemedIcon } from '@/components/ui';
@@ -65,8 +62,7 @@ import {
 import { useTrackSheetStore } from '@/stores/track-sheet-store';
 import { formatBytes, formatTime } from '@/utils/format';
 
-const DESTRUCTIVE = '#E5484D';
-const ShareIcon = Platform.OS === 'android' ? ShareAndroid : ShareIos;
+// Destructive actions use the theme's `danger` token (new-design.md §2.1).
 
 type SheetActionProps = {
   icon: AppIcon;
@@ -91,7 +87,7 @@ function SheetAction({
   onPress,
 }: SheetActionProps) {
   const theme = useTheme();
-  const tint = destructive ? DESTRUCTIVE : active ? theme.tint : theme.text;
+  const tint = destructive ? theme.danger : active ? theme.tint : theme.text;
 
   return (
     <PressableScale
@@ -101,7 +97,7 @@ function SheetAction({
       onPress={onPress}
       style={styles.action}>
       <View style={[styles.actionIcon, { backgroundColor: theme.backgroundSelected }]}>
-        <ThemedIcon icon={icon} size={18} color={destructive ? DESTRUCTIVE : active ? 'tint' : 'text'} />
+        <ThemedIcon icon={icon} size={18} color={tint} />
       </View>
       <View style={styles.actionCopy}>
         <ThemedText type="body" style={{ color: tint }}>
@@ -118,7 +114,7 @@ function SheetAction({
           {value}
         </ThemedText>
       ) : null}
-      {chevron ? <ThemedIcon icon={NavArrowRight} size={16} color="textSecondary" /> : null}
+      {chevron ? <ThemedIcon icon={AltArrowRightIcon} size={16} color="textSecondary" /> : null}
     </PressableScale>
   );
 }
@@ -132,7 +128,7 @@ function SheetHeader({ title, onBack }: { title: string; onBack: () => void }) {
         accessibilityLabel="Back"
         onPress={onBack}
         style={styles.backButton}>
-        <ThemedIcon icon={NavArrowLeft} size={18} color="text" />
+        <ThemedIcon icon={AltArrowLeftIcon} size={18} color="text" />
       </PressableScale>
       <ThemedText type="label">{title}</ThemedText>
     </View>
@@ -150,7 +146,7 @@ function TrackHeader({ track }: { track: Track }) {
         uri={track.artworkUri}
         size={52}
         radius={Radius.md}
-        fallbackIcon={isVideo ? MediaVideo : MusicDoubleNote}
+        fallbackIcon={isVideo ? VideoLibraryIcon : MusicNoteIcon}
       />
       <View style={styles.trackHeaderCopy}>
         <ThemedText type="label" numberOfLines={1}>
@@ -258,15 +254,15 @@ function EditPanel({
       <EditField label="Album" value={album} onChangeText={setAlbum} />
       <EditField label="Genre" value={genre} onChangeText={setGenre} />
       <View style={styles.inlineActions}>
-        <AppButton label="Save" variant="primary" size="small" icon={Check} onPress={save} />
+        <AppButton label="Save" variant="primary" size="small" icon={CheckIcon} onPress={save} />
         <AppButton
           label="Fetch metadata"
           variant="ghost"
           size="small"
-          icon={Database}
+          icon={DatabaseIcon}
           onPress={() => void fetchMetadata()}
         />
-        <AppButton label="Reset" variant="ghost" size="small" icon={Restart} onPress={reset} />
+        <AppButton label="Reset" variant="ghost" size="small" icon={RestartIcon} onPress={reset} />
       </View>
     </>
   );
@@ -312,7 +308,7 @@ function PlaylistPanel({
         playlists.map((playlist) => (
           <SheetAction
             key={playlist.id}
-            icon={Playlist}
+            icon={PlaylistIcon}
             label={playlist.name}
             onPress={() => addTo(playlist.id)}
           />
@@ -342,7 +338,7 @@ function PlaylistPanel({
               label="Cancel"
               variant="ghost"
               size="small"
-              icon={Xmark}
+              icon={CloseIcon}
               onPress={() => {
                 setCreating(false);
                 setName('');
@@ -352,7 +348,7 @@ function PlaylistPanel({
               label="Create & add"
               variant="primary"
               size="small"
-              icon={Plus}
+              icon={AddIcon}
               disabled={!name.trim()}
               onPress={createAndAdd}
             />
@@ -360,7 +356,7 @@ function PlaylistPanel({
         </View>
       ) : (
         <SheetAction
-          icon={Plus}
+          icon={AddIcon}
           label="New playlist"
           description="Create a playlist with this track"
           onPress={() => setCreating(true)}
@@ -478,7 +474,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
         {PLAYBACK_SPEEDS.map((value) => (
           <SheetAction
             key={value}
-            icon={value === speed ? Check : DashboardSpeed}
+            icon={value === speed ? CheckIcon : SpeedometerMiddleIcon}
             label={`${value}×`}
             description={value === 1 ? 'Normal speed' : undefined}
             active={value === speed}
@@ -495,7 +491,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
       <>
         <SheetHeader title="Sleep timer" onBack={backToMenu} />
         <SheetAction
-          icon={TimerOff}
+          icon={AlarmTurnOffIcon}
           label="Off"
           active={isOff}
           value={isOff ? '✓' : undefined}
@@ -506,7 +502,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
           return (
             <SheetAction
               key={minutes}
-              icon={Timer}
+              icon={StopwatchIcon}
               label={`${minutes} minutes${minutes === sleepTimerDefault ? ' — default' : ''}`}
               active={active}
               value={active ? '✓' : undefined}
@@ -515,7 +511,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
           );
         })}
         <SheetAction
-          icon={MusicDoubleNote}
+          icon={MusicNoteIcon}
           label="End of track"
           description="Pause when the current track finishes"
           active={sleepTimer?.kind === 'track'}
@@ -542,7 +538,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
       <>
         <SheetHeader title="Equalizer" onBack={backToMenu} />
         <SheetAction
-          icon={SoundHigh}
+          icon={VolumeLoudIcon}
           label="Equalizer"
           description={equalizerEnabled ? 'On' : 'Off'}
           active={equalizerEnabled}
@@ -572,7 +568,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
                   accessibilityLabel={`Lower ${band.label} hertz`}
                   onPress={() => setEqualizerBand(index, equalizerBands[index] - EQUALIZER_STEP_DB)}
                   style={[styles.stepButton, { backgroundColor: theme.backgroundSelected }]}>
-                  <ThemedIcon icon={Minus} size={16} color="text" />
+                  <ThemedIcon icon={MinusIcon} size={16} color="text" />
                 </PressableScale>
                 <ThemedText type="numeric" style={styles.bandValue}>
                   {equalizerBands[index] > 0 ? '+' : ''}
@@ -583,7 +579,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
                   accessibilityLabel={`Raise ${band.label} hertz`}
                   onPress={() => setEqualizerBand(index, equalizerBands[index] + EQUALIZER_STEP_DB)}
                   style={[styles.stepButton, { backgroundColor: theme.backgroundSelected }]}>
-                  <ThemedIcon icon={Plus} size={16} color="text" />
+                  <ThemedIcon icon={AddIcon} size={16} color="text" />
                 </PressableScale>
               </View>
             </View>
@@ -599,7 +595,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
               accessibilityLabel="Lower preamp"
               onPress={() => setEqualizerPreamp(equalizerPreamp - EQUALIZER_STEP_DB)}
               style={[styles.stepButton, { backgroundColor: theme.backgroundSelected }]}>
-              <ThemedIcon icon={Minus} size={16} color="text" />
+              <ThemedIcon icon={MinusIcon} size={16} color="text" />
             </PressableScale>
             <ThemedText type="numeric" style={styles.bandValue}>
               {equalizerPreamp > 0 ? '+' : ''}
@@ -610,7 +606,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
               accessibilityLabel="Raise preamp"
               onPress={() => setEqualizerPreamp(equalizerPreamp + EQUALIZER_STEP_DB)}
               style={[styles.stepButton, { backgroundColor: theme.backgroundSelected }]}>
-              <ThemedIcon icon={Plus} size={16} color="text" />
+              <ThemedIcon icon={AddIcon} size={16} color="text" />
             </PressableScale>
           </View>
         </View>
@@ -618,7 +614,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
           {EQUALIZER_MIN_DB} dB to {EQUALIZER_MAX_DB} dB per band. Your curve is saved; the current
           audio engine doesn&apos;t apply output filtering yet.
         </ThemedText>
-        <AppButton label="Reset" variant="ghost" size="small" icon={Restart} onPress={resetEqualizer} />
+        <AppButton label="Reset" variant="ghost" size="small" icon={RestartIcon} onPress={resetEqualizer} />
       </>
     );
   }
@@ -630,34 +626,34 @@ export function TrackActionsSheet({ track }: { track: Track }) {
         <SheetHeader title={isVideo ? 'Video info' : 'Media info'} onBack={backToMenu} />
         <InfoRow
           label="Title"
-          icon={isVideo ? MediaVideo : MusicDoubleNote}
+          icon={isVideo ? VideoLibraryIcon : MusicNoteIcon}
           value={track.title || '—'}
         />
         {!isVideo ? (
           <>
-            <InfoRow label="Artist" icon={User} value={track.artist || '—'} />
-            <InfoRow label="Album" icon={Album} value={track.album || '—'} />
-            <InfoRow label="Album artist" icon={User} value={track.albumArtist || '—'} />
-            <InfoRow label="Genre" icon={AlbumList} value={track.genre || '—'} />
+            <InfoRow label="Artist" icon={UserRoundedIcon} value={track.artist || '—'} />
+            <InfoRow label="Album" icon={AlbumIcon} value={track.album || '—'} />
+            <InfoRow label="Album artist" icon={UserRoundedIcon} value={track.albumArtist || '—'} />
+            <InfoRow label="Genre" icon={ListIcon} value={track.genre || '—'} />
           </>
         ) : (
-          <InfoRow label="Media type" icon={MediaVideo} value="Video" />
+          <InfoRow label="Media type" icon={VideoLibraryIcon} value="Video" />
         )}
-        <InfoRow label="Duration" icon={Clock} value={formatTime(track.durationMs / 1000)} />
-        <InfoRow label="Size" icon={HardDrive} value={formatBytes(track.size)} />
-        <InfoRow label="Format" icon={Page} value={format} />
+        <InfoRow label="Duration" icon={ClockCircleIcon} value={formatTime(track.durationMs / 1000)} />
+        <InfoRow label="Size" icon={ServerSquareIcon} value={formatBytes(track.size)} />
+        <InfoRow label="Format" icon={FileTextIcon} value={format} />
         <InfoRow
           label="Added"
-          icon={Calendar}
+          icon={CalendarIcon}
           value={track.addedAt ? new Date(track.addedAt).toLocaleDateString() : '—'}
         />
         <InfoRow
           label="Last played"
-          icon={Clock}
+          icon={ClockCircleIcon}
           value={lastPlayedAt ? new Date(lastPlayedAt).toLocaleString() : 'Never'}
         />
-        <InfoRow label="Favorite" icon={Heart} value={track.favorite ? 'Yes' : 'No'} />
-        <InfoRow label="Location" icon={Folder} value={track.localUri ?? track.uri} />
+        <InfoRow label="Favorite" icon={HeartIcon} value={track.favorite ? 'Yes' : 'No'} />
+        <InfoRow label="Location" icon={FolderIcon} value={track.localUri ?? track.uri} />
       </>
     );
   }
@@ -667,7 +663,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
       <>
         <TrackHeader track={track} />
         <SheetAction
-          icon={MediaVideo}
+          icon={VideoLibraryIcon}
           label="Play video"
           onPress={() => {
             close();
@@ -675,14 +671,14 @@ export function TrackActionsSheet({ track }: { track: Track }) {
           }}
         />
         <SheetAction
-          icon={Heart}
+          icon={HeartIcon}
           label={track.favorite ? 'Remove from favorites' : 'Add to favorites'}
           active={track.favorite}
           value={track.favorite ? 'On' : undefined}
           onPress={() => void toggleFavorite(track.id)}
         />
         <SheetAction
-          icon={track.hidden ? Eye : EyeClosed}
+          icon={track.hidden ? EyeIcon : EyeClosedIcon}
           label={track.hidden ? 'Unhide video' : 'Hide / blacklist'}
           description={
             track.hidden
@@ -691,9 +687,9 @@ export function TrackActionsSheet({ track }: { track: Track }) {
           }
           onPress={toggleHidden}
         />
-        <SheetAction icon={InfoCircle} label="Video info" chevron onPress={() => setView('info')} />
+        <SheetAction icon={InfoCircleIcon} label="Video info" chevron onPress={() => setView('info')} />
         <SheetAction icon={ShareIcon} label="Share" onPress={onShare} />
-        <SheetAction icon={Trash} label="Delete video" destructive onPress={confirmDelete} />
+        <SheetAction icon={TrashBin2Icon} label="Delete video" destructive onPress={confirmDelete} />
       </>
     );
   }
@@ -702,7 +698,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
     <>
       <TrackHeader track={track} />
       <SheetAction
-        icon={SkipNext}
+        icon={SkipNextIcon}
         label="Play next"
         onPress={() => {
           playNext(track);
@@ -710,7 +706,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
         }}
       />
       <SheetAction
-        icon={Plus}
+        icon={AddIcon}
         label="Add to queue"
         onPress={() => {
           addToQueue(track);
@@ -718,28 +714,28 @@ export function TrackActionsSheet({ track }: { track: Track }) {
         }}
       />
       <SheetAction
-        icon={Heart}
+        icon={HeartIcon}
         label={track.favorite ? 'Remove from favorites' : 'Add to favorites'}
         active={track.favorite}
         value={track.favorite ? 'On' : undefined}
         onPress={() => void toggleFavorite(track.id)}
       />
       <SheetAction
-        icon={PlaylistPlus}
+        icon={ListPlusIcon}
         label="Add to playlist"
         value={playlists.length > 0 ? `${playlists.length}` : undefined}
         chevron
         onPress={() => setView('playlist')}
       />
       <SheetAction
-        icon={DashboardSpeed}
+        icon={SpeedometerMiddleIcon}
         label="Playback speed"
         value={speedLabel}
         chevron
         onPress={() => setView('speed')}
       />
       <SheetAction
-        icon={sleepTimer ? Timer : TimerOff}
+        icon={sleepTimer ? StopwatchIcon : AlarmTurnOffIcon}
         label="Sleep timer"
         value={sleepLabel}
         chevron
@@ -747,7 +743,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
       />
       {equalizerSupported ? (
         <SheetAction
-          icon={SoundHigh}
+          icon={VolumeLoudIcon}
           label="Equalizer"
           value={equalizerLabel}
           chevron
@@ -755,7 +751,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
         />
       ) : null}
       <SheetAction
-        icon={track.hidden ? Eye : EyeClosed}
+        icon={track.hidden ? EyeIcon : EyeClosedIcon}
         label={track.hidden ? 'Unhide track' : 'Hide / blacklist'}
         description={
           track.hidden
@@ -764,10 +760,10 @@ export function TrackActionsSheet({ track }: { track: Track }) {
         }
         onPress={toggleHidden}
       />
-      <SheetAction icon={InfoCircle} label="Media info" chevron onPress={() => setView('info')} />
-      <SheetAction icon={EditPencil} label="Edit track" chevron onPress={() => setView('edit')} />
+      <SheetAction icon={InfoCircleIcon} label="Media info" chevron onPress={() => setView('info')} />
+      <SheetAction icon={PenIcon} label="Edit track" chevron onPress={() => setView('edit')} />
       <SheetAction icon={ShareIcon} label="Share" onPress={onShare} />
-      <SheetAction icon={Trash} label="Delete" destructive onPress={confirmDelete} />
+      <SheetAction icon={TrashBin2Icon} label="Delete" destructive onPress={confirmDelete} />
     </>
   );
 }

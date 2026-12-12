@@ -1,5 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
-import { Heart, MusicDoubleNote } from 'iconoir-react-native';
+import { HeartIcon } from '@solar-icons/react-native/linear/heart';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -57,9 +58,9 @@ export function CollectionList({ items }: CollectionListProps) {
               item.artworkUri ? (
                 <MediaArtwork
                   uri={item.artworkUri}
-                  size={40}
-                  radius={Spacing.two}
-                  fallbackIcon={item.icon ?? MusicDoubleNote}
+                  size={44}
+                  radius={10}
+                  fallbackIcon={item.icon ?? MusicNoteIcon}
                 />
               ) : undefined
             }
@@ -93,8 +94,8 @@ export function CollectionTile({ item }: { item: CollectionItem }) {
               <MediaArtwork
                 uri={item.artworkUri}
                 size={72}
-                radius={16}
-                fallbackIcon={item.icon ?? MusicDoubleNote}
+                radius={18}
+                fallbackIcon={item.icon ?? MusicNoteIcon}
                 style={styles.artwork}
               />
             ) : (
@@ -115,7 +116,7 @@ export function CollectionTile({ item }: { item: CollectionItem }) {
       </PressableScale>
       {item.onFavorite ? (
         <IconButton
-          icon={Heart}
+          icon={HeartIcon}
           accessibilityLabel={`Favorite ${item.label}`}
           accessibilityState={{ checked: !!item.favorite }}
           size={44}
@@ -151,7 +152,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   artwork: {
-    alignSelf: 'center',
+    width: '100%',
+    aspectRatio: 1,
   },
   iconBadge: {
     width: 48,

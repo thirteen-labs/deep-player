@@ -1,5 +1,6 @@
 import BottomSheet from '@gorhom/bottom-sheet';
-import { MediaVideo, MusicDoubleNote } from 'iconoir-react-native';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -45,7 +46,7 @@ export function TrackSheetHost({ owner = 'root' }: { owner?: TrackSheetHostOwner
       <AppBottomSheet
         ref={sheetRef}
         title={current?.mediaType === 'video' ? 'Video options' : 'Track options'}
-        icon={current?.mediaType === 'video' ? MediaVideo : MusicDoubleNote}
+        icon={current?.mediaType === 'video' ? VideoLibraryIcon : MusicNoteIcon}
         snapPoints={['65%', '92%']}
         scrollable
         scrollToTopKey={`${current?.id ?? 'none'}:${view}`}

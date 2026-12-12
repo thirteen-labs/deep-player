@@ -1,4 +1,4 @@
-import { User } from 'iconoir-react-native';
+import { UserRoundedIcon } from '@solar-icons/react-native/linear/user-rounded';
 import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -10,7 +10,7 @@ import { ThemedIcon } from './themed-icon';
 export function ProfileTopBar() {
   return (
     <View style={styles.bar} accessible accessibilityLabel="Settings">
-      <ThemedIcon icon={User} size={IconSize.lg} color="tint" />
+      <ThemedIcon icon={UserRoundedIcon} size={IconSize.lg} color="tint" />
     </View>
   );
 }

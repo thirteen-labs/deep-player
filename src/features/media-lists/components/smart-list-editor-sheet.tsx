@@ -1,4 +1,5 @@
-import { Plus, Trash } from 'iconoir-react-native';
+import { AddIcon } from '@solar-icons/react-native/linear/add';
+import { TrashBin2Icon } from '@solar-icons/react-native/linear/trash-bin-2';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -231,7 +232,7 @@ export function SmartListEditorSheet({ list, onSave, onCancel }: SmartListEditor
             ) : null}
 
             {rules.length > 1 ? (
-              <AppButton label="Remove rule" icon={Trash} variant="ghost" size="small" onPress={() => removeRule(index)} />
+              <AppButton label="Remove rule" icon={TrashBin2Icon} variant="ghost" size="small" onPress={() => removeRule(index)} />
             ) : null}
           </View>
         );
@@ -239,7 +240,7 @@ export function SmartListEditorSheet({ list, onSave, onCancel }: SmartListEditor
 
       <AppButton
         label="Add rule"
-        icon={Plus}
+        icon={AddIcon}
         variant="ghost"
         size="small"
         onPress={() =>

@@ -1,4 +1,6 @@
-import { EyeClosed, InfoCircle, Search } from 'iconoir-react-native';
+import { EyeClosedIcon } from '@solar-icons/react-native/linear/eye-closed';
+import { InfoCircleIcon } from '@solar-icons/react-native/linear/info-circle';
+import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,32 +16,32 @@ const DEFAULT_COPY: Record<
   error: {
     message: "Couldn't load this list",
     description: 'The local library could not be read. Try again in a moment.',
-    icon: InfoCircle,
+    icon: InfoCircleIcon,
   },
   empty: {
     message: 'Nothing here yet',
     description: 'Add media to your library or choose another collection.',
-    icon: InfoCircle,
+    icon: InfoCircleIcon,
   },
   search: {
     message: 'No matches',
     description: 'Try a different search term or clear your filters.',
-    icon: Search,
+    icon: MagnifierIcon,
   },
   permission: {
     message: 'Access needed',
     description: 'Allow media access in Settings to see your library.',
-    icon: EyeClosed,
+    icon: EyeClosedIcon,
   },
   missing: {
     message: 'Some files are unavailable',
     description: 'These items are no longer on this device. Remove them from the library.',
-    icon: InfoCircle,
+    icon: InfoCircleIcon,
   },
   'no-thumbnail': {
     message: 'No thumbnail available',
     description: 'A themed placeholder is shown until artwork is available.',
-    icon: EyeClosed,
+    icon: EyeClosedIcon,
   },
 };
 

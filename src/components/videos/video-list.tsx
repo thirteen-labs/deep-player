@@ -1,14 +1,17 @@
 import { FlashList } from '@shopify/flash-list';
-import { Heart, MediaVideo, Play } from 'iconoir-react-native';
+import { HeartIcon } from '@solar-icons/react-native/linear/heart';
+import { PlayIcon } from '@solar-icons/react-native/linear/play';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { CollectionTile, IconButton, MediaArtwork } from '@/components/ui';
-import type { CollectionItem } from '@/components/ui';
+import { IconButton, MediaArtwork, VideoCard } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { IconSize } from '@/constants/typography';
 import { useAdaptiveColumns } from '@/features/media-lists/hooks';
 import { videoSubtitle } from '@/features/media-lists/services';
 import { useLayoutStore } from '@/stores/layout-store';
+import { formatTime } from '@/utils/format';
 import type { Track } from '@/lib/db/schema';
 
 type VideoListProps = {
@@ -20,30 +23,37 @@ type VideoListProps = {
   layout?: 'grid' | 'list';
 };
 
-/** Shared video list used by the Videos tab and video folders. */
+/**
+ * Shared video list used by the Videos tab and video folders. Grid mode uses
+ * the cinematic 16:9 VideoCard (new-design.md §8.3); list mode keeps compact
+ * rows with play and favorite actions.
+ */
 export function VideoList({ videos, positions, onPress, onFavorite, layout }: VideoListProps) {
   const globalLayout = useLayoutStore((s) => s.listLayout);
   const isGrid = (layout ?? globalLayout) === 'grid';
   const columns = useAdaptiveColumns(2);
 
   if (isGrid) {
-    const items: CollectionItem[] = videos.map((track) => ({
-      key: track.id,
-      label: track.title || track.uri,
-      subtitle: videoSubtitle(track, positions[track.id] ?? 0),
-      icon: MediaVideo,
-      artworkUri: track.artworkUri,
-      onPress: () => onPress(track),
-      onFavorite: onFavorite ? () => onFavorite(track) : undefined,
-      favorite: track.favorite,
-    }));
-
     return (
       <FlashList
-        data={items}
-        keyExtractor={(item) => item.key}
+        data={videos}
+        keyExtractor={(item) => item.id}
         numColumns={columns}
-        renderItem={({ item }) => <CollectionTile item={item} />}
+        contentContainerStyle={styles.gridContent}
+        renderItem={({ item }) => (
+          <View style={styles.gridItem}>
+            <VideoCard
+              title={item.title || item.uri}
+              thumbnailUri={item.artworkUri}
+              durationLabel={item.durationMs > 0 ? formatTime(item.durationMs / 1000) : undefined}
+              metaLabel={videoSubtitle(item, positions[item.id] ?? 0)}
+              showPlayIndicator={(positions[item.id] ?? 0) > 0}
+              favorite={item.favorite}
+              onFavorite={onFavorite ? () => onFavorite(item) : undefined}
+              onPress={() => onPress(item)}
+            />
+          </View>
+        )}
       />
     );
   }
@@ -84,7 +94,7 @@ function VideoRow({
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`Play ${track.title || track.uri}`}>
-        <MediaArtwork uri={track.artworkUri} size={44} radius={Spacing.two} fallbackIcon={MediaVideo} />
+        <MediaArtwork uri={track.artworkUri} size={44} radius={10} fallbackIcon={VideoLibraryIcon} />
         <View style={styles.copy}>
           <ThemedText type="label" numberOfLines={1}>
             {track.title || track.uri}
@@ -95,19 +105,19 @@ function VideoRow({
         </View>
       </Pressable>
       <IconButton
-        icon={Play}
+        icon={PlayIcon}
         accessibilityLabel={`Play ${track.title || track.uri}`}
-        size={36}
-        iconSize={18}
+        size={44}
+        iconSize={IconSize.md}
         variant="plain"
         onPress={onPress}
       />
       {onFavorite ? (
         <IconButton
-          icon={Heart}
+          icon={HeartIcon}
           accessibilityLabel={`Favorite ${track.title || track.uri}`}
-          size={36}
-          iconSize={18}
+          size={44}
+          iconSize={IconSize.action}
           variant="plain"
           active={track.favorite}
           onPress={onFavorite}
@@ -118,6 +128,15 @@ function VideoRow({
 }
 
 const styles = StyleSheet.create({
+  gridContent: {
+    paddingHorizontal: Spacing.one,
+    paddingBottom: Spacing.two,
+  },
+  gridItem: {
+    flex: 1,
+    minWidth: 0,
+    padding: Spacing.one,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -131,9 +150,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
+    minWidth: 0,
   },
   copy: {
     flex: 1,
+    minWidth: 0,
     gap: Spacing.half,
   },
 });

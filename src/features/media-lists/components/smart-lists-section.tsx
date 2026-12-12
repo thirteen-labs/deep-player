@@ -1,6 +1,12 @@
+import { AddIcon } from '@solar-icons/react-native/linear/add';
+import { AltArrowDownIcon } from '@solar-icons/react-native/linear/alt-arrow-down';
+import { AltArrowUpIcon } from '@solar-icons/react-native/linear/alt-arrow-up';
+import { EyeIcon } from '@solar-icons/react-native/linear/eye';
+import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
+import { PenIcon } from '@solar-icons/react-native/linear/pen';
+import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { EditPencil, MoreHoriz, Plus, Sparks } from 'iconoir-react-native';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 
@@ -11,7 +17,7 @@ import { useSortStore } from '@/stores/sort-store';
 
 import { evaluateSmartList, getSystemSmartLists } from '../services';
 import { useMediaListStore } from '../store';
-import { useAdaptiveColumns, useLibraryMediaContext, useMediaLayout } from '../hooks';
+import { useLibraryMediaContext } from '../hooks';
 import type { MediaItem, SmartList } from '../types';
 
 import { SmartListCard } from './smart-list-card';
@@ -43,7 +49,10 @@ function orderSmartLists(
   });
 }
 
-/** Smart-list card section: logical collections evaluated from the library. */
+/**
+ * Smart-list collection (new-design.md §4): full-width horizontal cards with
+ * a prominent gradient "New List" action after the collection.
+ */
 export function SmartListsSection() {
   const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
@@ -61,9 +70,6 @@ export function SmartListsSection() {
   const setListOrder = useMediaListStore((s) => s.setSmartListOrder);
   const deleteSmartList = useMediaListStore((s) => s.deleteSmartList);
   const smartSort = useSortStore((s) => s.smartListSort);
-
-  const { layout, setLayout, preference } = useMediaLayout('smart:all', 'smart');
-  const columns = useAdaptiveColumns(preference.columns);
 
   const [showHidden, setShowHidden] = useState(false);
   const [actionList, setActionList] = useState<SmartList | null>(null);
@@ -123,26 +129,14 @@ export function SmartListsSection() {
   const isEmpty = visibleLists.length === 0;
 
   return (
-    <SectionCard
-      title="Smart Lists"
-      subtitle="Saved searches that update as your library changes"
-      flush
-      padding={Spacing.half}
-      action={
-        <AppButton
-          label={layout === 'grid' ? 'List' : 'Grid'}
-          variant="ghost"
-          size="small"
-          onPress={() => setLayout(layout === 'grid' ? 'list' : 'grid', preference.columns)}
-        />
-      }>
+    <SectionCard flush padding={Spacing.half} gap={Spacing.half}>
       {!isLoaded ? (
         <LoadingState message="Loading smart lists…" variant="block" />
       ) : error ? (
         <EmptyState message="Couldn't load smart lists" description={error} />
       ) : isEmpty ? (
         <EmptyState
-          icon={Sparks}
+          icon={StarsIcon}
           message="No smart lists visible"
           description="Create one, or restore the lists you hid."
           action={
@@ -157,9 +151,8 @@ export function SmartListsSection() {
             style={styles.list}
             data={visibleLists}
             keyExtractor={(list) => list.id}
-            numColumns={layout === 'grid' ? columns : 1}
             renderItem={({ item }) => (
-              <View style={layout === 'grid' ? styles.gridItem : styles.listItem}>
+              <View style={styles.listItem}>
                 <SmartListCard
                   list={item}
                   items={evaluated.get(item.id) ?? []}
@@ -171,15 +164,22 @@ export function SmartListsSection() {
                   label="Options"
                   variant="ghost"
                   size="small"
-                  icon={MoreHoriz}
+                  icon={MenuDotsIcon}
                   onPress={() => openActions(item)}
                 />
               </View>
             )}
-            extraData={{ layout, hiddenIds, pinnedIds }}
+            extraData={{ hiddenIds, pinnedIds }}
           />
           <View style={styles.footer}>
-            <AppButton label="New list" icon={Plus} variant="secondary" onPress={() => openEditor()} />
+            <AppButton
+              label="New list"
+              icon={AddIcon}
+              variant="gradient"
+              onPress={() => openEditor()}
+              style={styles.newListButton}
+              labelStyle={styles.newListLabel}
+            />
             {hasAnyHidden ? (
               <AppButton
                 label={showHidden ? 'Hide restored' : 'Show hidden'}
@@ -194,7 +194,7 @@ export function SmartListsSection() {
       <AppBottomSheet
         ref={editorRef}
         title={editingList ? `Edit ${editingList.name}` : 'New smart list'}
-        icon={editingList ? EditPencil : Plus}
+        icon={editingList ? PenIcon : AddIcon}
         scrollable
         snapPoints={['90%']}>
         <SmartListEditorSheet
@@ -209,12 +209,12 @@ export function SmartListsSection() {
         />
       </AppBottomSheet>
 
-      <AppBottomSheet ref={actionsRef} title={actionList?.name ?? 'List options'} icon={Sparks}>
+      <AppBottomSheet ref={actionsRef} title={actionList?.name ?? 'List options'} icon={StarsIcon}>
         {actionList ? (
           <>
             <InfoRow
               label={pinnedIds.includes(actionList.id) ? 'Unpin list' : 'Pin list'}
-              icon={Sparks}
+              icon={StarsIcon}
               onPress={() => {
                 togglePinned(actionList.id);
                 actionsRef.current?.close();
@@ -222,18 +222,18 @@ export function SmartListsSection() {
             />
             <InfoRow
               label={hiddenIds.includes(actionList.id) ? 'Show list' : 'Hide list'}
-              icon={MoreHoriz}
+              icon={EyeIcon}
               onPress={() => {
                 toggleHidden(actionList.id);
                 actionsRef.current?.close();
               }}
             />
-            <InfoRow label="Move up" icon={Plus} onPress={() => moveList('up')} />
-            <InfoRow label="Move down" icon={Plus} onPress={() => moveList('down')} />
+            <InfoRow label="Move up" icon={AltArrowUpIcon} onPress={() => moveList('up')} />
+            <InfoRow label="Move down" icon={AltArrowDownIcon} onPress={() => moveList('down')} />
             {!actionList.isSystem ? (
               <InfoRow
                 label="Edit list"
-                icon={EditPencil}
+                icon={PenIcon}
                 onPress={() => {
                   const list = actionList;
                   actionsRef.current?.close();
@@ -244,7 +244,6 @@ export function SmartListsSection() {
             {!actionList.isSystem ? (
               <InfoRow
                 label="Delete list"
-                icon={MoreHoriz}
                 valueColor="tint"
                 onPress={() => {
                   deleteSmartList(actionList.id);
@@ -264,17 +263,24 @@ const styles = {
     minHeight: 240,
     flexGrow: 0,
   },
-  gridItem: {
-    flex: 1,
-    minWidth: 0,
-  },
   listItem: {
     width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.half,
+    paddingVertical: Spacing.one,
   },
   footer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: Spacing.two,
     paddingTop: Spacing.two,
+  },
+  newListButton: {
+    height: 54,
+    borderRadius: 28,
+    alignSelf: 'stretch',
+  },
+  newListLabel: {
+    fontSize: 16,
+    fontWeight: '600',
   },
 } as const;

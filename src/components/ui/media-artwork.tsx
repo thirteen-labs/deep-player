@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { MusicDoubleNote as MusicIcon } from 'iconoir-react-native';
+import { MusicNoteIcon as MusicIcon } from '@solar-icons/react-native/linear/music-note';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedView } from '@/components/themed-view';

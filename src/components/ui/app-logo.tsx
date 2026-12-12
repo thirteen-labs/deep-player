@@ -59,9 +59,10 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   mark: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },

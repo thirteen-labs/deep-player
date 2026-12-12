@@ -1,16 +1,14 @@
 import { useEvent, useEventListener } from 'expo';
-import {
-  Check,
-  NavArrowLeft,
-  Maximize,
-  Pause,
-  MultiWindow,
-  Play,
-  Undo,
-  Redo,
-  SoundHigh,
-  SoundOff,
-} from 'iconoir-react-native';
+import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
+import { MaximizeIcon } from '@solar-icons/react-native/linear/maximize';
+import { MinimizeIcon } from '@solar-icons/react-native/linear/minimize';
+import { PauseIcon } from '@solar-icons/react-native/linear/pause';
+import { PlayIcon } from '@solar-icons/react-native/linear/play';
+import { RewindBackIcon } from '@solar-icons/react-native/linear/rewind-back';
+import { RewindForwardIcon } from '@solar-icons/react-native/linear/rewind-forward';
+import { VolumeCrossIcon } from '@solar-icons/react-native/linear/volume-cross';
+import { VolumeLoudIcon } from '@solar-icons/react-native/linear/volume-loud';
+import { WindowFrameIcon } from '@solar-icons/react-native/linear/window-frame';
 import { NavigationBar } from 'expo-navigation-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -502,7 +500,7 @@ export default function VideoPlayerScreen() {
           <View
             style={[styles.centerBadge, { backgroundColor: withAlpha(theme.background, 0.68) }]}
             pointerEvents="none">
-            <ThemedIcon icon={Play} size={34} color="text" />
+            <ThemedIcon icon={PlayIcon} size={36} color="text" fill={theme.text} />
           </View>
         ) : null}
 
@@ -517,7 +515,7 @@ export default function VideoPlayerScreen() {
                 },
               ]}>
               <IconButton
-                icon={NavArrowLeft}
+                icon={AltArrowLeftIcon}
                 accessibilityLabel="Back to videos"
                 style={[styles.glassButton, glassStyle]}
                 onPress={() => router.back()}
@@ -532,7 +530,7 @@ export default function VideoPlayerScreen() {
               </View>
               {pipSupported ? (
                 <IconButton
-                  icon={MultiWindow}
+                  icon={WindowFrameIcon}
                   accessibilityLabel={isInPip ? 'Exit Picture-in-Picture' : 'Picture-in-Picture'}
                   active={isInPip}
                   style={[styles.glassButton, glassStyle]}
@@ -557,7 +555,7 @@ export default function VideoPlayerScreen() {
               />
               <View style={styles.transport}>
                 <IconButton
-                  icon={isPlaying ? Pause : Play}
+                  icon={isPlaying ? PauseIcon : PlayIcon}
                   accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
                   variant="primary"
                   size={54}
@@ -565,23 +563,23 @@ export default function VideoPlayerScreen() {
                   onPress={togglePlay}
                 />
                 <IconButton
-                  icon={Undo}
+                  icon={RewindBackIcon}
                   accessibilityLabel={`Back ${videoSettings.doubleTapSeek} seconds`}
-                  size={42}
+                  size={44}
                   iconSize={20}
                   style={[styles.glassButton, glassStyle]}
                   onPress={() => seekBy(-videoSettings.doubleTapSeek)}
                 />
                 <IconButton
-                  icon={Redo}
+                  icon={RewindForwardIcon}
                   accessibilityLabel={`Forward ${videoSettings.doubleTapSeek} seconds`}
-                  size={42}
+                  size={44}
                   iconSize={20}
                   style={[styles.glassButton, glassStyle]}
                   onPress={() => seekBy(videoSettings.doubleTapSeek)}
                 />
                 <IconButton
-                  icon={isMuted ? SoundOff : SoundHigh}
+                  icon={isMuted ? VolumeCrossIcon : VolumeLoudIcon}
                   accessibilityLabel={isMuted ? 'Unmute' : 'Mute'}
                   accessibilityState={{ selected: isMuted }}
                   iconSize={20}
@@ -600,9 +598,9 @@ export default function VideoPlayerScreen() {
                   </ThemedText>
                 </PressableScale>
                 <IconButton
-                  icon={isFullscreen ? Check : Maximize}
+                  icon={isFullscreen ? MinimizeIcon : MaximizeIcon}
                   accessibilityLabel={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-                  size={42}
+                  size={44}
                   iconSize={20}
                   style={[styles.glassButton, glassStyle]}
                   onPress={() => void toggleFullscreen()}

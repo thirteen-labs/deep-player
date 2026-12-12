@@ -49,6 +49,7 @@ export default function VideosScreen() {
   return (
     <Screen
       fullWidth
+      scrollable={false}
       header={<TopBar title="Videos" showLogo={false} showUniversalSort showSearch />}>
       <VideoBrowser
         videos={videos}
@@ -57,6 +58,7 @@ export default function VideosScreen() {
         permissionDenied={/permission|denied/i.test(scanError ?? '')}
         onRetry={retryScan}
         listKey="video:all"
+        showContinueWatching
       />
     </Screen>
   );

@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { Play } from 'iconoir-react-native';
+import { router, usePathname } from 'expo-router';
+import { PlayIcon } from '@solar-icons/react-native/linear/play';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,7 +14,9 @@ import { IconButton } from './ui';
 
 /**
  * Bottom-right shortcut that resumes the most recent unfinished video.
- * Rendered once by the tab layout so it stays available on every main screen.
+ * Rendered once by the tab layout so it stays available on every main screen,
+ * except the Videos tab and video player, where the dedicated Continue
+ * Watching rail (new-design.md §8.4) already offers the same resume action.
  */
 export function ContinueWatchingFab() {
   const theme = useTheme();
@@ -25,6 +27,7 @@ export function ContinueWatchingFab() {
   const isLoaded = useDbStore((s) => s.isLoaded);
   const load = useDbStore((s) => s.load);
   const hideRecent = useSettingsStore((s) => s.settings.privacy.hideRecentMedia);
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!isLoaded) void load();
@@ -35,12 +38,12 @@ export function ContinueWatchingFab() {
     [tracks, positions, lastPlayedAt],
   );
 
-  if (hideRecent || !resumeItem) return null;
+  if (hideRecent || !resumeItem || pathname.startsWith('/videos')) return null;
 
   return (
     <View style={[styles.container, { bottom: bottomInset, right: Spacing.three }]} pointerEvents="box-none">
       <IconButton
-        icon={Play}
+        icon={PlayIcon}
         accessibilityLabel={`Continue watching ${resumeItem.track.title || 'video'}`}
         size={60}
         iconSize={26}

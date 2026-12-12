@@ -1,4 +1,7 @@
-import { MediaVideo, Refresh, Search, Sparks } from 'iconoir-react-native';
+import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
+import { RefreshIcon } from '@solar-icons/react-native/linear/refresh';
+import { StarsIcon } from '@solar-icons/react-native/linear/stars';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 
 import { AppButton, InfoRow, Screen, SectionCard, TopBar } from '@/components/ui';
 import { useLibraryScan } from '@/hooks/use-library-scan';
@@ -14,10 +17,10 @@ export default function VideoSettingsScreen() {
 
   return (
     <Screen header={<TopBar title="Video settings" showBack />}>
-      <SectionCard title="Video library" subtitle={`${videoCount} videos`} icon={MediaVideo} iconSize={18}>
+      <SectionCard title="Video library" subtitle={`${videoCount} videos`} icon={VideoLibraryIcon} iconSize={18}>
         <AppButton
           label={isScanning ? 'Scanning…' : 'Scan videos'}
-          icon={Search}
+          icon={MagnifierIcon}
           variant="ghost"
           size="small"
           disabled={isScanning}
@@ -25,7 +28,7 @@ export default function VideoSettingsScreen() {
         />
         <AppButton
           label="Refresh library"
-          icon={Refresh}
+          icon={RefreshIcon}
           variant="ghost"
           size="small"
           disabled={isScanning}
@@ -33,8 +36,8 @@ export default function VideoSettingsScreen() {
         />
       </SectionCard>
 
-      <SectionCard title="Smart lists" icon={Sparks} iconSize={18}>
-        <InfoRow label="Active smart lists" value={smartListCount} icon={Sparks} iconSize={20} />
+      <SectionCard title="Smart lists" icon={StarsIcon} iconSize={18}>
+        <InfoRow label="Active smart lists" value={smartListCount} icon={StarsIcon} iconSize={20} />
       </SectionCard>
     </Screen>
   );

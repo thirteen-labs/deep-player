@@ -1,19 +1,14 @@
 import { router } from 'expo-router';
-import {
-  Heart,
-  InfoCircle,
-  Link,
-  MediaVideo,
-  MessageText,
-  MoreHoriz,
-  MusicDoubleNote,
-  NavArrowRight,
-  Palette,
-  Playlist,
-  Safe,
-  Settings,
-  Sparks,
-} from 'iconoir-react-native';
+import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
+import { HistoryIcon } from '@solar-icons/react-native/linear/history';
+import { InfoCircleIcon } from '@solar-icons/react-native/linear/info-circle';
+import { LockKeyholeIcon } from '@solar-icons/react-native/linear/lock-keyhole';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { PaletteIcon } from '@solar-icons/react-native/linear/palette';
+import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
+import { SettingsIcon } from '@solar-icons/react-native/linear/settings';
+import { StarsIcon } from '@solar-icons/react-native/linear/stars';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { StyleSheet, View } from 'react-native';
 
 import { SettingsTile } from '@/components/settings/settings-tile';
@@ -35,17 +30,15 @@ const QUICK_ACCESS: {
   href:
     | '/settings/private-vault'
     | '/settings/video-playlist'
-    | '/settings/stream-url'
     | '/settings/video-history';
 }[] = [
-  { label: 'Private Vault', icon: Safe, href: '/settings/private-vault' },
-  { label: 'Video Playlist', icon: Playlist, href: '/settings/video-playlist' },
-  { label: 'Stream URL', icon: Link, href: '/settings/stream-url' },
-  { label: 'Video History', icon: MediaVideo, href: '/settings/video-history' },
+  { label: 'Private Vault', icon: LockKeyholeIcon, href: '/settings/private-vault' },
+  { label: 'Video Playlist', icon: PlaylistIcon, href: '/settings/video-playlist' },
+  { label: 'Video History', icon: HistoryIcon, href: '/settings/video-history' },
 ];
 
 function Chevron() {
-  return <ThemedIcon icon={NavArrowRight} size={IconSize.md} color="textSecondary" />;
+  return <ThemedIcon icon={AltArrowRightIcon} size={IconSize.md} color="textMuted" />;
 }
 
 export default function UserScreen() {
@@ -53,22 +46,29 @@ export default function UserScreen() {
   const quickAccess = privateFoldersSupported
     ? QUICK_ACCESS
     : QUICK_ACCESS.filter((item) => item.href !== '/settings/private-vault');
+  const quickAccessRows = [quickAccess.slice(0, 2), quickAccess.slice(2, 4)].filter(
+    (row) => row.length > 0,
+  );
   return (
     <Screen header={<ProfileTopBar />}>
       <SectionCard
         title="Quick access"
-        icon={Sparks}
+        icon={StarsIcon}
         iconSize={IconSize.md}
         titleVariant="callout"
-        headerDivider>
+        headerDivider
+        padding={Spacing.three}>
         <View style={styles.grid}>
-          {[0, 2].map((start) => (
-            <View style={styles.gridRow} key={start}>
-              {quickAccess.slice(start, start + 2).map((item) => (
+          {quickAccessRows.map((row, index) => (
+            <View
+              style={[styles.gridRow, row.length === 1 && styles.singleGridRow]}
+              key={index}>
+              {row.map((item) => (
                 <SettingsTile
                   key={item.label}
                   label={item.label}
                   icon={item.icon}
+                  style={row.length === 1 ? styles.singleTile : undefined}
                   onPress={() => router.push(item.href)}
                 />
               ))}
@@ -79,73 +79,50 @@ export default function UserScreen() {
 
       <SectionCard
         title="Preferences"
-        icon={Settings}
+        icon={SettingsIcon}
         iconSize={IconSize.md}
         titleVariant="callout"
         headerDivider
         gap={Spacing.two + Spacing.one}>
         <InfoRow
           label="All settings"
-          icon={Settings}
-          iconSize={IconSize.lg}
+          icon={SettingsIcon}
+          iconSize={IconSize.action}
           value={<Chevron />}
           onPress={() => router.push('/settings' as never)}
         />
         <InfoRow
           label="Appearance"
-          icon={Palette}
-          iconSize={IconSize.lg}
+          icon={PaletteIcon}
+          iconSize={IconSize.action}
           value={<Chevron />}
           onPress={() => router.push('/settings/appearance/themes')}
         />
         <InfoRow
           label="Music"
-          icon={MusicDoubleNote}
-          iconSize={IconSize.lg}
+          icon={MusicNoteIcon}
+          iconSize={IconSize.action}
           value={<Chevron />}
           onPress={() => router.push('/settings/audio' as never)}
         />
         <InfoRow
           label="Video"
-          icon={MediaVideo}
-          iconSize={IconSize.lg}
+          icon={VideoLibraryIcon}
+          iconSize={IconSize.action}
           value={<Chevron />}
           onPress={() => router.push('/settings/video')}
         />
         <InfoRow
           label="Library & permissions"
-          icon={Settings}
-          iconSize={IconSize.lg}
+          icon={SettingsIcon}
+          iconSize={IconSize.action}
           value={<Chevron />}
           onPress={() => router.push('/settings/legacy/music')}
         />
-      </SectionCard>
-
-      <SectionCard
-        title="More"
-        icon={MoreHoriz}
-        iconSize={IconSize.md}
-        titleVariant="callout"
-        headerDivider
-        gap={Spacing.two + Spacing.one}>
-        <InfoRow
-          label="Become a supporter"
-          icon={Heart}
-          iconSize={IconSize.lg}
-          value={<Chevron />}
-          onPress={() => router.push('/settings/become-supporter')}
-        />
-        <InfoRow
-          label="Send feedback"
-          icon={MessageText}
-          iconSize={IconSize.lg}
-          value={<Chevron />}
-          onPress={() => router.push('/settings/send-feedback')}
-        />
         <InfoRow
           label="About & more"
-          icon={InfoCircle}
-          iconSize={IconSize.lg}
+          icon={InfoCircleIcon}
+          iconSize={IconSize.action}
           value={<Chevron />}
           onPress={() => router.push('/settings/about-more')}
         />
@@ -156,11 +133,18 @@ export default function UserScreen() {
 
 const styles = StyleSheet.create({
   grid: {
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
   gridRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: Spacing.three,
+    gap: Spacing.two,
+  },
+  singleGridRow: {
+    justifyContent: 'center',
+  },
+  singleTile: {
+    flex: 0,
+    width: '48%',
   },
 });

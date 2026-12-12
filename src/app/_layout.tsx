@@ -2,6 +2,7 @@ import '../global.css';
 
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
@@ -47,6 +48,17 @@ export default function RootLayout() {
   const { theme, hydrated } = useResolvedTheme();
   const fontScaleHydrated = useFontSizeStore((s) => s.hydrated);
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
+
+  // Inter (new-design.md §2.3). Family names match `FontFamily` in
+  // src/constants/typography.ts. A load error falls back to the system font
+  // instead of blocking the app on the loading overlay.
+  const [fontsLoaded, fontError] = useFonts({
+    'Inter-Regular': require('../../assets/fonts/inter-regular.ttf'),
+    'Inter-Medium': require('../../assets/fonts/inter-medium.ttf'),
+    'Inter-SemiBold': require('../../assets/fonts/inter-semibold.ttf'),
+    'Inter-Bold': require('../../assets/fonts/inter-bold.ttf'),
+  });
+  const fontsReady = fontsLoaded || !!fontError;
 
   const navTheme = useMemo(() => {
     const base = theme.isDark ? DarkTheme : DefaultTheme;
@@ -101,7 +113,7 @@ export default function RootLayout() {
               {THEME_CONFIG.settings.applyToSystemBars ? (
                 <StatusBar style={theme.statusBarStyle} animated />
               ) : null}
-              {settingsHydrated ? <AnimatedSplashOverlay /> : null}
+              {settingsHydrated && fontsReady ? <AnimatedSplashOverlay /> : null}
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="index" />
                 <Stack.Screen name="(tabs)" />
@@ -116,7 +128,7 @@ export default function RootLayout() {
                 <Stack.Screen name="videos/[id]" options={{ presentation: 'fullScreenModal' }} />
               </Stack>
               <LoadingOverlay
-                visible={!hydrated || !fontScaleHydrated || !settingsHydrated}
+                visible={!hydrated || !fontScaleHydrated || !settingsHydrated || !fontsReady}
                 label="Preparing your library…"
               />
               <SortSheetHost />

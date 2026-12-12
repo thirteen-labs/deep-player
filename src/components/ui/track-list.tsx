@@ -1,4 +1,4 @@
-import { MusicDoubleNote } from 'iconoir-react-native';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { View } from 'react-native';
 
 import type { Track } from '@/lib/db/schema';
@@ -38,7 +38,7 @@ export function TrackList({
   if (tracks.length === 0) {
     return (
       <EmptyState
-        icon={MusicDoubleNote}
+        icon={MusicNoteIcon}
         message={emptyMessage}
         description={emptyDescription}
       />

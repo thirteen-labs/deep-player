@@ -22,7 +22,10 @@ import { AppButton, EmptyState, Screen, SectionCard } from '@/components/ui';
 | `TopBar` | Shared app bar: logo at far start, title, sort triggers, and search/bell actions. Search is on by default and navigates to `/search`; pass `onSearchPress` to override or `showSearch={false}` to hide it. |
 | `AppLogo` | Brand mark + wordmark; optionally pressable (navigates to the library from `TopBar`). |
 | `SortMenuButton` | Triggers the root-level universal or smart-list sort sheet. |
-| `SectionCard` | Glass card with `title`, `subtitle`, `action`, `footer`, `padding`, `gap`, `radius`. |
+| `SectionCard` / `GlassCard` | Glass card with `title`, `subtitle`, `action`, `footer`, `padding`, `gap`, `radius` (default 22dp). `GlassCard` is the design-spec alias. |
+| `SearchBar` | 48dp library search field (surface-input fill, clear action). |
+| `VideoCard` | 16:9 cinematic video grid card with duration badge and optional play indicator / more-actions. |
+| `Skeleton` (+ presets) | Pulsing loading placeholders: `VideoCardSkeleton`, `SongRowSkeleton`, `SmartListCardSkeleton`. |
 | `CollectionList` / `CollectionTile` | Library collection rows or two-column tiles, driven by the Appearance list-layout setting. |
 | `GlassView` | Low-level glass surface (native liquid glass / blur / web backdrop filter). |
 
@@ -43,9 +46,9 @@ import { AppButton, EmptyState, Screen, SectionCard } from '@/components/ui';
 
 | Component | Use |
 | --- | --- |
-| `AppButton` | `variant="primary" \| "secondary" \| "ghost"`, `size="small" \| "medium"`, optional icon. |
-| `IconButton` | Icon-only button; `variant`, `active`, `size`, `iconSize`. |
-| `SegmentedControl` | Generic segmented selector: `<SegmentedControl options={[{value, label}]} value={...} onValueChange={...} />`. |
+| `AppButton` | `variant="primary" \| "secondary" \| "ghost" \| "gradient"`, `size="small" \| "medium"`, optional icon, `labelStyle`. The gradient variant is the primary action gradient — one per surface. |
+| `IconButton` | Icon-only button (min 44dp); `variant`, `active`, `size`, `iconSize`. |
+| `SegmentedControl` | Generic segmented selector: `<SegmentedControl options={[{value, label, icon?}]} value={...} onValueChange={...} />`. `variant="gradient"` fills segments evenly with the primary gradient when selected (Folders header). |
 | `Scrubber` | Tap-to-seek progress bar with time labels. |
 | `PressableScale` | Base pressable with scale + opacity feedback. |
 | `ThemedIcon` | Iconoir icon with a palette key or explicit color. |
@@ -55,9 +58,10 @@ import { AppButton, EmptyState, Screen, SectionCard } from '@/components/ui';
 
 ## Typography and sizing
 
-- Use `ThemedText` with a semantic `type`: `display`, `title`, `subtitle`, `heading`, `callout`, `body`, `bodySmall`, `label`, `footnote`, `caption`, `eyebrow`, `numeric`, `link`, or `code`.
+- Use `ThemedText` with a semantic `type`: `display`, `title`, `subtitle`, `heading`, `callout`, `body`, `bodySmall`, `label`, `footnote`, `caption`, `eyebrow`, `numeric`, `link`, `code`, `metadata` (12dp regular), or `navLabel` (11dp medium, floating-nav labels).
 - Styles come from `src/constants/typography.ts`; do not hardcode `fontSize` or `lineHeight` in screens.
-- Use `Spacing`, `Radius`, and `IconSize` from `src/constants` for layout, corner radii, and icon dimensions.
+- Use `Spacing`, `Radius`, and `IconSize` from `src/constants` for layout, corner radii, and icon dimensions. Prefer the design-spec names (`Spacing.xs/sm/md/base/lg/xl/twoXl/threeXl/fourXl`, `Radius.iconButton/input/card/cardLarge/sheet/nav`, `IconSize.meta/smallAction/action/nav`) — see `new-design.md`.
+- Colors come from the `useTheme()` palette tokens (`surfaceInput`, `surfaceSheet`, `surfaceGlass`, `primaryLight`, `textMuted`, `textAccent`, `success`, `danger`, …). Never scatter hex values in components. The default (Midnight) theme is the spec-exact Deep Player palette; other themes derive the same token ladder in `theme.ts`.
 - `ThemedText` applies the user's Font size choice from Settings → Appearance on top of the base scale. Raw `TextInput`s should use `getTypographyStyles(useFontScale())` rather than spreading `Typography` directly.
 - Font scaling follows system text-size settings; do not set `allowFontScaling={false}`.
 

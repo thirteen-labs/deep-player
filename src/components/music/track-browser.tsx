@@ -1,6 +1,9 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { CheckCircle, Filter, MusicDoubleNote, Xmark } from 'iconoir-react-native';
+import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
+import { CloseIcon } from '@solar-icons/react-native/linear/close';
+import { FilterIcon } from '@solar-icons/react-native/linear/filter';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -97,6 +100,7 @@ export function TrackBrowser({
   const setQueue = usePlayerStore((s) => s.setQueue);
   const activeTrackId = usePlayerStore((s) => s.track?.id);
   const deleteTracks = useDbStore((s) => s.deleteTracks);
+  const toggleFavorite = useDbStore((s) => s.toggleFavorite);
 
   const playSelected = () => {
     const [first, ...rest] = selection.selectedItems;
@@ -136,12 +140,14 @@ export function TrackBrowser({
     <SectionCard
       title={title}
       flush
+      style={styles.fill}
+      contentStyle={styles.fill}
       padding={Spacing.half}
       gap={Spacing.half}
       action={
         <AppButton
           label={selection.selectionMode ? 'Cancel' : 'Select'}
-          icon={selection.selectionMode ? Xmark : CheckCircle}
+          icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
           variant="ghost"
           size="small"
           onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
@@ -213,6 +219,7 @@ export function TrackBrowser({
                 onPress={() => selection.handlePress(item.id, () => play(item))}
                 onLongPress={() => selection.handleLongPress(item.id)}
                 onMorePress={() => openTrackSheet(item)}
+                onFavorite={() => toggleFavorite(item.id)}
                 notice={
                   missingIds.has(item.id)
                     ? 'File unavailable'
@@ -230,7 +237,7 @@ export function TrackBrowser({
             ListEmptyComponent={
               <MediaListStateView
                 kind="empty"
-                icon={MusicDoubleNote}
+                icon={MusicNoteIcon}
                 message={`No ${title.toLowerCase()} yet.`}
               />
             }
@@ -241,7 +248,7 @@ export function TrackBrowser({
       <AppBottomSheet
         ref={filterSheetRef}
         title={`Filter ${title.toLowerCase()}`}
-        icon={Filter}
+        icon={FilterIcon}
         scrollable
         snapPoints={['85%']}>
         <MediaFilterSheet
@@ -264,7 +271,12 @@ export function TrackBrowser({
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+    minHeight: 0,
+  },
   list: {
-    minHeight: 200,
+    flex: 1,
+    minHeight: 0,
   },
 });

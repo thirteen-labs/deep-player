@@ -12,6 +12,7 @@ import type { CollectionItem } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { Folder, FolderTrackRow, Track } from '@/lib/db/schema';
 import { resolveFolderTracks } from '@/utils/folder-tracks';
+import { formatBytes } from '@/utils/format';
 
 type FolderSectionProps = {
   title: string;
@@ -44,17 +45,21 @@ export function FolderSection({
 }: FolderSectionProps) {
   const items = useMemo<CollectionItem[]>(
     () =>
-      folders.map((folder) => ({
-        key: folder.id,
-        label: folder.name,
-        subtitle: `${counts.get(folder.id) ?? 0} ${unit}`,
-        value: folder.smartlistType ? <SmartIndicator /> : undefined,
-        icon: folderIcon(folder),
-        artworkUri:
-          resolveFolderTracks(folder, tracks, folderTracks).find((track) => track.artworkUri)
-            ?.artworkUri ?? null,
-        onPress: () => onOpen(folder.id),
-      })),
+      folders.map((folder) => {
+        const resolved = resolveFolderTracks(folder, tracks, folderTracks);
+        const count = counts.get(folder.id) ?? 0;
+        const bytes = resolved.reduce((sum, track) => sum + (track.size ?? 0), 0);
+        return {
+          key: folder.id,
+          label: folder.name,
+          subtitle:
+            bytes > 0 ? `${count} ${unit} · ${formatBytes(bytes)}` : `${count} ${unit}`,
+          value: folder.smartlistType ? <SmartIndicator /> : undefined,
+          icon: folderIcon(folder),
+          artworkUri: resolved.find((track) => track.artworkUri)?.artworkUri ?? null,
+          onPress: () => onOpen(folder.id),
+        };
+      }),
     [folders, counts, folderTracks, tracks, unit, onOpen],
   );
 

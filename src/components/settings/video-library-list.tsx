@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { MediaVideo } from 'iconoir-react-native';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { useEffect } from 'react';
 
 import { AppButton, EmptyState, LoadingState, Screen, SectionCard, TopBar } from '@/components/ui';
@@ -29,18 +29,18 @@ export function VideoLibraryList({ title, videos, emptyMessage }: VideoLibraryLi
       <SectionCard
         title={title}
         subtitle={isLoaded ? `${videos.length} videos` : undefined}
-        icon={MediaVideo}>
+        icon={VideoLibraryIcon}>
         {!isLoaded ? (
           <LoadingState message="Loading videos…" />
         ) : error ? (
           <EmptyState
-            icon={MediaVideo}
+            icon={VideoLibraryIcon}
             message="Library unavailable"
             description={error}
             action={<AppButton label="Retry" onPress={() => void load()} />}
           />
         ) : videos.length === 0 ? (
-          <EmptyState icon={MediaVideo} message={emptyMessage} />
+          <EmptyState icon={VideoLibraryIcon} message={emptyMessage} />
         ) : (
           <VideoList
             videos={videos}

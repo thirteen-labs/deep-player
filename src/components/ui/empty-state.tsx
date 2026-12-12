@@ -14,18 +14,18 @@ type EmptyStateProps = {
   action?: ReactNode;
 };
 
-/** Centered placeholder for empty lists and unavailable content. */
+/** Centered placeholder for empty lists and unavailable content (new-design.md §16). */
 export function EmptyState({ message, description, icon, action }: EmptyStateProps) {
   return (
     <View style={styles.container}>
-      {icon ? <ThemedIcon icon={icon} size={36} color="textSecondary" strokeWidth={1.5} /> : null}
+      {icon ? <ThemedIcon icon={icon} size={48} color="textSecondary" strokeWidth={1.5} /> : null}
       <View
         accessible
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
         accessibilityLabel={`${message}.${description ? ` ${description}` : ''}`}
         style={styles.copy}>
-        <ThemedText type="label" style={styles.message}>
+        <ThemedText type="heading" style={styles.message}>
           {message}
         </ThemedText>
         {description ? (

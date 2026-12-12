@@ -1,9 +1,14 @@
+import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
+import { BellIcon } from '@solar-icons/react-native/linear/bell';
+import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
+import { SortIcon } from '@solar-icons/react-native/linear/sort';
+import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { router } from 'expo-router';
-import { Sort, Bell, NavArrowLeft, Search, Sparks } from 'iconoir-react-native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { IconSize } from '@/constants/typography';
 
 import { AppLogo } from './app-logo';
 import { IconButton } from './icon-button';
@@ -24,7 +29,10 @@ type TopBarProps = {
   showLogo?: boolean;
 };
 
-/** Shared top bar: app logo at the far start, title, then sort/utility actions. */
+/**
+ * Shared top bar (new-design.md §3.2): 56dp tall, 20dp horizontal padding,
+ * 32dp logo, 44x44dp actions with 21dp Solar icons.
+ */
 export function TopBar({
   title,
   showUniversalSort = false,
@@ -42,10 +50,10 @@ export function TopBar({
     <View style={styles.bar}>
       {showBack ? (
         <IconButton
-          icon={NavArrowLeft}
+          icon={AltArrowLeftIcon}
           accessibilityLabel="Back"
-          size={36}
-          iconSize={18}
+          size={44}
+          iconSize={IconSize.action}
           onPress={() => router.back()}
         />
       ) : showLogo ? (
@@ -60,26 +68,26 @@ export function TopBar({
 
       <View style={styles.actions}>
         {showUniversalSort ? (
-          <SortMenuButton accessibilityLabel="Sort by" icon={Sort} kind="universal" />
+          <SortMenuButton accessibilityLabel="Sort by" icon={SortIcon} kind="universal" />
         ) : null}
         {showSmartSort ? (
-          <SortMenuButton accessibilityLabel="Smart lists" icon={Sparks} kind="smart" />
+          <SortMenuButton accessibilityLabel="Smart lists" icon={StarsIcon} kind="smart" />
         ) : null}
         {showSearch ? (
           <IconButton
-            icon={Search}
+            icon={MagnifierIcon}
             accessibilityLabel="Search"
-            size={36}
-            iconSize={18}
+            size={44}
+            iconSize={IconSize.action}
             onPress={onSearchPress ?? (() => router.push('/search'))}
           />
         ) : null}
         {showNotifications ? (
           <IconButton
-            icon={Bell}
+            icon={BellIcon}
             accessibilityLabel="Notifications"
-            size={36}
-            iconSize={18}
+            size={44}
+            iconSize={IconSize.action}
             onPress={() => router.push('/user')}
           />
         ) : null}
@@ -91,12 +99,11 @@ export function TopBar({
 const styles = StyleSheet.create({
   bar: {
     width: '100%',
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    marginTop: Spacing.two,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
+    gap: Spacing.base,
+    paddingHorizontal: Spacing.lg,
     backgroundColor: 'transparent',
   },
   title: {
@@ -106,7 +113,7 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.half,
+    gap: Spacing.sm,
     flexShrink: 0,
   },
 });

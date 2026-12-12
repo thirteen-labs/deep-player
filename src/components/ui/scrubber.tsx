@@ -83,7 +83,8 @@ export function Scrubber({
             style={[
               styles.thumb,
               {
-                left: `${Math.max(0, percent * 100 - 2)}%`,
+                left: `${percent * 100}%`,
+                transform: [{ translateX: percent <= 0 ? 0 : percent >= 1 ? -12 : -6 }],
                 backgroundColor: overlay ? theme.accent : theme.tint,
               },
             ]}
@@ -118,23 +119,25 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
   },
+  // Spec progress (new-design.md §10): 4dp track, 12dp thumb. The bar does
+  // not clip so the thumb can overflow its edges; the fill is short enough
+  // that its own rounding reads fine inside the track.
   bar: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
+    height: 4,
+    borderRadius: 2,
     alignSelf: 'center',
     width: '100%',
   },
   fill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 2,
   },
   thumb: {
     position: 'absolute',
-    top: -1,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: -4,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
   times: {
     flexDirection: 'row',

@@ -1,13 +1,12 @@
-import { Search, Xmark } from 'iconoir-react-native';
+import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
 import type { ReactNode } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { IconButton, PressableScale } from '@/components/ui';
+import { IconButton, PressableScale, SearchBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { Radius, getTypographyStyles } from '@/constants/typography';
+import { IconSize } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
-import { useFontScale } from '@/stores/font-size-store';
 
 type MediaListToolbarProps = {
   query: string;
@@ -22,7 +21,7 @@ type MediaListToolbarProps = {
   action?: ReactNode;
 };
 
-/** Shared contextual search + filter row for media lists. */
+/** Shared contextual search + filter row for media lists (new-design.md §7.3). */
 export function MediaListToolbar({
   query,
   onQueryChange,
@@ -35,51 +34,28 @@ export function MediaListToolbar({
   action,
 }: MediaListToolbarProps) {
   const theme = useTheme();
-  const fontScale = useFontScale();
 
   return (
     <View style={styles.container}>
       {showSearch ? (
-        <View
+        <SearchBar
+          value={query}
+          onChangeText={onQueryChange}
+          placeholder={placeholder}
+          accessibilityLabel={placeholder}
           style={[
             styles.search,
-            {
-              backgroundColor: theme.backgroundElement,
-              borderColor: filterActive ? theme.tint : theme.border,
-            },
-          ]}>
-          <TextInput
-            value={query}
-            onChangeText={onQueryChange}
-            placeholder={placeholder}
-            placeholderTextColor={theme.textSecondary}
-            style={[
-              getTypographyStyles(fontScale).body,
-              styles.input,
-              { color: theme.text },
-            ]}
-            clearButtonMode="while-editing"
-            autoCorrect={false}
-          />
-          {query ? (
-            <IconButton
-              icon={Xmark}
-              accessibilityLabel="Clear search"
-              size={32}
-              iconSize={16}
-              variant="plain"
-              onPress={() => onQueryChange('')}
-            />
-          ) : null}
-        </View>
+            filterActive && { borderWidth: 1, borderColor: theme.tint },
+          ]}
+        />
       ) : null}
 
       {onSearchAll && query.trim() ? (
         <IconButton
-          icon={Search}
+          icon={MagnifierIcon}
           accessibilityLabel="Search all media"
-          size={40}
-          iconSize={18}
+          size={44}
+          iconSize={IconSize.action}
           variant="plain"
           onPress={onSearchAll}
         />
@@ -123,22 +99,13 @@ const styles = StyleSheet.create({
   search: {
     flex: 1,
     minWidth: 120,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: Radius.huge,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    minHeight: 40,
-  },
-  input: {
-    flex: 1,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
   },
   filterButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.two,
-    borderRadius: Radius.pill,
+    borderRadius: 999,
     borderCurve: 'continuous',
   },
   count: {

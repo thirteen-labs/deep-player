@@ -1,7 +1,7 @@
-import { Link } from 'iconoir-react-native';
+import { LinkIcon } from '@solar-icons/react-native/linear/link';
 
 import { SettingsPlaceholder } from '@/components/settings/settings-placeholder';
 
 export default function StreamUrlScreen() {
-  return <SettingsPlaceholder title="Stream URL" icon={Link} message="No stream added" />;
+  return <SettingsPlaceholder title="Stream URL" icon={LinkIcon} message="No stream added" />;
 }

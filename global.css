@@ -3,3 +3,43 @@
 @import "tailwindcss/utilities.css";
 
 @import "nativewind/theme";
+
+/**
+ * Deep Player design tokens (new-design.md §2). Mirrored here for NativeWind
+ * class-based styling; the runtime source of truth for themed components is
+ * the palette in src/constants/theme-config.ts + theme.ts.
+ */
+@theme {
+  --color-dp-background: #070711;
+  --color-dp-background-secondary: #0b0b19;
+  --color-dp-background-elevated: #111124;
+  --color-dp-background-player: #080816;
+  --color-dp-surface-primary: #141427;
+  --color-dp-surface-secondary: #1b1b32;
+  --color-dp-surface-tertiary: #22223c;
+  --color-dp-surface-glass: rgba(25, 25, 50, 0.82);
+  --color-dp-surface-input: #19192e;
+  --color-dp-surface-sheet: #17172b;
+  --color-dp-primary: #8b35ff;
+  --color-dp-primary-light: #a75cff;
+  --color-dp-primary-dark: #5c16d6;
+  --color-dp-secondary: #315bff;
+  --color-dp-accent-blue: #248bff;
+  --color-dp-accent-cyan: #21c5f5;
+  --color-dp-success: #42d77d;
+  --color-dp-danger: #ff4565;
+  --color-dp-warning: #ffb547;
+  --color-dp-text-primary: #ffffff;
+  --color-dp-text-secondary: #c1beda;
+  --color-dp-text-muted: #85839f;
+  --color-dp-text-disabled: #55546d;
+  --color-dp-text-accent: #b58aff;
+
+  --radius-dp-icon-button: 12px;
+  --radius-dp-input: 16px;
+  --radius-dp-card-small: 16px;
+  --radius-dp-card: 22px;
+  --radius-dp-card-large: 26px;
+  --radius-dp-sheet: 28px;
+  --radius-dp-nav: 32px;
+}

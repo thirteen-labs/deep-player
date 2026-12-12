@@ -1,4 +1,6 @@
-import { MediaVideo, MusicDoubleNote, Play } from 'iconoir-react-native';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { PlayIcon } from '@solar-icons/react-native/linear/play';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -45,10 +47,10 @@ export function ContinueCard({ item, mediaType, onPress }: ContinueCardProps) {
             uri={item.track.artworkUri}
             size={144}
             radius={14}
-            fallbackIcon={isVideo ? MediaVideo : MusicDoubleNote}
+            fallbackIcon={isVideo ? VideoLibraryIcon : MusicNoteIcon}
           />
           <View style={[styles.playBadge, { backgroundColor: theme.tint }]}>
-            <ThemedIcon icon={Play} size={13} color="background" strokeWidth={2.5} />
+            <ThemedIcon icon={PlayIcon} size={13} color="background" />
           </View>
         </View>
         <ThemedText type="label" numberOfLines={2} style={styles.title}>

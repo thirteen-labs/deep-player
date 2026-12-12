@@ -1,4 +1,4 @@
-import { Check } from 'iconoir-react-native';
+import { CheckIcon } from '@solar-icons/react-native/linear/check';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -32,7 +32,7 @@ export function SelectionBadge({ selected, overlay = false, style }: SelectionBa
         },
         style,
       ]}>
-      {selected ? <ThemedIcon icon={Check} size={14} color={theme.background} /> : null}
+      {selected ? <ThemedIcon icon={CheckIcon} size={14} color={theme.background} /> : null}
     </View>
   );
 }

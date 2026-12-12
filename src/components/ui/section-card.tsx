@@ -59,7 +59,7 @@ export function SectionCard({
   contentStyle,
   padding = Spacing.four,
   gap = Spacing.two,
-  radius = Radius.xxl,
+  radius = Radius.card,
 }: SectionCardProps) {
   const theme = useTheme();
   const hasHeader = Boolean(title || subtitle || Icon || action);

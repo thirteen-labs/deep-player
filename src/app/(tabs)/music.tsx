@@ -54,7 +54,10 @@ export default function MusicScreen() {
   const libraryTracks = useMemo(() => tracks.filter((t) => t.mediaType !== 'video'), [tracks]);
 
   return (
-    <Screen fullWidth header={<MusicTopBar value={section} onValueChange={setSection} listKey={`music:${section}`} />}>
+    <Screen
+      fullWidth
+      scrollable={section === 'playlists' || section === 'albums' || section === 'artists'}
+      header={<MusicTopBar value={section} onValueChange={setSection} listKey={`music:${section}`} />}>
       <NowPlayingCard />
 
       {section === 'songs' ? (

@@ -12,6 +12,8 @@ type Props = {
   onPress?: () => void;
   onLongPress?: () => void;
   onMorePress?: () => void;
+  /** When given, renders the favorite button wired to this handler. */
+  onFavorite?: () => void;
   notice?: string;
 };
 
@@ -28,6 +30,7 @@ export function TrackRow({
   onPress,
   onLongPress,
   onMorePress,
+  onFavorite,
   notice,
 }: Props) {
   const play = usePlayerStore((s) => s.play);
@@ -42,6 +45,7 @@ export function TrackRow({
       onPress={onPress ?? (() => play(track))}
       onLongPress={onLongPress}
       onMorePress={onMorePress ?? (() => openTrackSheet(track))}
+      onFavorite={onFavorite}
       notice={notice}
     />
   );

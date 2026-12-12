@@ -1,15 +1,13 @@
 import { router } from 'expo-router';
-import {
-  Bell,
-  EyeClosed,
-  Folder,
-  MusicDoubleNote,
-  NavArrowRight,
-  Refresh,
-  Search,
-  Settings,
-  ShieldCheck,
-} from 'iconoir-react-native';
+import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
+import { BellIcon } from '@solar-icons/react-native/linear/bell';
+import { EyeClosedIcon } from '@solar-icons/react-native/linear/eye-closed';
+import { FolderIcon } from '@solar-icons/react-native/linear/folder';
+import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { RefreshIcon } from '@solar-icons/react-native/linear/refresh';
+import { SettingsIcon } from '@solar-icons/react-native/linear/settings';
+import { ShieldCheckIcon } from '@solar-icons/react-native/linear/shield-check';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -46,10 +44,10 @@ export default function MusicSettingsScreen() {
 
   return (
     <Screen header={<TopBar title="Music" showBack />}>
-      <SectionCard title="Music library" subtitle={`${musicCount} tracks`} icon={MusicDoubleNote} iconSize={18}>
+      <SectionCard title="Music library" subtitle={`${musicCount} tracks`} icon={MusicNoteIcon} iconSize={18}>
         <AppButton
           label={isScanning ? 'Scanning…' : 'Scan media library'}
-          icon={Search}
+          icon={MagnifierIcon}
           variant="ghost"
           size="small"
           disabled={isScanning}
@@ -57,7 +55,7 @@ export default function MusicSettingsScreen() {
         />
         <AppButton
           label="Refresh library"
-          icon={Refresh}
+          icon={RefreshIcon}
           variant="ghost"
           size="small"
           disabled={isScanning}
@@ -65,7 +63,7 @@ export default function MusicSettingsScreen() {
         />
         <InfoRow
           label="Hidden tracks"
-          icon={EyeClosed}
+          icon={EyeClosedIcon}
           iconSize={20}
           subtitle="Blacklisted tracks kept out of library lists"
           value={
@@ -73,14 +71,14 @@ export default function MusicSettingsScreen() {
               <ThemedText type="body" themeColor="textSecondary">
                 {hiddenCount}
               </ThemedText>
-              <ThemedIcon icon={NavArrowRight} size={IconSize.sm} color="textSecondary" />
+              <ThemedIcon icon={AltArrowRightIcon} size={IconSize.sm} color="textSecondary" />
             </View>
           }
           onPress={() => router.push('/settings/hidden')}
         />
       </SectionCard>
 
-      <SectionCard title="Permissions" icon={ShieldCheck} iconSize={18}>
+      <SectionCard title="Permissions" icon={ShieldCheckIcon} iconSize={18}>
         <PermissionRow label="Media library" status={mediaPermission} onRequest={() => void requestMedia()} />
         <PermissionRow
           label="Notifications"
@@ -90,22 +88,22 @@ export default function MusicSettingsScreen() {
         />
         <InfoRow
           label="Files"
-          icon={Folder}
+          icon={FolderIcon}
           iconSize={20}
           value={pickedFilesCount ? `${pickedFilesCount} selected` : undefined}
           valueColor="textSecondary"
         />
         <AppButton
           label="Pick files"
-          icon={Folder}
+          icon={FolderIcon}
           variant="ghost"
           size="small"
           onPress={() => void pickFiles()}
         />
-        <InfoRow label="Background playback" icon={Bell} iconSize={20} value="Enabled" valueColor="tint" />
+        <InfoRow label="Background playback" icon={BellIcon} iconSize={20} value="Enabled" valueColor="tint" />
         <AppButton
           label="System settings"
-          icon={Settings}
+          icon={SettingsIcon}
           variant="ghost"
           size="small"
           onPress={() => void openAppSettings()}

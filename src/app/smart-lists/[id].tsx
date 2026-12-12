@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { TrackBrowser } from '@/components/music/track-browser';
 import { AppButton, EmptyState, LoadingState, Screen, TopBar } from '@/components/ui';
 import { VideoBrowser } from '@/components/videos/video-browser';
-import { Sparks } from 'iconoir-react-native';
+import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { MediaListStateView } from '@/features/media-lists/components';
 import { useLibraryMediaContext } from '@/features/media-lists/hooks';
 import { evaluateSmartList, findSmartList, getSystemSmartLists } from '@/features/media-lists/services';
@@ -59,7 +59,7 @@ export default function SmartListScreen() {
           action={<AppButton label="Retry" variant="ghost" onPress={() => void load()} />}
         />
       ) : !list ? (
-        <EmptyState icon={Sparks} message="Smart list not found" description="It may have been deleted." />
+        <EmptyState icon={StarsIcon} message="Smart list not found" description="It may have been deleted." />
       ) : matched.length === 0 ? (
         <MediaListStateView
           kind="empty"

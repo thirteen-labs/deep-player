@@ -1,4 +1,9 @@
-import { CheckCircle, Play, Plus, SkipNext, Trash, Xmark } from 'iconoir-react-native';
+import { AddIcon } from '@solar-icons/react-native/linear/add';
+import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
+import { CloseIcon } from '@solar-icons/react-native/linear/close';
+import { PlayIcon } from '@solar-icons/react-native/linear/play';
+import { SkipNextIcon } from '@solar-icons/react-native/linear/skip-next';
+import { TrashBin2Icon } from '@solar-icons/react-native/linear/trash-bin-2';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -38,7 +43,7 @@ export function MediaSelectionBar({
         </ThemedText>
         <AppButton
           label={allSelected ? 'Clear all' : 'Select all'}
-          icon={allSelected ? Xmark : CheckCircle}
+          icon={allSelected ? CloseIcon : CheckCircleIcon}
           variant="ghost"
           size="small"
           onPress={allSelected ? onClear : onSelectAll}
@@ -47,7 +52,7 @@ export function MediaSelectionBar({
       <View style={styles.actions}>
         <AppButton
           label={playLabel}
-          icon={Play}
+          icon={PlayIcon}
           variant="ghost"
           size="small"
           disabled={count === 0}
@@ -56,7 +61,7 @@ export function MediaSelectionBar({
         {onPlayNext ? (
           <AppButton
             label="Play next"
-            icon={SkipNext}
+            icon={SkipNextIcon}
             variant="ghost"
             size="small"
             disabled={count === 0}
@@ -66,7 +71,7 @@ export function MediaSelectionBar({
         {onQueue ? (
           <AppButton
             label="Queue"
-            icon={Plus}
+            icon={AddIcon}
             variant="ghost"
             size="small"
             disabled={count === 0}
@@ -75,7 +80,7 @@ export function MediaSelectionBar({
         ) : null}
         <AppButton
           label="Delete"
-          icon={Trash}
+          icon={TrashBin2Icon}
           variant="ghost"
           size="small"
           disabled={count === 0}

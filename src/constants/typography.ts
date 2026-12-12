@@ -2,8 +2,22 @@ import { Platform, type TextStyle } from 'react-native';
 
 import { Fonts } from '@/constants/theme';
 
+/**
+ * Inter family names (new-design.md §2.3). Loaded in `src/app/_layout.tsx`
+ * from `assets/fonts/`; each weight is a separate family so the semantic
+ * variants below can encode their weight in the family name. If the fonts
+ * fail to load, React Native falls back to the system font.
+ */
+export const FontFamily = {
+  regular: 'Inter-Regular',
+  medium: 'Inter-Medium',
+  semibold: 'Inter-SemiBold',
+  bold: 'Inter-Bold',
+} as const;
+
 /** Font sizes used by the app, from dense metadata up to hero headings. */
 export const FontSize = {
+  micro: 11,
   caption: 12,
   footnote: 13,
   small: 14,
@@ -58,63 +72,76 @@ export type TextVariant =
   | 'eyebrow'
   | 'numeric'
   | 'link'
-  | 'code';
+  | 'code'
+  | 'metadata'
+  | 'navLabel';
 
 export const Typography: Record<TextVariant, TextStyle> = {
   display: {
+    fontFamily: FontFamily.bold,
     fontSize: FontSize.display,
     lineHeight: 52,
     fontWeight: '700',
     letterSpacing: -1.2,
   },
   title: {
+    fontFamily: FontFamily.bold,
     fontSize: FontSize.title1,
     lineHeight: 40,
     fontWeight: '700',
     letterSpacing: -0.8,
   },
   subtitle: {
+    fontFamily: FontFamily.semibold,
     fontSize: FontSize.title3,
     lineHeight: 32,
     fontWeight: '600',
     letterSpacing: -0.4,
   },
   heading: {
+    fontFamily: FontFamily.semibold,
     fontSize: FontSize.headline,
     lineHeight: 28,
     fontWeight: '600',
   },
   callout: {
+    fontFamily: FontFamily.semibold,
     fontSize: FontSize.callout,
     lineHeight: 26,
     fontWeight: '600',
   },
   body: {
+    fontFamily: FontFamily.medium,
     fontSize: FontSize.body,
     lineHeight: 24,
     fontWeight: '500',
   },
   bodySmall: {
+    fontFamily: FontFamily.medium,
     fontSize: FontSize.small,
     lineHeight: 20,
     fontWeight: '500',
   },
   label: {
+    fontFamily: FontFamily.bold,
     fontSize: FontSize.small,
     lineHeight: 20,
     fontWeight: '700',
   },
   footnote: {
+    fontFamily: FontFamily.medium,
     fontSize: FontSize.footnote,
     lineHeight: 18,
     fontWeight: '500',
   },
   caption: {
+    fontFamily: FontFamily.medium,
     fontSize: FontSize.caption,
     lineHeight: 16,
     fontWeight: '500',
   },
   eyebrow: {
+    fontFamily: FontFamily.bold,
     fontSize: FontSize.caption,
     lineHeight: 16,
     fontWeight: '700',
@@ -122,12 +149,14 @@ export const Typography: Record<TextVariant, TextStyle> = {
     textTransform: 'uppercase',
   },
   numeric: {
+    fontFamily: FontFamily.medium,
     fontSize: FontSize.footnote,
     lineHeight: 18,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
   link: {
+    fontFamily: FontFamily.medium,
     fontSize: FontSize.small,
     lineHeight: 20,
     fontWeight: '500',
@@ -137,6 +166,20 @@ export const Typography: Record<TextVariant, TextStyle> = {
     fontSize: FontSize.caption,
     lineHeight: 18,
     fontWeight: Platform.select({ android: '700' }) ?? '500',
+  },
+  /** 12dp regular supporting copy (new-design.md §2.3 metadata, line height 1.4). */
+  metadata: {
+    fontFamily: FontFamily.regular,
+    fontSize: FontSize.caption,
+    lineHeight: 17,
+    fontWeight: '400',
+  },
+  /** 11dp medium floating-navigation label (new-design.md §3.3). */
+  navLabel: {
+    fontFamily: FontFamily.medium,
+    fontSize: FontSize.micro,
+    lineHeight: 14,
+    fontWeight: '500',
   },
 };
 
@@ -170,6 +213,12 @@ export const IconSize = {
   lg: 24,
   xl: 28,
   xxl: 32,
+  // Design-spec sizes (new-design.md §2.6): inline metadata 14-16, small
+  // actions 18, standard actions 20-22, navigation 23-25, feature 28-32.
+  meta: 14,
+  smallAction: 18,
+  action: 21,
+  nav: 24,
 } as const;
 
 /** Corner radii shared by cards, controls and badges. */
@@ -182,4 +231,12 @@ export const Radius = {
   xxl: 24,
   huge: 28,
   pill: 999,
+  // Design-spec radii (new-design.md §2.5). Legacy keys above are kept.
+  iconButton: 12,
+  input: 16,
+  cardSmall: 16,
+  card: 22,
+  cardLarge: 26,
+  sheet: 28,
+  nav: 32,
 } as const;

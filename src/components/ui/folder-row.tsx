@@ -1,10 +1,8 @@
-import {
-  ArrowUpRight,
-  MediaVideo,
-  Folder,
-  MusicDoubleNote,
-  Sparks,
-} from 'iconoir-react-native';
+import { ArrowRightUpIcon } from '@solar-icons/react-native/linear/arrow-right-up';
+import { FolderIcon } from '@solar-icons/react-native/linear/folder';
+import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { StarsIcon } from '@solar-icons/react-native/linear/stars';
+import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import { IconSize } from '@/constants/typography';
@@ -23,14 +21,14 @@ type FolderRowProps = {
 
 /** Icon that represents a folder or generated smart list. */
 export function folderIcon(folder: LibraryFolder): AppIcon {
-  if (folder.smartlistType === 'series') return Sparks;
-  if (folder.mediaType === 'video') return MediaVideo;
-  return folder.kind === 'smartlist' ? MusicDoubleNote : Folder;
+  if (folder.smartlistType === 'series') return StarsIcon;
+  if (folder.mediaType === 'video') return VideoLibraryIcon;
+  return folder.kind === 'smartlist' ? MusicNoteIcon : FolderIcon;
 }
 
 /** Right-aligned marker for a smart folder/list. */
 export function SmartIndicator() {
-  return <ThemedIcon icon={ArrowUpRight} size={IconSize.md} color="textSecondary" />;
+  return <ThemedIcon icon={ArrowRightUpIcon} size={IconSize.md} color="textSecondary" />;
 }
 
 /** A library folder/smartlist row. */

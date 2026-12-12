@@ -10,7 +10,9 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { Radius } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
+import { withAlpha } from '@/utils/color';
 
 import { ThemedIcon, type AppIcon } from './themed-icon';
 
@@ -66,7 +68,7 @@ export const AppBottomSheet = forwardRef<ComponentRef<typeof BottomSheet>, AppBo
       title || icon ? (
         <View style={styles.header}>
           {icon ? <ThemedIcon icon={icon} size={18} color="tint" /> : null}
-          {title ? <ThemedText type="label">{title}</ThemedText> : null}
+          {title ? <ThemedText type="heading">{title}</ThemedText> : null}
         </View>
       ) : null;
 
@@ -79,13 +81,24 @@ export const AppBottomSheet = forwardRef<ComponentRef<typeof BottomSheet>, AppBo
         enablePanDownToClose={enablePanDownToClose}
         onChange={onChange}
         onClose={onClose}
-        backgroundStyle={{ backgroundColor: theme.backgroundElement }}
-        handleIndicatorStyle={{ backgroundColor: theme.textSecondary }}
+        backgroundStyle={{
+          backgroundColor: theme.surfaceSheet,
+          borderTopLeftRadius: Radius.sheet,
+          borderTopRightRadius: Radius.sheet,
+        }}
+        handleComponent={() => (
+          <View style={styles.handleTrack}>
+            <View
+              style={[styles.handle, { backgroundColor: withAlpha(theme.text, 0.35) }]}
+            />
+          </View>
+        )}
         backdropComponent={(props: BottomSheetBackdropProps) => (
           <BottomSheetBackdrop
             {...props}
             appearsOnIndex={0}
             disappearsOnIndex={-1}
+            opacity={0.55}
             pressBehavior="close"
           />
         )}>
@@ -110,7 +123,9 @@ export const AppBottomSheet = forwardRef<ComponentRef<typeof BottomSheet>, AppBo
 
 const styles = StyleSheet.create({
   content: {
-    padding: Spacing.four,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.four,
+    paddingHorizontal: Spacing.lg,
     gap: Spacing.three,
   },
   header: {
@@ -118,5 +133,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     marginBottom: Spacing.one,
+  },
+  handleTrack: {
+    alignItems: 'center',
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs,
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
   },
 });

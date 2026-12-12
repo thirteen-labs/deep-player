@@ -1,5 +1,8 @@
 import { router } from 'expo-router';
-import { Album, Playlist, Plus, User } from 'iconoir-react-native';
+import { AddIcon } from '@solar-icons/react-native/linear/add';
+import { AlbumIcon } from '@solar-icons/react-native/linear/album';
+import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
+import { UserRoundedIcon } from '@solar-icons/react-native/linear/user-rounded';
 import { useMemo, useState } from 'react';
 
 import {
@@ -58,7 +61,7 @@ export function AlbumList() {
           key: `${album.artist || '_'}/${title}`,
           label: title,
           subtitle: album.artist || undefined,
-          icon: Album,
+          icon: AlbumIcon,
           artworkUri: firstArtwork(
             tracks.filter(
               (track) => track.album === title && (track.artist || track.albumArtist) === artist,
@@ -96,7 +99,7 @@ export function ArtistList() {
       artists.map((artist) => ({
         key: artist,
         label: artist,
-        icon: User,
+        icon: UserRoundedIcon,
         artworkUri: firstArtwork(
           tracks.filter((track) => (track.artist || track.albumArtist) === artist),
         ),
@@ -144,7 +147,7 @@ export function PlaylistList() {
         key: playlist.id,
         label: playlist.name,
         value: `${trackCounts.get(playlist.id) ?? 0} tracks`,
-        icon: Playlist,
+        icon: PlaylistIcon,
         artworkUri: firstArtwork(
           playlistTracks
             .filter((row) => row.playlistId === playlist.id)
@@ -167,7 +170,7 @@ export function PlaylistList() {
         action={
           <AppButton
             label="New"
-            icon={Plus}
+            icon={AddIcon}
             variant="ghost"
             size="small"
             onPress={() => setIsNaming(true)}
