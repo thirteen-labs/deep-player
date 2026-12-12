@@ -17,8 +17,12 @@ export function trackSortKeyToConfig(key: TrackSortKey): SortConfig {
       return { field: 'album', direction: 'asc' };
     case 'recently-added':
       return { field: 'dateAdded', direction: 'desc' };
+    case 'oldest':
+      return { field: 'dateAdded', direction: 'asc' };
     case 'duration-desc':
       return { field: 'duration', direction: 'desc' };
+    case 'duration-asc':
+      return { field: 'duration', direction: 'asc' };
     case 'size-desc':
       return { field: 'size', direction: 'desc' };
     case 'favorites-first':
@@ -38,10 +42,14 @@ export function sortConfigToTrackSortKey(sort: SortConfig): TrackSortKey {
     'artist-asc',
     'artist-desc',
     'album-asc',
+    'recently-added',
+    'oldest',
     'duration-desc',
+    'duration-asc',
     'size-desc',
   ];
   if (known.includes(key)) return key;
   if (sort.field === 'dateAdded' && sort.direction === 'desc') return 'recently-added';
+  if (sort.field === 'dateAdded' && sort.direction === 'asc') return 'oldest';
   return 'title-asc';
 }

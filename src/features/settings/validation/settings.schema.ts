@@ -159,6 +159,7 @@ export const foldersSchema = z.object({
   episodeDetection: z.boolean(),
   autoMatchThreshold: z.number().min(CONFIDENCE_MIN).max(CONFIDENCE_MAX),
   suggestionThreshold: z.number().min(CONFIDENCE_MIN).max(CONFIDENCE_MAX),
+  longVideoMinutes: z.number().min(1).max(600),
 });
 
 export const appearanceSchema = z.object({

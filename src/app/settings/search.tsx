@@ -40,11 +40,7 @@ export default function SettingsSearchScreen() {
   return (
     <Screen
       header={
-        <TopBar
-          title="Search settings"
-          showBack
-          showSearch={false}
-        />
+        <TopBar showBack showSearch={false} />
       }>
       <SettingsHeader title="Search" subtitle="Find any setting across Deep Player — works offline." />
 

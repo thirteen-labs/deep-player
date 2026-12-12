@@ -25,7 +25,6 @@ export function SimpleSettingsScreen({
       fullWidth={fullWidth}
       header={
         <TopBar
-          title={title}
           showBack
           showSearch={showSearch}
           onSearchPress={showSearch ? openSettingsSearch : undefined}

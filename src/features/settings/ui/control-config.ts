@@ -174,6 +174,12 @@ export const CONTROL_CONFIG: Record<string, ControlConfig> = {
     step: 1,
     format: asPercent,
   },
+  'folders.longVideoMinutes': {
+    min: 1,
+    max: 600,
+    step: 5,
+    format: (v: number) => `${Math.round(v)} min`,
+  },
 
   'appearance.mode': { options: [...SETTING_MODE_OPTIONS] },
   'appearance.themeId': { options: [...THEME_NAMES] },

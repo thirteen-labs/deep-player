@@ -153,12 +153,6 @@ export const SETTINGS_CATEGORIES: SettingsCategoryDefinition[] = [
   },
 ];
 
-export const QUICK_ACCESS_CARDS: SettingsCategoryLink[] = [
-  card('Themes', 'Change the app theme', '/settings/appearance/themes'),
-  card('Audio', 'Equalizer and output', '/settings/audio'),
-  card('Video', 'Display and subtitles', '/settings/video'),
-];
-
 export function categoryForRoute(route: string): SettingsCategoryDefinition | undefined {
   return SETTINGS_CATEGORIES.find((category) => category.route === route);
 }

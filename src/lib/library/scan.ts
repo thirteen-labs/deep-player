@@ -17,7 +17,7 @@ import type { FolderMediaType, Track } from '@/lib/db/schema';
 import { getDb } from '@/lib/db/schema';
 
 const EXTENSION_RE = /\.[^.]+$/;
-const SCAN_LIMIT = 500;
+const SCAN_PAGE_SIZE = 500;
 const URI_BATCH_SIZE = 20;
 
 export type ScanKind = 'all' | 'music' | 'video';
@@ -172,13 +172,31 @@ function dedupeTracks(tracks: Track[]): Track[] {
   });
 }
 
+async function queryAllMetadata(mediaType: FolderMediaType): Promise<AssetMetadata[]> {
+  const assets: AssetMetadata[] = [];
+  const nativeMediaType = mediaType === 'video' ? MediaType.VIDEO : MediaType.AUDIO;
+  let offset = 0;
+
+  while (true) {
+    const page = await new Query()
+      .eq(AssetField.MEDIA_TYPE, nativeMediaType)
+      .orderBy(AssetField.CREATION_TIME)
+      .limit(SCAN_PAGE_SIZE)
+      .offset(offset)
+      .exeForMetadata();
+
+    assets.push(...page);
+    offset += page.length;
+
+    if (page.length < SCAN_PAGE_SIZE) break;
+  }
+
+  return assets;
+}
+
 async function scan(mediaType: FolderMediaType): Promise<Track[]> {
   const folders = useSettingsStore.getState().settings.folders;
-  let metadata = await new Query()
-    .eq(AssetField.MEDIA_TYPE, mediaType === 'video' ? MediaType.VIDEO : MediaType.AUDIO)
-    .orderBy(AssetField.CREATION_TIME)
-    .limit(SCAN_LIMIT)
-    .exeForMetadata();
+  let metadata = await queryAllMetadata(mediaType);
 
   if (!folders.includeHidden) metadata = metadata.filter((item) => !isHiddenAsset(item));
 

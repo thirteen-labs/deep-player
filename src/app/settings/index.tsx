@@ -1,5 +1,9 @@
+import { LockKeyholeIcon } from '@solar-icons/react-native/linear/lock-keyhole';
+import { PaletteIcon } from '@solar-icons/react-native/linear/palette';
+import { ServerSquareIcon } from '@solar-icons/react-native/linear/server-square';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -9,13 +13,23 @@ import {
   SettingsResetDialog,
   SettingsSearchBar,
 } from '@/components/settings';
-import { Screen, TopBar } from '@/components/ui';
-import { QUICK_ACCESS_CARDS, SETTINGS_CATEGORIES } from '@/features/settings/ui/categories';
+import { SettingsTile } from '@/components/settings/settings-tile';
+import { Screen, TopBar, type AppIcon } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { SETTINGS_CATEGORIES } from '@/features/settings/ui/categories';
 import { openSettingsSearch } from '@/features/settings/ui/navigation';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 
-/** Settings landing page (spec §3). */
+const QUICK_TILES: { label: string; icon: AppIcon; href: string; accent: 'tint' | 'accent' | 'accentBlue' }[] = [
+  { label: 'Appearance', icon: PaletteIcon, href: '/settings/appearance', accent: 'tint' },
+  { label: 'Privacy', icon: LockKeyholeIcon, href: '/settings/privacy', accent: 'accent' },
+  { label: 'Storage', icon: ServerSquareIcon, href: '/settings/storage', accent: 'accentBlue' },
+];
+
+/** Settings landing page (spec §3, new-design.md §14). */
 export default function SettingsLandingScreen() {
+  const theme = useTheme();
   const resetAll = useSettingsStore((s) => s.resetAll);
   const [resetVisible, setResetVisible] = useState(false);
 
@@ -23,7 +37,6 @@ export default function SettingsLandingScreen() {
     <Screen
       header={
         <TopBar
-          title="Settings"
           showBack
           showSearch
           onSearchPress={openSettingsSearch}
@@ -47,7 +60,18 @@ export default function SettingsLandingScreen() {
 
       <SettingsSearchBar onPress={openSettingsSearch} />
 
-      <SettingsCardList title="Quick access" items={QUICK_ACCESS_CARDS} />
+      <View style={styles.tileRow}>
+        {QUICK_TILES.map((tile) => (
+          <SettingsTile
+            key={tile.label}
+            label={tile.label}
+            icon={tile.icon}
+            accent={theme[tile.accent]}
+            onPress={() => router.push(tile.href as never)}
+          />
+        ))}
+      </View>
+
       <SettingsCardList title="All settings" items={SETTINGS_CATEGORIES} />
 
       <SettingInfo
@@ -77,5 +101,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tileRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: Spacing.sm,
   },
 });

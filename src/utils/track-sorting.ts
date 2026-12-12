@@ -7,7 +7,9 @@ export type TrackSortKey =
   | 'artist-desc'
   | 'album-asc'
   | 'recently-added'
+  | 'oldest'
   | 'duration-desc'
+  | 'duration-asc'
   | 'size-desc'
   | 'favorites-first';
 
@@ -17,8 +19,11 @@ export const TRACK_SORT_OPTIONS: { key: TrackSortKey; label: string }[] = [
   { key: 'artist-asc', label: 'Artist A-Z' },
   { key: 'artist-desc', label: 'Artist Z-A' },
   { key: 'album-asc', label: 'Album A-Z' },
-  { key: 'recently-added', label: 'Recently added' },
-  { key: 'duration-desc', label: 'Duration' },
+  { key: 'recently-added', label: 'Newest first' },
+  { key: 'oldest', label: 'Oldest first' },
+  { key: 'duration-desc', label: 'Longest duration' },
+  { key: 'duration-asc', label: 'Shortest duration' },
+  { key: 'size-desc', label: 'Largest size' },
   { key: 'favorites-first', label: 'Favorites first' },
 ];
 
@@ -40,8 +45,12 @@ export function sortTracks(tracks: Track[], sortKey: TrackSortKey): Track[] {
       return items.sort((a, b) => byText(a.album, b.album) || byText(a.title, b.title));
     case 'recently-added':
       return items.sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0));
+    case 'oldest':
+      return items.sort((a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0));
     case 'duration-desc':
       return items.sort((a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0));
+    case 'duration-asc':
+      return items.sort((a, b) => (a.durationMs ?? 0) - (b.durationMs ?? 0));
     case 'size-desc':
       return items.sort((a, b) => (b.size ?? 0) - (a.size ?? 0) || byText(a.title, b.title));
     case 'favorites-first':

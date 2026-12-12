@@ -2,7 +2,6 @@ import { AddIcon } from '@solar-icons/react-native/linear/add';
 import { AltArrowDownIcon } from '@solar-icons/react-native/linear/alt-arrow-down';
 import { AltArrowUpIcon } from '@solar-icons/react-native/linear/alt-arrow-up';
 import { EyeIcon } from '@solar-icons/react-native/linear/eye';
-import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { PenIcon } from '@solar-icons/react-native/linear/pen';
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { FlashList } from '@shopify/flash-list';
@@ -10,8 +9,9 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 
-import { AppBottomSheet, AppButton, EmptyState, InfoRow, LoadingState, SectionCard } from '@/components/ui';
+import { AppBottomSheet, AppButton, EmptyState, InfoRow, SectionCard, SmartListCardSkeleton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useDbStore } from '@/lib/db/store';
 import { useSortStore } from '@/stores/sort-store';
 
@@ -70,6 +70,7 @@ export function SmartListsSection() {
   const setListOrder = useMediaListStore((s) => s.setSmartListOrder);
   const deleteSmartList = useMediaListStore((s) => s.deleteSmartList);
   const smartSort = useSortStore((s) => s.smartListSort);
+  const longVideoMinutes = useSettingsStore((s) => s.settings.folders.longVideoMinutes);
 
   const [showHidden, setShowHidden] = useState(false);
   const [actionList, setActionList] = useState<SmartList | null>(null);
@@ -79,8 +80,8 @@ export function SmartListsSection() {
   const editorRef = useRef<ComponentRef<typeof AppBottomSheet>>(null);
 
   const allLists = useMemo(
-    () => [...getSystemSmartLists(), ...customLists],
-    [customLists],
+    () => [...getSystemSmartLists(longVideoMinutes), ...customLists],
+    [customLists, longVideoMinutes],
   );
 
   const visibleLists = useMemo(
@@ -131,7 +132,11 @@ export function SmartListsSection() {
   return (
     <SectionCard flush padding={Spacing.half} gap={Spacing.half}>
       {!isLoaded ? (
-        <LoadingState message="Loading smart lists…" variant="block" />
+        <View style={styles.skeletonList} accessibilityLabel="Loading smart lists" accessible>
+          {Array.from({ length: 3 }, (_, index) => (
+            <SmartListCardSkeleton key={index} />
+          ))}
+        </View>
       ) : error ? (
         <EmptyState message="Couldn't load smart lists" description={error} />
       ) : isEmpty ? (
@@ -159,13 +164,7 @@ export function SmartListsSection() {
                   context={context}
                   hidden={hiddenIds.includes(item.id)}
                   onPress={() => openList(item.id)}
-                />
-                <AppButton
-                  label="Options"
-                  variant="ghost"
-                  size="small"
-                  icon={MenuDotsIcon}
-                  onPress={() => openActions(item)}
+                  onMorePress={() => openActions(item)}
                 />
               </View>
             )}
@@ -259,15 +258,16 @@ export function SmartListsSection() {
 }
 
 const styles = {
+  skeletonList: {
+    paddingVertical: Spacing.one,
+    gap: Spacing.one,
+  },
   list: {
     minHeight: 240,
     flexGrow: 0,
   },
   listItem: {
     width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.half,
     paddingVertical: Spacing.one,
   },
   footer: {

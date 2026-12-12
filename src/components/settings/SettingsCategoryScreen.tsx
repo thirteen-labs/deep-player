@@ -46,7 +46,7 @@ export function SettingsCategoryScreen({
 
   return (
     <Screen
-      header={<TopBar title={title} showBack showSearch onSearchPress={openSettingsSearch} />}>
+      header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
       <SettingsHeader
         title={title}
         subtitle={description}

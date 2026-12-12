@@ -5,9 +5,13 @@ node_modules/
 
 # Expo
 .expo/
+.agents/
 dist/
 web-build/
 expo-env.d.ts
+.freebuff/
+.vscode/
+.cloud-attachments/
 
 # Native
 .kotlin/

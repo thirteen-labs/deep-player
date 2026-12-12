@@ -33,17 +33,28 @@ export type CollectionItem = {
 
 type CollectionListProps = {
   items: CollectionItem[];
+  /**
+   * Force this many tile columns, ignoring the Appearance → List layout
+   * setting. Used by physical folders (new-design.md §5: two-column grid on
+   * wide phones, one column on narrow ones).
+   */
+  columns?: number;
+  /** Per-list layout from the top-bar switch. Falls back to the shared setting. */
+  layout?: 'grid' | 'list';
 };
 
 /** Library collection list that follows the Appearance → List layout setting. */
-export function CollectionList({ items }: CollectionListProps) {
-  const isGrid = useLayoutStore((s) => s.listLayout) === 'grid';
+export function CollectionList({ items, columns, layout }: CollectionListProps) {
+  const preferredLayout = useLayoutStore((s) => s.listLayout);
+  const isGrid = columns != null || (layout ?? preferredLayout) === 'grid';
+  const columnCount = columns ?? (isGrid ? 2 : 1);
 
   return (
     <FlashList
+      key={`collection-${columnCount}`}
       data={items}
       keyExtractor={(item) => item.key}
-      numColumns={isGrid ? 2 : 1}
+      numColumns={columnCount}
       renderItem={({ item }) =>
         isGrid ? (
           <CollectionTile item={item} />
@@ -135,21 +146,21 @@ const styles = StyleSheet.create({
   press: {
     flex: 1,
     minWidth: 0,
-    margin: Spacing.one,
+    margin: Spacing.xs,
   },
   tilePress: {
     width: '100%',
   },
   tileFavorite: {
     position: 'absolute',
-    top: Spacing.one,
-    right: Spacing.one,
+    top: Spacing.xs,
+    right: Spacing.xs,
   },
   tile: {
     minHeight: 152,
-    padding: Spacing.two,
+    padding: Spacing.sm,
     borderRadius: 18,
-    gap: Spacing.two,
+    gap: Spacing.sm,
   },
   artwork: {
     width: '100%',

@@ -11,6 +11,8 @@ type SettingsTileProps = {
   label: string;
   icon: AppIcon;
   onPress: () => void;
+  /** Icon tint for this tile. Defaults to the theme tint. */
+  accent?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -18,8 +20,9 @@ type SettingsTileProps = {
  * Quick-access tile (new-design.md §14): 100dp tall, 20dp radius, 28dp icon.
  * Tiles share the row width equally via the grid in the Settings tab.
  */
-export function SettingsTile({ label, icon, onPress, style }: SettingsTileProps) {
+export function SettingsTile({ label, icon, onPress, accent, style }: SettingsTileProps) {
   const theme = useTheme();
+  const color = accent ?? theme.tint;
 
   return (
     <PressableScale
@@ -28,8 +31,8 @@ export function SettingsTile({ label, icon, onPress, style }: SettingsTileProps)
       onPress={onPress}
       style={[styles.pressable, style]}>
       <GlassView style={styles.tile}>
-        <View style={[styles.iconBadge, { backgroundColor: withAlpha(theme.tint, 0.16) }]}>
-          <ThemedIcon icon={icon} size={IconSize.xl} color="tint" />
+        <View style={[styles.iconBadge, { backgroundColor: withAlpha(color, 0.18) }]}>
+          <ThemedIcon icon={icon} size={IconSize.xl} color={color} />
         </View>
         <ThemedText type="label" numberOfLines={2} style={styles.label}>
           {label}
@@ -48,12 +51,12 @@ const styles = StyleSheet.create({
   tile: {
     flex: 1,
     minHeight: 100,
-    padding: Spacing.two,
+    padding: Spacing.sm,
     borderRadius: Radius.xl,
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.two,
+    gap: Spacing.sm,
   },
   iconBadge: {
     width: 48,

@@ -135,6 +135,8 @@ export interface DeepPlayerSettings {
     episodeDetection: boolean;
     autoMatchThreshold: number;
     suggestionThreshold: number;
+    /** Videos longer than this many minutes match the "Long Videos" smart list. */
+    longVideoMinutes: number;
   };
 
   appearance: {

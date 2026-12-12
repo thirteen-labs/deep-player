@@ -1,6 +1,9 @@
+import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
 import { useEffect, useRef, type ComponentRef } from 'react';
 
 import { InfoRow } from '@/components/ui/info-row';
+import { ThemedIcon } from '@/components/ui/themed-icon';
+import { useTheme } from '@/hooks/use-theme';
 import {
   MUSIC_SORT_OPTIONS,
   SMART_LIST_SORT_OPTIONS,
@@ -21,6 +24,7 @@ import { useMediaSort } from '@/features/media-lists/hooks';
  * the per-section Music list named by the sheet store's list key.
  */
 export function SortSheetHost() {
+  const theme = useTheme();
   const open = useSortSheetStore((s) => s.open);
   const closeSheet = useSortSheetStore((s) => s.closeSheet);
   const musicListKey = useSortSheetStore((s) => s.musicListKey);
@@ -78,8 +82,11 @@ export function SortSheetHost() {
         <InfoRow
           key={option.value}
           label={option.label}
-          value={option.value === value ? '✓' : undefined}
-          valueColor="tint"
+          value={
+            option.value === value ? (
+              <ThemedIcon icon={CheckCircleIcon} size={20} color={theme.success} />
+            ) : undefined
+          }
           onPress={() => handleSelect(option.value)}
         />
       ))}

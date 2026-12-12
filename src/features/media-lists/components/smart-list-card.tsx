@@ -1,15 +1,15 @@
-import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
+import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { GlassView, MediaArtwork, PressableScale, ThemedIcon } from '@/components/ui';
+import { GlassView, IconButton, MediaArtwork, PressableScale, ThemedIcon } from '@/components/ui';
 import type { AppIcon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { Radius } from '@/constants/typography';
+import { IconSize, Radius } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 import { withAlpha } from '@/utils/color';
 
@@ -55,6 +55,8 @@ type SmartListCardProps = {
   context: MediaListContext;
   hidden?: boolean;
   onPress: () => void;
+  /** Opens the list options. Shown in the card where the chevron used to sit. */
+  onMorePress?: () => void;
 };
 
 /**
@@ -62,7 +64,14 @@ type SmartListCardProps = {
  * thumbnail, 42dp icon container, title/description/meta, chevron.
  * Never stores its own media rows — items are evaluated by the caller.
  */
-export function SmartListCard({ list, items, context, hidden = false, onPress }: SmartListCardProps) {
+export function SmartListCard({
+  list,
+  items,
+  context,
+  hidden = false,
+  onPress,
+  onMorePress,
+}: SmartListCardProps) {
   const theme = useTheme();
   const artwork = selectArtwork(items, context, list.artworkUri, 4);
   const icon = iconForList(list);
@@ -136,7 +145,16 @@ export function SmartListCard({ list, items, context, hidden = false, onPress }:
           </ThemedText>
         </View>
 
-        <ThemedIcon icon={AltArrowRightIcon} size={24} color="textMuted" style={styles.chevron} />
+        {onMorePress ? (
+          <IconButton
+            icon={MenuDotsIcon}
+            accessibilityLabel={`Options for ${list.name}`}
+            size={44}
+            iconSize={IconSize.action}
+            variant="plain"
+            onPress={onMorePress}
+          />
+        ) : null}
       </GlassView>
     </PressableScale>
   );
@@ -221,8 +239,5 @@ const styles = StyleSheet.create({
   },
   name: {
     flexShrink: 1,
-  },
-  chevron: {
-    flexShrink: 0,
   },
 });

@@ -20,12 +20,16 @@ export const SMART_LIST_SORT_OPTIONS: SortOption<SmartListSort>[] = [
 
 /** Options shown in the bottom sheet for the Music tab's per-section sort. */
 export const MUSIC_SORT_OPTIONS: SortOption<UniversalSort>[] = [
-  { value: 'title-asc', label: 'Title' },
-  { value: 'duration-desc', label: 'Duration' },
-  { value: 'artist-asc', label: 'Artist' },
-  { value: 'size-desc', label: 'Size' },
-  { value: 'album-asc', label: 'Album' },
-  { value: 'recently-added', label: 'Age' },
+  { value: 'title-asc', label: 'Title A-Z' },
+  { value: 'title-desc', label: 'Title Z-A' },
+  { value: 'artist-asc', label: 'Artist A-Z' },
+  { value: 'album-asc', label: 'Album A-Z' },
+  { value: 'recently-added', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'duration-desc', label: 'Longest duration' },
+  { value: 'duration-asc', label: 'Shortest duration' },
+  { value: 'size-desc', label: 'Largest size' },
+  { value: 'favorites-first', label: 'Favorites first' },
 ];
 
 type SortStore = {
@@ -41,7 +45,7 @@ type SortStore = {
 export const useSortStore = create<SortStore>((set) => ({
   universalSort: 'recently-added',
   smartListSort: 'name',
-  musicSort: 'title-asc',
+  musicSort: 'recently-added',
   setUniversalSort: (universalSort) => set({ universalSort }),
   setSmartListSort: (smartListSort) => set({ smartListSort }),
   setMusicSort: (musicSort) => set({ musicSort }),

@@ -1,6 +1,7 @@
 export * from './app-bottom-sheet';
 export * from './app-button';
 export * from './app-logo';
+export * from './category-pills';
 export * from './collection-list';
 export * from './continue-card';
 export * from './empty-state';
@@ -9,6 +10,8 @@ export * from './glass-card';
 export * from './glass-view';
 export * from './icon-button';
 export * from './info-row';
+export * from './library-top-bar';
+export * from './list-layout-button';
 export * from './loading-state';
 export * from './loader';
 export * from './media-artwork';

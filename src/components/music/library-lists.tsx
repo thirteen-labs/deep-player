@@ -15,6 +15,7 @@ import {
 } from '@/components/ui';
 import type { CollectionItem } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useMediaLayout } from '@/features/media-lists/hooks';
 import { useDbStore } from '@/lib/db/store';
 import type { Track } from '@/lib/db/schema';
 
@@ -33,24 +34,37 @@ type RowListProps = {
   isLoading?: boolean;
   emptyMessage: string;
   emptyDescription?: string;
+  /** Per-list layout chosen with the Music top-bar switch. */
+  layout?: 'grid' | 'list';
 };
 
 /** Shared list body for album / artist / playlist library sections. */
-function LibraryRowList({ rows, isLoading, emptyMessage, emptyDescription }: RowListProps) {
+function LibraryRowList({
+  rows,
+  isLoading,
+  emptyMessage,
+  emptyDescription,
+  layout,
+}: RowListProps) {
   if (isLoading) return <LoadingState message="Loading library…" />;
 
   if (rows.length === 0) {
     return <EmptyState message={emptyMessage} description={emptyDescription} />;
   }
 
-  return <CollectionList items={rows} />;
+  return <CollectionList items={rows} layout={layout} />;
 }
+
+const ALBUM_LIST_KEY = 'music:albums';
+const ARTIST_LIST_KEY = 'music:artists';
+const PLAYLIST_LIST_KEY = 'music:playlists';
 
 /** Albums section of the Music page. */
 export function AlbumList() {
   const albums = useDbStore((s) => s.albums);
   const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
+  const { layout } = useMediaLayout(ALBUM_LIST_KEY, 'music');
 
   const rows = useMemo<LibraryRow[]>(
     () =>
@@ -83,6 +97,7 @@ export function AlbumList() {
         isLoading={!isLoaded}
         emptyMessage="No albums yet"
         emptyDescription="Albums appear here after your library is scanned."
+        layout={layout}
       />
     </SectionCard>
   );
@@ -93,6 +108,7 @@ export function ArtistList() {
   const artists = useDbStore((s) => s.artists);
   const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
+  const { layout } = useMediaLayout(ARTIST_LIST_KEY, 'music');
 
   const rows = useMemo<LibraryRow[]>(
     () =>
@@ -115,6 +131,7 @@ export function ArtistList() {
         isLoading={!isLoaded}
         emptyMessage="No artists yet"
         emptyDescription="Artists appear here after your library is scanned."
+        layout={layout}
       />
     </SectionCard>
   );
@@ -128,6 +145,7 @@ export function PlaylistList() {
   const isLoaded = useDbStore((s) => s.isLoaded);
   const createPlaylist = useDbStore((s) => s.createPlaylist);
   const [isNaming, setIsNaming] = useState(false);
+  const { layout } = useMediaLayout(PLAYLIST_LIST_KEY, 'music');
 
   const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
 
@@ -181,6 +199,7 @@ export function PlaylistList() {
           isLoading={!isLoaded}
           emptyMessage="No playlists yet"
           emptyDescription="Create one to group your favorite tracks."
+          layout={layout}
         />
       </SectionCard>
 

@@ -57,8 +57,9 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
     return () => clearTimeout(timer);
   }, [focus, hydrated, entries, motionEnabled]);
 
+  // The heading lives in SettingsHeader, so the bar only carries the actions.
   const header = (
-    <TopBar title={title} showBack showSearch onSearchPress={openSettingsSearch} />
+    <TopBar showBack showSearch onSearchPress={openSettingsSearch} />
   );
 
   if (!hydrated) {

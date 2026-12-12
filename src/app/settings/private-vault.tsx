@@ -1,6 +1,9 @@
 import { FolderIcon } from '@solar-icons/react-native/linear/folder';
 import { LockKeyholeIcon } from '@solar-icons/react-native/linear/lock-keyhole';
 import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
+import { SettingsIcon } from '@solar-icons/react-native/linear/settings';
+import { ShieldKeyholeIcon } from '@solar-icons/react-native/linear/shield-keyhole';
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -13,10 +16,15 @@ import {
   LoadingState,
   Screen,
   SearchBar,
+  IconButton,
   SectionCard,
+  ThemedIcon,
   TopBar,
 } from '@/components/ui';
+import { IconSize } from '@/constants/typography';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { withAlpha } from '@/utils/color';
 import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
 import { applySearch } from '@/features/media-lists/services/media-query.service';
 import type { Track } from '@/lib/db/schema';
@@ -147,27 +155,22 @@ export default function PrivateVaultScreen() {
 
   if (!privateFoldersSupported) {
     return (
-      <Screen header={<TopBar title="Private Vault" showBack showSearch={false} />}>
-        <SectionCard title="Private Vault" icon={LockKeyholeIcon} iconSize={18}>
-          <EmptyState
-            icon={LockKeyholeIcon}
-            message="Private vault is available on iOS and Android only"
-          />
-        </SectionCard>
+      <Screen header={<TopBar title="Private Vault" showBack showSearch={false} sort={<IconButton icon={SettingsIcon} accessibilityLabel="Vault settings" size={44} iconSize={IconSize.action} onPress={() => router.push('/settings/privacy')} />} />}>
+        <SecurityIntro
+          title="Not available on this platform"
+          description="The private vault needs iOS or Android device authentication. Hidden folders stay out of library lists — files are not encrypted."
+        />
       </Screen>
     );
   }
 
   if (!unlocked) {
     return (
-      <Screen header={<TopBar title="Private Vault" showBack showSearch={false} />}>
-        <SectionCard title="Private Vault" icon={LockKeyholeIcon} iconSize={18}>
-          <EmptyState
-            icon={LockKeyholeIcon}
-            message="Vault is locked"
-            description="Authenticate to open your private vault. Hidden folders stay out of library lists — files are not encrypted."
-          />
-        </SectionCard>
+      <Screen header={<TopBar title="Private Vault" showBack showSearch={false} sort={<IconButton icon={SettingsIcon} accessibilityLabel="Vault settings" size={44} iconSize={IconSize.action} onPress={() => router.push('/settings/privacy')} />} />}>
+        <SecurityIntro
+          title="Vault is locked"
+          description="Authenticate to open your private vault. Hidden folders stay out of library lists — files are not encrypted."
+        />
       </Screen>
     );
   }
@@ -210,7 +213,7 @@ export default function PrivateVaultScreen() {
           />
         </SectionCard>
       ) : hasQuery ? (
-        <SectionCard title="Hidden tracks" icon={MagnifierIcon} iconSize={18} gap={Spacing.one}>
+        <SectionCard title="Hidden tracks" icon={MagnifierIcon} iconSize={18} gap={Spacing.xs}>
           {searchResults.length > 0 ? (
             trackList(searchResults)
           ) : (
@@ -233,7 +236,7 @@ export default function PrivateVaultScreen() {
             subtitle={`${selectedTracks.length} tracks`}
             icon={FolderIcon}
             iconSize={18}
-            gap={Spacing.one}>
+            gap={Spacing.xs}>
             {selectedTracks.length > 0 ? (
               trackList(selectedTracks)
             ) : (
@@ -258,7 +261,7 @@ export default function PrivateVaultScreen() {
           />
         </SectionCard>
       ) : (
-        <SectionCard title="Vault folders" icon={FolderIcon} iconSize={18} gap={Spacing.one}>
+        <SectionCard title="Vault folders" icon={FolderIcon} iconSize={18} gap={Spacing.xs}>
           {vaultFolders.map((folder) => {
             const name = folderNameFromKey(folder.folderKey);
             const count = folderTrackCounts.get(folder.folderKey) ?? 0;
@@ -293,7 +296,7 @@ export default function PrivateVaultScreen() {
       )}
 
       {pickerOpen && !hasQuery && !selectedFolderKey ? (
-        <SectionCard title="Add folders" icon={FolderIcon} iconSize={18} gap={Spacing.one}>
+        <SectionCard title="Add folders" icon={FolderIcon} iconSize={18} gap={Spacing.xs}>
           {eligibleFolders.length > 0 ? (
             eligibleFolders.map((folder) => (
               <InfoRow
@@ -316,11 +319,80 @@ export default function PrivateVaultScreen() {
   );
 }
 
+/**
+ * Vault entry panel (new-design.md §15): security illustration, plain-language
+ * explanation and a link to the vault settings, before any authentication.
+ */
+function SecurityIntro({ title, description }: { title: string; description: string }) {
+  const theme = useTheme();
+
+  return (
+    <SectionCard icon={LockKeyholeIcon} iconSize={18}>
+      <View style={styles.hero}>
+        <View style={[styles.heroIcon, { backgroundColor: withAlpha(theme.tint, 0.16) }]}>
+          <ThemedIcon icon={ShieldKeyholeIcon} size={64} color="tint" strokeWidth={1.2} />
+        </View>
+        <View style={styles.pinRow}>
+          {[0, 1, 2, 3].map((index) => (
+            <View
+              key={index}
+              style={[
+                styles.pinDot,
+                index < 3
+                  ? { backgroundColor: theme.text }
+                  : { borderColor: theme.border, borderWidth: 1 },
+              ]}
+            />
+          ))}
+        </View>
+        <ThemedText type="heading" style={styles.heroText}>
+          {title}
+        </ThemedText>
+        <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.heroText}>
+          {description}
+        </ThemedText>
+        <AppButton
+          label="Vault settings"
+          icon={SettingsIcon}
+          variant="ghost"
+          onPress={() => router.push('/settings/privacy')}
+        />
+      </View>
+    </SectionCard>
+  );
+}
+
 const styles = StyleSheet.create({
+  hero: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.base,
+  },
+  heroIcon: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.xs,
+  },
+  heroText: {
+    textAlign: 'center',
+  },
+  pinRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginVertical: Spacing.xs,
+  },
+  pinDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
   folderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
+    gap: Spacing.xs,
   },
   folderInfo: {
     flex: 1,

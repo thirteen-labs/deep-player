@@ -3,16 +3,26 @@ import { ServerSquareIcon } from '@solar-icons/react-native/linear/server-square
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { FolderSection } from '@/components/folders/folder-section';
 import { ThemedText } from '@/components/themed-text';
-import { EmptyState, LoadingState, Screen, SectionCard, SegmentedControl, TopBar } from '@/components/ui';
+import {
+  EmptyState,
+  LibraryTopBar,
+  LoadingState,
+  NowPlayingCard,
+  Screen,
+  SectionCard,
+  SegmentedControl,
+  SortMenuButton,
+} from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { SmartListsSection } from '@/features/media-lists/components';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
+import { useLayoutStore } from '@/stores/layout-store';
 import { useSortStore } from '@/stores/sort-store';
 import { countFolderTracks, createFolderTrackLookup } from '@/utils/folder-tracks';
 import { formatBytes, formatCount } from '@/utils/format';
@@ -40,8 +50,13 @@ export default function FoldersScreen() {
   const isLoaded = useDbStore((s) => s.isLoaded);
   const smartListSort = useSortStore((s) => s.smartListSort);
   const showEmpty = useSettingsStore((s) => s.settings.folders.showEmpty);
+  const listLayout = useLayoutStore((s) => s.listLayout);
 
   const [segment, setSegment] = useState<FoldersSegment>('smart');
+  const { width } = useWindowDimensions();
+  // Physical folders use a two-column grid on wide phones (§5). A list layout
+  // leaves the column count undefined so the rows follow the top-bar switch.
+  const folderColumns = listLayout === 'grid' ? (width >= 600 ? 2 : 1) : undefined;
 
   useEffect(() => {
     if (!isLoaded) void load();
@@ -85,9 +100,13 @@ export default function FoldersScreen() {
   return (
     <Screen
       header={
-        <TopBar showLogo={false} showSmartSort showSearch showNotifications={false} />
+        <LibraryTopBar
+          title="Folders"
+          showLayoutToggle
+          sort={<SortMenuButton accessibilityLabel="Smart lists" icon={StarsIcon} kind="smart" />}
+        />
       }>
-      <ThemedText type="title">Folders</ThemedText>
+      <NowPlayingCard />
 
       <SegmentedControl
         variant="gradient"
@@ -112,6 +131,7 @@ export default function FoldersScreen() {
             folderTracks={folderTracks}
             unit="videos"
             isLoading={!isLoaded}
+            columns={folderColumns}
             emptyMessage="No folders yet"
             emptyDescription="Folders with videos appear here once your library is scanned."
             onOpen={openFolder}
@@ -126,6 +146,7 @@ export default function FoldersScreen() {
               folderTracks={folderTracks}
               unit="videos"
               isLoading={false}
+              columns={folderColumns}
               emptyMessage="No smart folders yet"
               emptyDescription="Add videos with matching series names to build them automatically."
               onOpen={openFolder}

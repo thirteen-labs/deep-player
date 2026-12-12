@@ -1,6 +1,9 @@
 import { useEvent, useEventListener } from 'expo';
 import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
+import { LockIcon } from '@solar-icons/react-native/linear/lock';
+import { LockUnlockedIcon } from '@solar-icons/react-native/linear/lock-unlocked';
 import { MaximizeIcon } from '@solar-icons/react-native/linear/maximize';
+import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { MinimizeIcon } from '@solar-icons/react-native/linear/minimize';
 import { PauseIcon } from '@solar-icons/react-native/linear/pause';
 import { PlayIcon } from '@solar-icons/react-native/linear/play';
@@ -12,7 +15,7 @@ import { WindowFrameIcon } from '@solar-icons/react-native/linear/window-frame';
 import { NavigationBar } from 'expo-navigation-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -25,7 +28,7 @@ import {
 import { ThemeOverrideProvider } from '@/components/theme-override';
 import { ThemedIcon } from '@/components/ui/themed-icon';
 import { ThemedText } from '@/components/themed-text';
-import { IconButton, PressableScale, Scrubber } from '@/components/ui';
+import { IconButton, PressableScale, Scrubber, SegmentedControl } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { isCapabilitySupported } from '@/features/settings/capabilities/capability.registry';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
@@ -41,6 +44,37 @@ const SAVE_INTERVAL_SECONDS = 5;
 const MIN_SAVE_SECONDS = 10;
 const END_GUARD_SECONDS = 10;
 const VIDEO_SPEEDS = [1, 1.25, 1.5, 2, 0.75, 0.5] as const;
+
+type FitMode = 'contain' | 'fill' | 'cover';
+
+const FIT_OPTIONS: { value: FitMode; label: string }[] = [
+  { value: 'contain', label: 'Fit' },
+  { value: 'fill', label: 'Fill' },
+  { value: 'cover', label: 'Zoom' },
+];
+
+const BRIGHTNESS_OPTIONS: { value: number; label: string }[] = [
+  { value: 100, label: '100%' },
+  { value: 75, label: '75%' },
+  { value: 50, label: '50%' },
+];
+
+const SUBTITLE_OPTIONS: { value: 'off' | 'on'; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'on', label: 'On' },
+];
+
+/** One labelled row in the in-player options panel. */
+function OptionRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={styles.optionRow}>
+      <ThemedText type="bodySmall" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      {children}
+    </View>
+  );
+}
 
 /** Maps the settings zoom/aspect preferences onto expo-video's content fit. */
 function resolveContentFit(
@@ -168,6 +202,15 @@ export default function VideoPlayerScreen() {
   const autoFullscreenDone = useRef(false);
 
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [showOptions, setShowOptions] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [brightness, setBrightness] = useState(100);
+  const [subtitlesOn, setSubtitlesOn] = useState(false);
+  // Player-local aspect ratio (new-design.md §11), seeded from user settings.
+  const [fitMode, setFitMode] = useState<FitMode>(() => {
+    const { zoomMode, aspectRatio } = useSettingsStore.getState().settings.video;
+    return resolveContentFit(zoomMode, aspectRatio) as FitMode;
+  });
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isInPip, setIsInPip] = useState(false);
@@ -345,11 +388,15 @@ export default function VideoPlayerScreen() {
     }
   }, [isInPip]);
 
+  // Paused videos and the options panel keep the controls pinned.
   const scheduleHide = useCallback(() => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
-    if (!isPlaying) return;
-    hideTimer.current = setTimeout(() => setControlsVisible(false), controlsTimeoutMs);
-  }, [isPlaying, controlsTimeoutMs]);
+    if (!isPlaying || showOptions) return;
+    hideTimer.current = setTimeout(() => {
+      setControlsVisible(false);
+      setShowOptions(false);
+    }, controlsTimeoutMs);
+  }, [isPlaying, showOptions, controlsTimeoutMs]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -360,10 +407,23 @@ export default function VideoPlayerScreen() {
   }, [isPlaying, scheduleHide]);
 
   const toggleControls = useCallback(() => {
+    if (locked) return;
     const next = !controlsVisible;
     setControlsVisible(next);
+    if (!next) setShowOptions(false);
     if (next) scheduleHide();
-  }, [controlsVisible, scheduleHide]);
+  }, [controlsVisible, locked, scheduleHide]);
+
+  const setSubtitles = useCallback(
+    (on: boolean) => {
+      const next = on ? (player.availableSubtitleTracks ?? [])[0] : null;
+      if (on && !next) return;
+      // eslint-disable-next-line react-hooks/immutability -- mutating the native player is intentional.
+      player.subtitleTrack = next;
+      setSubtitlesOn(on);
+    },
+    [player],
+  );
 
   // Settings can request fullscreen on playback once per video.
   useEffect(() => {
@@ -439,7 +499,10 @@ export default function VideoPlayerScreen() {
   useMediaShortcuts(shortcuts);
 
   // Keep controls pinned while paused; auto-hide only applies during playback.
-  const controlsShown = controlsVisible || !isPlaying;
+  const controlsShown = !locked && (controlsVisible || !isPlaying);
+  const dimOpacity = (100 - brightness) / 100;
+  const subtitleTracks = player.availableSubtitleTracks ?? [];
+  const audioTracks = player.availableAudioTracks ?? [];
 
   const statusMessage = error
     ? 'This video could not be loaded.'
@@ -468,7 +531,7 @@ export default function VideoPlayerScreen() {
           ref={viewRef}
           player={player}
           style={StyleSheet.absoluteFill}
-          contentFit={resolveContentFit(videoSettings.zoomMode, videoSettings.aspectRatio)}
+          contentFit={fitMode}
           nativeControls={false}
           allowsPictureInPicture={pipSupported}
           fullscreenOptions={{
@@ -481,6 +544,14 @@ export default function VideoPlayerScreen() {
           onPictureInPictureStart={() => setIsInPip(true)}
           onPictureInPictureStop={() => setIsInPip(false)}
           pointerEvents="none"
+        />
+
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: '#000000', opacity: dimOpacity },
+          ]}
         />
 
         {statusMessage ? (
@@ -537,6 +608,23 @@ export default function VideoPlayerScreen() {
                   onPress={() => void togglePictureInPicture()}
                 />
               ) : null}
+              <IconButton
+                icon={MenuDotsIcon}
+                accessibilityLabel={showOptions ? 'Hide video options' : 'Show video options'}
+                active={showOptions}
+                accessibilityState={{ expanded: showOptions }}
+                style={[styles.glassButton, glassStyle]}
+                onPress={() => setShowOptions((visible) => !visible)}
+              />
+              <IconButton
+                icon={LockIcon}
+                accessibilityLabel="Lock player controls"
+                style={[styles.glassButton, glassStyle]}
+                onPress={() => {
+                  setShowOptions(false);
+                  setLocked(true);
+                }}
+              />
             </View>
 
             <View
@@ -547,6 +635,64 @@ export default function VideoPlayerScreen() {
                   paddingBottom: insets.bottom + Spacing.three,
                 },
               ]}>
+              {showOptions ? (
+                <View
+                  style={[
+                    styles.options,
+                    {
+                      backgroundColor: withAlpha(theme.background, 0.92),
+                      borderColor: theme.border,
+                    },
+                  ]}>
+                  <OptionRow label="Aspect ratio">
+                    <SegmentedControl
+                      accessibilityLabel="Aspect ratio"
+                      options={FIT_OPTIONS}
+                      value={fitMode}
+                      onValueChange={setFitMode}
+                    />
+                  </OptionRow>
+                  <OptionRow label="Brightness">
+                    <SegmentedControl
+                      accessibilityLabel="Brightness"
+                      options={BRIGHTNESS_OPTIONS}
+                      value={brightness}
+                      onValueChange={setBrightness}
+                    />
+                  </OptionRow>
+                  {audioTracks.length > 1 ? (
+                    <OptionRow label="Audio track">
+                      <SegmentedControl
+                        accessibilityLabel="Audio track"
+                        options={audioTracks.map((audio, index) => ({
+                          value: index,
+                          label: audio.label || audio.language || `Track ${index + 1}`,
+                        }))}
+                        value={Math.max(
+                          0,
+                          audioTracks.findIndex((audio) => audio.id === player.audioTrack?.id),
+                        )}
+                        onValueChange={(index) => {
+                          const audio = audioTracks[index];
+                          if (!audio) return;
+                          // eslint-disable-next-line react-hooks/immutability -- mutating the native player is intentional.
+                          player.audioTrack = audio;
+                        }}
+                      />
+                    </OptionRow>
+                  ) : null}
+                  {subtitleTracks.length > 0 ? (
+                    <OptionRow label="Subtitles">
+                      <SegmentedControl
+                        accessibilityLabel="Subtitles"
+                        options={SUBTITLE_OPTIONS}
+                        value={subtitlesOn ? 'on' : 'off'}
+                        onValueChange={(next) => setSubtitles(next === 'on')}
+                      />
+                    </OptionRow>
+                  ) : null}
+                </View>
+              ) : null}
               <Scrubber
                 currentTime={currentTime}
                 duration={player.duration}
@@ -609,6 +755,19 @@ export default function VideoPlayerScreen() {
             </View>
           </View>
           ) : null}
+
+        {locked ? (
+          <View style={styles.lockedBar} pointerEvents="box-none">
+            <IconButton
+              icon={LockUnlockedIcon}
+              accessibilityLabel="Unlock player controls"
+              size={52}
+              iconSize={22}
+              style={[styles.glassButton, glassStyle]}
+              onPress={() => setLocked(false)}
+            />
+          </View>
+        ) : null}
         </View>
       </View>
     </ThemeOverrideProvider>
@@ -679,5 +838,20 @@ const styles = StyleSheet.create({
     borderRadius: 38,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  options: {
+    gap: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+  },
+  optionRow: {
+    gap: Spacing.one,
+  },
+  lockedBar: {
+    position: 'absolute',
+    right: Spacing.three,
+    bottom: Spacing.three,
   },
 });

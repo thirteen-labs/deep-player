@@ -1,10 +1,31 @@
+import { FolderIcon } from '@solar-icons/react-native/linear/folder';
+import { HeartIcon } from '@solar-icons/react-native/linear/heart';
+import { PlayCircleIcon } from '@solar-icons/react-native/linear/play-circle';
+import { SortIcon } from '@solar-icons/react-native/linear/sort';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { Screen, TopBar } from '@/components/ui';
-import { VideoBrowser } from '@/components/videos/video-browser';
+import {
+  CategoryPills,
+  LibraryTopBar,
+  NowPlayingCard,
+  Screen,
+  SearchBar,
+  SortMenuButton,
+  type CategoryPillOption,
+} from '@/components/ui';
+import { VideoBrowser, type VideoScope } from '@/components/videos/video-browser';
+import { Spacing } from '@/constants/theme';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useDbStore } from '@/lib/db/store';
+import { useMediaLayout } from '@/features/media-lists/hooks';
 import { scanMedia } from '@/lib/library/scan';
+
+const SCOPES: readonly CategoryPillOption<VideoScope>[] = [
+  { value: 'all', label: 'All', icon: PlayCircleIcon },
+  { value: 'folders', label: 'Folders', icon: FolderIcon },
+  { value: 'favorites', label: 'Favorites', icon: HeartIcon },
+];
 
 // Custom tabs can remount a screen when it is revisited. Keep the automatic
 // scan at module scope so tab switches never start another media scan.
@@ -19,6 +40,13 @@ export default function VideosScreen() {
   const autoScan = useSettingsStore((s) => s.settings.folders.autoScan);
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
   const [scanError, setScanError] = useState<string | null>(null);
+  // The filter pills and the search field live in the header, so their state
+  // is owned here and passed down to the browser.
+  const [scope, setScope] = useState<VideoScope>('all');
+  const [query, setQuery] = useState('');
+  // Same per-list layout the list toolbar changes, so the tab keeps the grid
+  // default and remembers the choice for this list.
+  const { layout, setLayout, preference } = useMediaLayout('video:all', 'video');
 
   const videos = useMemo(() => tracks.filter((track) => track.mediaType === 'video'), [tracks]);
 
@@ -50,7 +78,32 @@ export default function VideosScreen() {
     <Screen
       fullWidth
       scrollable={false}
-      header={<TopBar title="Videos" showLogo={false} showUniversalSort showSearch />}>
+      header={
+        <LibraryTopBar
+          title="Videos"
+          showLayoutToggle
+          layout={layout}
+          onLayoutToggle={() =>
+            setLayout(layout === 'grid' ? 'list' : 'grid', preference.columns)
+          }
+          sort={<SortMenuButton accessibilityLabel="Sort by" icon={SortIcon} kind="universal" />}>
+          <View style={styles.headerBlock}>
+            <CategoryPills
+              options={SCOPES}
+              value={scope}
+              onValueChange={setScope}
+              accessibilityLabel="Video filters"
+            />
+            <SearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search videos…"
+              accessibilityLabel="Search videos"
+            />
+          </View>
+        </LibraryTopBar>
+      }>
+      <NowPlayingCard />
       <VideoBrowser
         videos={videos}
         isLoading={!isLoaded}
@@ -58,8 +111,22 @@ export default function VideosScreen() {
         permissionDenied={/permission|denied/i.test(scanError ?? '')}
         onRetry={retryScan}
         listKey="video:all"
+        showSearch={false}
+        scope={scope}
+        query={query}
+        onQueryChange={setQuery}
+        layout={layout}
+        onLayoutChange={(next) => setLayout(next, preference.columns)}
         showContinueWatching
       />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  headerBlock: {
+    flex: 1,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+  },
+});

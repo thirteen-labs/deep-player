@@ -102,6 +102,7 @@ const defaults: DeepPlayerSettings = {
     episodeDetection: true,
     autoMatchThreshold: 90,
     suggestionThreshold: 65,
+    longVideoMinutes: 20,
   },
 
   appearance: {

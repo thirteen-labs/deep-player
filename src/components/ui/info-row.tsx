@@ -95,11 +95,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.three,
-    paddingVertical: Spacing.two,
+    gap: Spacing.base,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.half,
-    marginBottom: Spacing.one,
-    borderRadius: Spacing.two,
+    marginBottom: Spacing.xs,
+    borderRadius: Spacing.sm,
     borderCurve: 'continuous',
   },
   leading: {
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   labelLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Spacing.sm,
   },
   value: {
     flexShrink: 0,

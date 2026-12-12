@@ -117,7 +117,7 @@ export interface MediaQueryResult<T extends MediaItem = MediaItem> {
 
 export const DEFAULT_SORT: Record<MediaSection, SortConfig> = {
   smart: { field: 'title', direction: 'asc' },
-  music: { field: 'title', direction: 'asc' },
+  music: { field: 'dateAdded', direction: 'desc' },
   video: { field: 'dateAdded', direction: 'desc' },
 };
 

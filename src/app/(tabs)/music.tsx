@@ -1,11 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-
+import { StyleSheet, View } from 'react-native';
 import { AlbumList, ArtistList, PlaylistList } from '@/components/music/library-lists';
-import { MusicTopBar } from '@/components/music/music-top-bar';
-import type { MusicSection } from '@/components/music/music-tabs';
+import { MusicSortButton } from '@/components/music/music-sort-button';
+import { MusicTabs, type MusicSection } from '@/components/music/music-tabs';
 import { TrackBrowser } from '@/components/music/track-browser';
-import { NowPlayingCard, Screen } from '@/components/ui';
+import { LibraryTopBar, NowPlayingCard, Screen, SearchBar } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useMediaLayout } from '@/features/media-lists/hooks';
 import { useDbStore } from '@/lib/db/store';
 
 const MUSIC_SECTIONS: MusicSection[] = [
@@ -42,6 +44,27 @@ export default function MusicScreen() {
   const setSection = (next: MusicSection) =>
     setTabState({ param: requestedSection, section: next });
 
+  // Every Music section keeps its own list or grid choice for the top-bar
+  // switch, so picking grid for Albums does not change Songs.
+  const songs = useMediaLayout('music:songs', 'music');
+  const favorites = useMediaLayout('music:favorites', 'music');
+  const playlists = useMediaLayout('music:playlists', 'music');
+  const albums = useMediaLayout('music:albums', 'music');
+  const artists = useMediaLayout('music:artists', 'music');
+  const activeLayout =
+    section === 'favorites'
+      ? favorites
+      : section === 'playlists'
+        ? playlists
+        : section === 'albums'
+          ? albums
+          : section === 'artists'
+            ? artists
+            : songs;
+
+  // The search field sits in the header, so its term is kept here per list.
+  const [queries, setQueries] = useState({ songs: '', favorites: '' });
+
   const tracks = useDbStore((s) => s.publicTracks);
   const isLoaded = useDbStore((s) => s.isLoaded);
   const error = useDbStore((s) => s.error);
@@ -57,7 +80,37 @@ export default function MusicScreen() {
     <Screen
       fullWidth
       scrollable={section === 'playlists' || section === 'albums' || section === 'artists'}
-      header={<MusicTopBar value={section} onValueChange={setSection} listKey={`music:${section}`} />}>
+      header={
+        <LibraryTopBar
+          title="Music"
+          showLogo
+          showLayoutToggle
+          layout={activeLayout.layout}
+          onLayoutToggle={() =>
+            activeLayout.setLayout(
+              activeLayout.layout === 'grid' ? 'list' : 'grid',
+              activeLayout.preference.columns,
+            )
+          }
+
+          sort={<MusicSortButton listKey={`music:${section}`} />}>
+          <View style={styles.headerBlock}>
+            <MusicTabs value={section} onValueChange={setSection} />
+            {section === 'songs' || section === 'favorites' ? (
+              <SearchBar
+                value={queries[section]}
+                onChangeText={(value) =>
+                  setQueries((current) => ({ ...current, [section]: value }))
+                }
+                placeholder={section === 'favorites' ? 'Search favorites…' : 'Search songs…'}
+                accessibilityLabel={
+                  section === 'favorites' ? 'Search favorites' : 'Search songs'
+                }
+              />
+            ) : null}
+          </View>
+        </LibraryTopBar>
+      }>
       <NowPlayingCard />
 
       {section === 'songs' ? (
@@ -69,6 +122,11 @@ export default function MusicScreen() {
           permissionDenied={/permission|denied/i.test(error ?? '')}
           onRetry={() => void load()}
           listKey="music:songs"
+          showSearch={false}
+          query={queries.songs}
+          onQueryChange={(value) => setQueries((current) => ({ ...current, songs: value }))}
+          layout={songs.layout}
+          onLayoutChange={(next) => songs.setLayout(next, songs.preference.columns)}
         />
       ) : null}
       {section === 'favorites' ? (
@@ -80,6 +138,13 @@ export default function MusicScreen() {
           permissionDenied={/permission|denied/i.test(error ?? '')}
           onRetry={() => void load()}
           listKey="music:favorites"
+          showSearch={false}
+          query={queries.favorites}
+          onQueryChange={(value) =>
+            setQueries((current) => ({ ...current, favorites: value }))
+          }
+          layout={favorites.layout}
+          onLayoutChange={(next) => favorites.setLayout(next, favorites.preference.columns)}
           lockedFilter={{ favoritesOnly: true }}
         />
       ) : null}
@@ -89,3 +154,11 @@ export default function MusicScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  headerBlock: {
+    flex: 1,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+  },
+});

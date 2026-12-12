@@ -1,39 +1,60 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlbumIcon } from '@solar-icons/react-native/linear/album';
+import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
 import { FolderIcon } from '@solar-icons/react-native/linear/folder';
+import { HistoryIcon } from '@solar-icons/react-native/linear/history';
 import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
+import { MusicLibraryIcon } from '@solar-icons/react-native/linear/music-library';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { UserRoundedIcon } from '@solar-icons/react-native/linear/user-rounded';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { type PropsWithChildren, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TrackRow } from '@/components/track-row';
 import {
   AppButton,
+  CategoryPills,
   EmptyState,
   InfoRow,
   LoadingState,
   Screen,
   SearchBar,
   SectionCard,
+  ThemedIcon,
   TopBar,
   type AppIcon,
+  type CategoryPillOption,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getSystemSmartLists, videoSubtitle } from '@/features/media-lists/services';
 import { useMediaListStore } from '@/features/media-lists/store';
 import { useDbStore } from '@/lib/db/store';
+import { useSettingsStore } from '@/features/settings/store/settings.store';
+import { useTheme } from '@/hooks/use-theme';
 import { usePlayerStore } from '@/stores/player-store';
+import { useSearchHistoryStore } from '@/stores/search-history-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
-import { hasSearchResults, SEARCH_RESULT_LIMIT, searchLibrary } from '@/utils/search';
+import { SEARCH_RESULT_LIMIT, searchLibrary } from '@/utils/search';
+import { withAlpha } from '@/utils/color';
+
+/** Result groups the pills can narrow to (new-design.md §9). */
+type SearchFilter = 'all' | 'artists' | 'albums';
+
+const FILTERS: readonly CategoryPillOption<SearchFilter>[] = [
+  { value: 'all', label: 'All', icon: MusicLibraryIcon },
+  { value: 'artists', label: 'Artists', icon: UserRoundedIcon },
+  { value: 'albums', label: 'Albums', icon: AlbumIcon },
+];
 
 /** Universal search across songs, videos, artists, albums, playlists and folders. */
 export default function SearchScreen() {
   const params = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(() => String(params.q ?? ''));
+  const [filter, setFilter] = useState<SearchFilter>('all');
 
   const tracks = useDbStore((s) => s.publicTracks);
   const artists = useDbStore((s) => s.artists);
@@ -42,15 +63,27 @@ export default function SearchScreen() {
   const folders = useDbStore((s) => s.folders);
   const positions = useDbStore((s) => s.playbackPositions);
   const customSmartLists = useMediaListStore((s) => s.customSmartLists);
+  const longVideoMinutes = useSettingsStore((s) => s.settings.folders.longVideoMinutes);
   const isLoaded = useDbStore((s) => s.isLoaded);
   const error = useDbStore((s) => s.error);
   const load = useDbStore((s) => s.load);
   const play = usePlayerStore((s) => s.play);
   const activeTrackId = usePlayerStore((s) => s.track?.id);
+  const historyTerms = useSearchHistoryStore((s) => s.terms);
+  const addSearchTerm = useSearchHistoryStore((s) => s.add);
+  const clearHistory = useSearchHistoryStore((s) => s.clear);
 
   useEffect(() => {
     if (!isLoaded) void load();
   }, [isLoaded, load]);
+
+  // Save a term once the user stops typing, so history reflects real searches.
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) return;
+    const timer = setTimeout(() => addSearchTerm(term), 1500);
+    return () => clearTimeout(timer);
+  }, [addSearchTerm, query]);
 
   const results = useMemo(
     () =>
@@ -60,12 +93,77 @@ export default function SearchScreen() {
         albums,
         playlists,
         folders,
-        smartLists: [...getSystemSmartLists(), ...customSmartLists],
+        smartLists: [...getSystemSmartLists(longVideoMinutes), ...customSmartLists],
       }),
-    [albums, artists, customSmartLists, folders, playlists, query, tracks],
+    [albums, artists, customSmartLists, folders, longVideoMinutes, playlists, query, tracks],
   );
   const hasQuery = query.trim().length > 0;
-  const found = hasSearchResults(results);
+
+  // The pills narrow the result groups: All keeps every group, Artists and
+  // Albums keep their group and hide the rest.
+  const shows = {
+    songs: filter === 'all',
+    videos: filter === 'all',
+    artists: filter !== 'albums',
+    albums: filter !== 'artists',
+    playlists: filter === 'all',
+    folders: filter === 'all',
+    smartLists: filter === 'all',
+  };
+  const visibleCount =
+    (shows.songs ? results.songs.length : 0) +
+    (shows.videos ? results.videos.length : 0) +
+    (shows.artists ? results.artists.length : 0) +
+    (shows.albums ? results.albums.length : 0) +
+    (shows.playlists ? results.playlists.length : 0) +
+    (shows.folders ? results.folders.length : 0) +
+    (shows.smartLists ? results.smartLists.length : 0);
+
+  // Browse rows shown before typing: one row per library category, with the
+  // number of items it holds.
+  const browseRows: {
+    key: string;
+    label: string;
+    icon: AppIcon;
+    count: number;
+    onPress: () => void;
+  }[] = [
+    {
+      key: 'artists',
+      label: 'Artists',
+      icon: UserRoundedIcon,
+      count: artists.length,
+      onPress: () => router.push({ pathname: '/music', params: { section: 'artists' } }),
+    },
+    {
+      key: 'albums',
+      label: 'Albums',
+      icon: AlbumIcon,
+      count: albums.length,
+      onPress: () => router.push({ pathname: '/music', params: { section: 'albums' } }),
+    },
+    {
+      key: 'playlists',
+      label: 'Playlists',
+      icon: PlaylistIcon,
+      count: playlists.length,
+      onPress: () => router.push({ pathname: '/music', params: { section: 'playlists' } }),
+    },
+    {
+      key: 'tracks',
+      label: 'Tracks',
+      icon: MusicNoteIcon,
+      count: tracks.filter((track) => track.mediaType !== 'video').length,
+      onPress: () => router.push({ pathname: '/music', params: { section: 'songs' } }),
+    },
+    {
+      key: 'videos',
+      label: 'Videos',
+      icon: VideoLibraryIcon,
+      count: tracks.filter((track) => track.mediaType === 'video').length,
+      onPress: () => router.push('/videos'),
+    },
+  ].filter((row) => filter === 'all' || row.key === filter);
 
   return (
     <Screen header={<TopBar title="Search" showBack showSearch={false} />}>
@@ -75,6 +173,13 @@ export default function SearchScreen() {
         placeholder="Search songs, videos, lists, artists…"
         accessibilityLabel="Search your library"
         autoFocus
+      />
+
+      <CategoryPills
+        options={FILTERS}
+        value={filter}
+        onValueChange={setFilter}
+        accessibilityLabel="Search filters"
       />
 
       {error ? (
@@ -87,20 +192,61 @@ export default function SearchScreen() {
       ) : !isLoaded ? (
         <LoadingState message="Loading library…" />
       ) : !hasQuery ? (
-        <SectionCard title="Search everything" icon={MagnifierIcon} iconSize={20}>
-          <ThemedText type="bodySmall" themeColor="textSecondary">
-            Find songs, videos, smart lists, artists, albums, playlists and folders in one place.
-          </ThemedText>
-        </SectionCard>
-      ) : !found ? (
+        <>
+          {historyTerms.length > 0 ? (
+            <SectionCard
+              title="Recent searches"
+              icon={HistoryIcon}
+              iconSize={18}
+              gap={Spacing.xs}
+              action={
+                <AppButton
+                  label="Clear"
+                  accessibilityLabel="Clear search history"
+                  variant="ghost"
+                  size="small"
+                  onPress={clearHistory}
+                />
+              }>
+              {historyTerms.map((term) => (
+                <InfoRow
+                  key={term}
+                  label={term}
+                  icon={MagnifierIcon}
+                  onPress={() => setQuery(term)}
+                />
+              ))}
+            </SectionCard>
+          ) : null}
+
+          {browseRows.length > 0 ? (
+            <SectionCard title="Your library" icon={MagnifierIcon} iconSize={18} gap={Spacing.xs}>
+              {browseRows.map((row) => (
+                <CategoryRow
+                  key={row.key}
+                  label={row.label}
+                  count={row.count}
+                  icon={row.icon}
+                  onPress={row.onPress}
+                />
+              ))}
+            </SectionCard>
+          ) : (
+            <EmptyState
+              message="Nothing to browse yet"
+              description="Add media to your library, then search it here."
+            />
+          )}
+        </>
+      ) : visibleCount === 0 ? (
         <EmptyState
           icon={MagnifierIcon}
-          message="No results found"
+          message={filter === 'all' ? 'No results found' : `No ${filter} found`}
           description="Try a different title, artist, album, list or folder name."
         />
       ) : (
         <>
-          {results.songs.length > 0 ? (
+          {shows.songs && results.songs.length > 0 ? (
             <ResultSection title="Songs" icon={MusicNoteIcon} count={results.songs.length}>
               {results.songs.map((track) => (
                 <TrackRow
@@ -114,7 +260,7 @@ export default function SearchScreen() {
             </ResultSection>
           ) : null}
 
-          {results.videos.length > 0 ? (
+          {shows.videos && results.videos.length > 0 ? (
             <ResultSection title="Videos" icon={VideoLibraryIcon} count={results.videos.length}>
               {results.videos.map((track) => (
                 <InfoRow
@@ -131,7 +277,7 @@ export default function SearchScreen() {
             </ResultSection>
           ) : null}
 
-          {results.artists.length > 0 ? (
+          {shows.artists && results.artists.length > 0 ? (
             <ResultSection title="Artists" icon={UserRoundedIcon} count={results.artists.length}>
               {results.artists.map((artist) => (
                 <InfoRow
@@ -144,7 +290,7 @@ export default function SearchScreen() {
             </ResultSection>
           ) : null}
 
-          {results.albums.length > 0 ? (
+          {shows.albums && results.albums.length > 0 ? (
             <ResultSection title="Albums" icon={AlbumIcon} count={results.albums.length}>
               {results.albums.map((album) => (
                 <InfoRow
@@ -162,7 +308,7 @@ export default function SearchScreen() {
             </ResultSection>
           ) : null}
 
-          {results.playlists.length > 0 ? (
+          {shows.playlists && results.playlists.length > 0 ? (
             <ResultSection title="Playlists" icon={PlaylistIcon} count={results.playlists.length}>
               {results.playlists.map((playlist) => (
                 <InfoRow
@@ -175,7 +321,7 @@ export default function SearchScreen() {
             </ResultSection>
           ) : null}
 
-          {results.folders.length > 0 ? (
+          {shows.folders && results.folders.length > 0 ? (
             <ResultSection title="Folders" icon={FolderIcon} count={results.folders.length}>
               {results.folders.map((folder) => (
                 <InfoRow
@@ -189,7 +335,7 @@ export default function SearchScreen() {
             </ResultSection>
           ) : null}
 
-          {results.smartLists.length > 0 ? (
+          {shows.smartLists && results.smartLists.length > 0 ? (
             <ResultSection title="Smart Lists" icon={StarsIcon} count={results.smartLists.length}>
               {results.smartLists.map((list) => (
                 <InfoRow
@@ -212,6 +358,35 @@ export default function SearchScreen() {
   );
 }
 
+/** Library category row: tinted icon badge, number of items, chevron. */
+function CategoryRow({
+  label,
+  count,
+  icon,
+  onPress,
+}: {
+  label: string;
+  count: number;
+  icon: AppIcon;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <InfoRow
+      label={label}
+      subtitle={`${count} found`}
+      leading={
+        <View style={[styles.badge, { backgroundColor: withAlpha(theme.tint, 0.16) }]}>
+          <ThemedIcon icon={icon} size={20} color="tint" />
+        </View>
+      }
+      value={<ThemedIcon icon={AltArrowRightIcon} size={18} color="textMuted" />}
+      onPress={onPress}
+    />
+  );
+}
+
 function ResultSection({
   title,
   icon,
@@ -224,10 +399,18 @@ function ResultSection({
       subtitle={`${count} result${count === 1 ? '' : 's'}`}
       icon={icon}
       iconSize={18}
-      gap={Spacing.one}>
+      gap={Spacing.xs}>
       {children}
     </SectionCard>
   );
 }
 
-
+const styles = StyleSheet.create({
+  badge: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

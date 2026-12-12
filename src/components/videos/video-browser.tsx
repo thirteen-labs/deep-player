@@ -4,13 +4,12 @@ import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
 import { CloseIcon } from '@solar-icons/react-native/linear/close';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { PlayCircleIcon } from '@solar-icons/react-native/linear/play-circle';
-import { PlayIcon } from '@solar-icons/react-native/linear/play';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { AppBottomSheet, AppButton, ContinueCard, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SelectionBadge, ThemedIcon } from '@/components/ui';
+import { AppBottomSheet, AppButton, ContinueCard, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SelectionBadge, ThemedIcon, VideoCardSkeleton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { IconSize, Radius } from '@/constants/typography';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
@@ -42,6 +41,8 @@ import {
 import { deleteConfirmationMessage, videoSubtitle } from '@/features/media-lists/services';
 import { resolutionLabel, type MediaFilter } from '@/features/media-lists/types';
 
+export type VideoScope = 'all' | 'folders' | 'favorites';
+
 type VideoBrowserProps = {
   title?: string;
   videos: Track[];
@@ -51,7 +52,15 @@ type VideoBrowserProps = {
   /** Re-runs the media scan after a failure. */
   onRetry?: () => void;
   listKey?: string;
+  /** Controlled layout; the top-bar switch drives it when provided. */
+  layout?: 'grid' | 'list';
+  onLayoutChange?: (layout: 'grid' | 'list') => void;
   showSearch?: boolean;
+  /** Controlled search term, for a search field outside this list. */
+  query?: string;
+  onQueryChange?: (value: string) => void;
+  /** Library scope chosen by the filter pills above the list. */
+  scope?: VideoScope;
   /** Shows the dedicated Continue Watching rail (new-design.md §8.4). */
   showContinueWatching?: boolean;
 };
@@ -65,28 +74,51 @@ export function VideoBrowser({
   permissionDenied = false,
   onRetry,
   listKey = 'video:all',
+  layout: controlledLayout,
+  onLayoutChange,
   showSearch = true,
+  query: controlledQuery,
+  onQueryChange: onControlledQueryChange,
+  scope = 'all',
   showContinueWatching = false,
 }: VideoBrowserProps) {
   const resolvedKey = `video:${listKey.replace(/^video:/, '')}`;
   useLegacySortBridge(resolvedKey, 'video');
   const { sort } = useMediaSort(resolvedKey, 'video');
   const { filter, setFilter, clearFilter } = useMediaFilter(resolvedKey);
-  const { layout, setLayout, preference } = useMediaLayout(resolvedKey, 'video');
+  const { layout: listLayout, setLayout, preference } = useMediaLayout(resolvedKey, 'video');
+  const layout = controlledLayout ?? listLayout;
+  const changeLayout = (next: 'grid' | 'list') => {
+    if (onLayoutChange) onLayoutChange(next);
+    else setLayout(next, preference.columns);
+  };
   const context = useLibraryMediaContext();
   const hideArtwork = useSettingsStore((s) => s.settings.privacy.hideSensitiveThumbnails);
   const hideRecentMedia = useSettingsStore((s) => s.settings.privacy.hideRecentMedia);
   const columns = useAdaptiveColumns(preference.columns);
 
-  const [query, setQuery] = useState('');
+  const [localQuery, setLocalQuery] = useState('');
+  // A caller may own the search term and show the only search field above the
+  // list; such callers pass `showSearch={false}` so this row has no field.
+  const query = controlledQuery ?? localQuery;
+  const setQuery = onControlledQueryChange ?? setLocalQuery;
   const [sheetVersion, setSheetVersion] = useState(0);
   const filterSheetRef = useRef<ComponentRef<typeof AppBottomSheet>>(null);
+
+  // The filter pills narrow the list before the query engine runs.
+  const scopedVideos = useMemo(() => {
+    if (scope === 'favorites') return videos.filter((track) => track.favorite);
+    if (scope === 'folders') {
+      return videos.filter((track) => (context.folderIdsByTrack?.[track.id]?.length ?? 0) > 0);
+    }
+    return videos;
+  }, [context, scope, videos]);
 
   const effectiveFilter = useMemo<MediaFilter>(
     () => ({ ...filter, mediaTypes: ['video'] }),
     [filter],
   );
-  const { items: visibleVideos, total } = useMediaQuery(videos, {
+  const { items: visibleVideos, total } = useMediaQuery(scopedVideos, {
     search: query,
     filter: effectiveFilter,
     sort,
@@ -154,6 +186,7 @@ export function VideoBrowser({
   );
 
   const continueHeader =
+    scope === 'all' &&
     continueItems.length > 0 &&
     !selection.selectionMode &&
     !query.trim() &&
@@ -200,7 +233,7 @@ export function VideoBrowser({
               label={layout === 'grid' ? 'List' : 'Grid'}
               variant="ghost"
               size="small"
-              onPress={() => setLayout(layout === 'grid' ? 'list' : 'grid', preference.columns)}
+              onPress={() => changeLayout(layout === 'grid' ? 'list' : 'grid')}
             />
           </View>
         }
@@ -218,7 +251,15 @@ export function VideoBrowser({
         />
       ) : null}
 
-      {state ? (
+      {state === 'loading' ? (
+        <View style={styles.skeletonGrid} accessibilityLabel="Loading videos" accessible>
+          {Array.from({ length: Math.max(2, columns) * 3 }, (_, index) => (
+            <View key={index} style={styles.skeletonCell}>
+              <VideoCardSkeleton />
+            </View>
+          ))}
+        </View>
+      ) : state ? (
         <MediaListStateView
           kind={state}
           message={state === 'empty' ? `No ${title.toLowerCase()} yet.` : undefined}
@@ -479,16 +520,6 @@ function VideoRow({
       </PressableScale>
       {!selectionMode ? (
         <IconButton
-          icon={PlayIcon}
-          accessibilityLabel={`Play ${track.title || track.uri}`}
-          size={44}
-          iconSize={IconSize.md}
-          variant="plain"
-          onPress={onPress}
-        />
-      ) : null}
-      {!selectionMode ? (
-        <IconButton
           icon={MenuDotsIcon}
           accessibilityLabel={`More options for ${track.title || track.uri}`}
           size={44}
@@ -504,38 +535,47 @@ function VideoRow({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    gap: Spacing.two,
+    gap: Spacing.sm,
   },
   toolbarActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
+    gap: Spacing.xs,
   },
   list: {
     flex: 1,
     minHeight: 0,
   },
+  skeletonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    padding: Spacing.sm,
+  },
+  skeletonCell: {
+    width: '50%',
+    padding: Spacing.xs,
+  },
   continueSection: {
-    paddingHorizontal: Spacing.two,
-    paddingTop: Spacing.three,
-    gap: Spacing.two,
+    paddingHorizontal: Spacing.sm,
+    paddingTop: Spacing.base,
+    gap: Spacing.sm,
   },
   continueContent: {
-    gap: Spacing.two,
-    paddingRight: Spacing.two,
+    gap: Spacing.sm,
+    paddingRight: Spacing.sm,
   },
   gridItem: {
     flex: 1,
     minWidth: 0,
-    padding: Spacing.one,
+    padding: Spacing.xs,
   },
   tile: {
     borderRadius: Radius.md,
-    padding: Spacing.one,
-    gap: Spacing.one,
+    padding: Spacing.xs,
+    gap: Spacing.xs,
   },
   tileMain: {
-    gap: Spacing.one,
+    gap: Spacing.xs,
   },
   tileTitle: {
     marginTop: Spacing.half,
@@ -562,9 +602,9 @@ const styles = StyleSheet.create({
   },
   durationBadge: {
     position: 'absolute',
-    right: Spacing.two,
-    bottom: Spacing.two,
-    paddingHorizontal: Spacing.one,
+    right: Spacing.sm,
+    bottom: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
     paddingVertical: Spacing.half,
     borderRadius: Radius.sm,
     backgroundColor: 'rgba(0,0,0,0.65)',
@@ -584,21 +624,21 @@ const styles = StyleSheet.create({
   },
   tileMore: {
     position: 'absolute',
-    top: Spacing.one,
-    right: Spacing.one,
+    top: Spacing.xs,
+    right: Spacing.xs,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
-    paddingVertical: Spacing.one,
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.half,
   },
   rowMain: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.base,
   },
   rowCopy: {
     flex: 1,

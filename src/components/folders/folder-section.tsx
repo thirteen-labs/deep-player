@@ -26,6 +26,8 @@ type FolderSectionProps = {
   emptyMessage: string;
   emptyDescription?: string;
   isLoading?: boolean;
+  /** Tile columns on wide phones; the Folders screen passes 1 or 2 (§5). */
+  columns?: number;
   onOpen: (id: string) => void;
 };
 
@@ -41,6 +43,7 @@ export function FolderSection({
   emptyMessage,
   emptyDescription,
   isLoading = false,
+  columns,
   onOpen,
 }: FolderSectionProps) {
   const items = useMemo<CollectionItem[]>(
@@ -66,7 +69,7 @@ export function FolderSection({
   return (
     <SectionCard title={title} subtitle={subtitle} flush padding={Spacing.half} gap={Spacing.half}>
       {isLoading ? <LoadingState message={`Loading ${title.toLowerCase()}…`} /> : null}
-      {!isLoading && folders.length > 0 ? <CollectionList items={items} /> : null}
+      {!isLoading && folders.length > 0 ? <CollectionList items={items} columns={columns} /> : null}
       {!isLoading && folders.length === 0 ? (
         <EmptyState message={emptyMessage} description={emptyDescription} />
       ) : null}

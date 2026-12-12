@@ -194,10 +194,10 @@ export default function AudioPlayerScreen() {
             />
             <View style={styles.trackInfo}>
               <View style={styles.trackCopy}>
-                <ThemedText type="subtitle" numberOfLines={2} selectable>
+                <ThemedText type="subtitle" numberOfLines={2} selectable style={styles.centeredText}>
                   {track.title || track.uri}
                 </ThemedText>
-                <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1} selectable>
+                <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1} selectable style={styles.centeredText}>
                   {track.artist || 'Unknown artist'}
                 </ThemedText>
               </View>
@@ -326,6 +326,50 @@ export default function AudioPlayerScreen() {
             </ThemedText>
           </View>
 
+          {!showQueue && queueIndex < queue.length - 1 ? (
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Show up next"
+              onPress={() => setShowQueue(true)}
+              style={[
+                styles.upNext,
+                { backgroundColor: playerTheme.backgroundElement, borderColor: playerTheme.border },
+              ]}>
+              <View style={styles.upNextHeader}>
+                <ThemedText type="label">Up Next</ThemedText>
+                <ThemedText type="bodySmall" themeColor="textSecondary">
+                  {queue.length - queueIndex - 1} tracks
+                </ThemedText>
+                <View style={styles.upNextChevron}>
+                  <ThemedIcon icon={AltArrowUpIcon} size={18} color="textSecondary" />
+                </View>
+              </View>
+              <View style={styles.upNextRow}>
+                <MediaArtwork
+                  uri={showArtwork ? queue[queueIndex + 1]?.artworkUri : null}
+                  size={44}
+                  radius={10}
+                />
+                <View style={styles.upNextCopy}>
+                  <ThemedText type="label" numberOfLines={1}>
+                    {queue[queueIndex + 1]?.title || queue[queueIndex + 1]?.uri}
+                  </ThemedText>
+                  <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
+                    {queue[queueIndex + 1]?.artist || 'Unknown artist'}
+                  </ThemedText>
+                </View>
+                <IconButton
+                  icon={PlayIcon}
+                  accessibilityLabel={`Play ${queue[queueIndex + 1]?.title || 'next track'}`}
+                  size={44}
+                  iconSize={IconSize.md}
+                  variant="plain"
+                  onPress={() => playAt(queueIndex + 1)}
+                />
+              </View>
+            </PressableScale>
+          ) : null}
+
           {showQueue ? (
             <View
               style={[
@@ -432,7 +476,7 @@ export default function AudioPlayerScreen() {
             </ThemedText>
           ) : null}
 
-          <View style={{ height: Spacing.two }} />
+          <View style={{ height: Spacing.sm }} />
         </ScrollView>
       </ScreenBackground>
       <TrackSheetHost owner="player" />
@@ -445,20 +489,20 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.three,
-    gap: Spacing.three,
+    paddingHorizontal: Spacing.base,
+    paddingTop: Spacing.base,
+    gap: Spacing.base,
   },
   empty: {
     flexGrow: 1,
     justifyContent: 'center',
-    gap: Spacing.three,
-    padding: Spacing.four,
+    gap: Spacing.base,
+    padding: Spacing.xl,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Spacing.sm,
   },
   headerCopy: {
     flex: 1,
@@ -467,20 +511,21 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    gap: Spacing.four,
+    gap: Spacing.xl,
   },
   artwork: {},
   trackInfo: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Spacing.sm,
     // 12dp here + 16dp screen padding = the spec's 28dp info inset (§10).
     paddingHorizontal: Spacing.md,
   },
   trackCopy: {
     flex: 1,
     gap: Spacing.half,
+    alignItems: 'center',
   },
   transport: {
     flexDirection: 'row',
@@ -499,11 +544,11 @@ const styles = StyleSheet.create({
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Spacing.sm,
   },
   errorCard: {
-    gap: Spacing.two,
-    padding: Spacing.two,
+    gap: Spacing.sm,
+    padding: Spacing.sm,
     borderRadius: Radius.lg,
     borderCurve: 'continuous',
     borderWidth: 1,
@@ -516,13 +561,41 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     textAlign: 'right',
   },
+  centeredText: {
+    textAlign: 'center',
+  },
+  upNext: {
+    gap: Spacing.sm,
+    padding: Spacing.sm,
+    borderRadius: Radius.xl,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+  },
+  upNextHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  upNextChevron: {
+    marginLeft: 'auto',
+  },
+  upNextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  upNextCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: Spacing.half,
+  },
   bufferingLabel: {
     textAlign: 'center',
-    marginTop: -Spacing.two,
+    marginTop: -Spacing.sm,
   },
   queue: {
-    gap: Spacing.two,
-    padding: Spacing.two,
+    gap: Spacing.sm,
+    padding: Spacing.sm,
     borderRadius: Radius.xl,
     borderCurve: 'continuous',
     borderWidth: 1,
@@ -543,7 +616,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Spacing.sm,
     minWidth: 0,
     paddingVertical: Spacing.half,
   },

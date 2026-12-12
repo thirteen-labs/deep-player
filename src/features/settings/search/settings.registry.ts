@@ -173,6 +173,7 @@ export const SETTINGS_REGISTRY: SettingSearchEntry[] = [
   e('folders.episodeDetection', 'Episode detection', 'Detect episodes.', FOL, SETTINGS_ROUTES.foldersSmart, 'boolean', ['episode']),
   e('folders.autoMatchThreshold', 'Auto-match threshold', 'Confidence for automatic grouping (0-100).', FOL, SETTINGS_ROUTES.foldersSmart, 'slider', ['threshold', 'confidence']),
   e('folders.suggestionThreshold', 'Suggestion threshold', 'Confidence for suggesting approval (0-100).', FOL, SETTINGS_ROUTES.foldersSmart, 'slider', ['threshold', 'confidence']),
+  e('folders.longVideoMinutes', 'Long video length', 'Minutes before a video joins Long Videos.', FOL, SETTINGS_ROUTES.foldersOrganization, 'slider', ['long', 'duration', 'videos']),
 
   /* ---- 4.7 Appearance ---- */
   e('appearance.mode', 'Appearance mode', 'Light, dark or system.', APP, SETTINGS_ROUTES.appearanceThemes, 'enum', ['dark mode', 'light', 'theme']),

@@ -183,8 +183,19 @@ const ASC_TITLE: SortConfig = { field: 'title', direction: 'asc' };
 const DESC_PLAY_COUNT: SortConfig = { field: 'playCount', direction: 'desc' };
 
 /** Built-in collections, ordered as the product spec lists them. */
-export function getSystemSmartLists(): SmartList[] {
+/**
+ * Built-in smart lists. `longVideoMinutes` comes from settings (new-design.md
+ * §4.4: the Long Videos threshold is configurable).
+ */
+export function getSystemSmartLists(longVideoMinutes = 20): SmartList[] {
   return [
+    systemList(
+      'my-videos',
+      'My Videos',
+      ['video'],
+      { operator: 'AND', rules: [rule('mediaType', 'equals', 'video')] },
+      DESC_DATE,
+    ),
     systemList('recently-added', 'Recently Added', ['music', 'video'], { operator: 'AND', rules: [] }, DESC_DATE),
     systemList(
       'recently-played',
@@ -250,7 +261,10 @@ export function getSystemSmartLists(): SmartList[] {
       ['video'],
       {
         operator: 'AND',
-        rules: [rule('mediaType', 'equals', 'video'), rule('duration', 'greater_than', 1200)],
+        rules: [
+          rule('mediaType', 'equals', 'video'),
+          rule('duration', 'greater_than', Math.max(1, longVideoMinutes) * 60),
+        ],
       },
       { field: 'duration', direction: 'desc' },
     ),
