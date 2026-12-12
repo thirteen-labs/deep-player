@@ -165,7 +165,8 @@
       "expo-sharing",
       "expo-secure-store",
       "expo-image",
-      "@obsidian_north/nexa-metadata"
+      "@obsidian_north/nexa-metadata",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
