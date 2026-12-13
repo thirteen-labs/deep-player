@@ -38,6 +38,7 @@ export function SettingsLandingRow({ title, value, icon, onPress }: SettingsLand
       <ThemedText type="body" style={styles.title} numberOfLines={1}>
         {title}
       </ThemedText>
+      <View style={styles.spacer} />
       {value ? (
         <ThemedText type="metadata" themeColor="textSecondary" style={styles.value} numberOfLines={1}>
           {value}
@@ -65,6 +66,9 @@ const styles = StyleSheet.create({
   },
   title: {
     flexShrink: 1,
+  },
+  spacer: {
+    flex: 1,
   },
   value: {
     flexShrink: 1,
