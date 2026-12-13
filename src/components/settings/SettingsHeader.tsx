@@ -43,7 +43,7 @@ export function SettingsHeader({ title, subtitle, onBack, action }: SettingsHead
 }
 
 const styles = StyleSheet.create({
-  container: { flexDirection: 'row', alignItems: 'center', gap: Spacing.base, paddingVertical: Spacing.sm },
+  container: { flexDirection: 'row', alignItems: 'center', gap: Spacing.base, paddingVertical: Spacing.md },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   labels: { flex: 1, gap: 2 },
   action: { marginLeft: 'auto' },

@@ -27,7 +27,7 @@ type LibraryTopBarProps = {
  */
 export function LibraryTopBar({
   title,
-  showLogo = false,
+  showLogo = true,
   showLayoutToggle = false,
   layout,
   onLayoutToggle,

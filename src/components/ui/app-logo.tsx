@@ -2,8 +2,12 @@ import { Image, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { PressableScale } from './pressable-scale';
+
+const MARK_DARK = require('@/assets/images/transparent/white.png');
+const MARK_LIGHT = require('@/assets/images/transparent/black.png');
 
 type AppLogoProps = {
   /** Hide the wordmark, e.g. on narrow screens. */
@@ -13,12 +17,13 @@ type AppLogoProps = {
 
 /** Brand mark used at the far start of the top bar. */
 export function AppLogo({ compact = false, onPress }: AppLogoProps) {
+  const theme = useTheme();
   const content = (
     <View style={styles.row}>
       <Image
-        source={require('@/assets/images/icon-purple.jpg')}
+        source={theme.isDark ? MARK_DARK : MARK_LIGHT}
         style={styles.mark}
-        resizeMode="cover"
+        resizeMode="contain"
         accessibilityLabel="Deep Player"
       />
       {!compact ? (
@@ -52,11 +57,8 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   mark: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
+    width: 28,
+    height: 28,
   },
   wordmark: {
     letterSpacing: 0.2,

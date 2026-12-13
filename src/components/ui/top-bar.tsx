@@ -132,8 +132,8 @@ export function TopBar({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    paddingTop: Spacing.sm,
-    gap: Spacing.xs,
+    paddingTop: Spacing.md,
+    gap: Spacing.sm,
   },
   bar: {
     width: '100%',

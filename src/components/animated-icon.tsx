@@ -10,6 +10,9 @@ import { useTheme } from '@/hooks/use-theme';
 
 const DURATION = 600;
 
+const SPLASH_MARK_DARK = require('@/assets/images/transparent/white.png');
+const SPLASH_MARK_LIGHT = require('@/assets/images/transparent/black.png');
+
 export function AnimatedSplashOverlay() {
   const theme = useTheme();
   const motionEnabled = useMotionEnabled();
@@ -37,7 +40,9 @@ export function AnimatedSplashOverlay() {
     },
   });
 
-  const image = <Image style={styles.image} source={require('@/assets/images/splash.png')} />;
+  const image = (
+    <Image style={styles.image} source={theme.isDark ? SPLASH_MARK_DARK : SPLASH_MARK_LIGHT} contentFit="contain" />
+  );
 
   if (!motionEnabled) {
     return (
@@ -78,7 +83,7 @@ export function AnimatedSplashOverlay() {
 const styles = StyleSheet.create({
   image: {
     width: 76,
-    height: 71,
+    height: 76,
   },
   splashOverlay: {
     ...StyleSheet.absoluteFill,

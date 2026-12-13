@@ -4,20 +4,20 @@
     "slug": "deep-player",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon-purple.jpg",
+    "icon": "./assets/images/transparent/slate.png",
     "scheme": "deepplayer",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon-purple.jpg",
+      "icon": "./assets/images/icons/green.png",
       "requireFullScreen": true
     },
     "android": {
       "package": "com.deep.player",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/images/icon-purple.jpg",
-        "backgroundImage": "./assets/images/icon-purple.jpg",
-        "monochromeImage": "./assets/images/icon-purple.jpg"
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/images/icons/blue.png",
+        "backgroundImage": "./assets/images/icons/blue.png",
+        "monochromeImage": "./assets/images/icons/blue.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -34,7 +34,7 @@
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/icon-purple.jpg"
+      "favicon": "./assets/images/icons/lime.png"
     },
     "plugins": [
       [
@@ -49,8 +49,8 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#070711",
-          "image": "./assets/images/newer.png",
+          "backgroundColor": "#0A0A0A",
+          "image": "./assets/images/name/thick.png",
           "imageWidth": 180
         }
       ],
@@ -87,7 +87,7 @@
       [
         "expo-notifications",
         {
-          "color": "#7887FF"
+          "color": "#000000"
         }
       ],
       "expo-media-library",
@@ -98,65 +98,65 @@
         [
           {
             "name": "IconPurple",
-            "ios": "./assets/images/icon-purple.png",
+            "ios": "./assets/images/icons/purple.png",
             "android": {
-              "foregroundImage": "./assets/images/icon-purple.png",
+              "foregroundImage": "./assets/images/icons/purple.png",
               "backgroundColor": "#FFFFFF"
             }
           },
           {
             "name": "IconGreen",
-            "ios": "./assets/images/icon-green.png",
+            "ios": "./assets/images/icons/green.png",
             "android": {
-              "foregroundImage": "./assets/images/icon-green.png",
+              "foregroundImage": "./assets/images/icons/green.png",
               "backgroundColor": "#FFFFFF"
             }
           },
           {
             "name": "IconSunset",
-            "ios": "./assets/images/icon-sunset.png",
+            "ios": "./assets/images/icons/orange.png",
             "android": {
-              "foregroundImage": "./assets/images/icon-sunset.png",
+              "foregroundImage": "./assets/images/icons/orange.png",
               "backgroundColor": "#FFFFFF"
             }
           },
           {
             "name": "IconRed",
-            "ios": "./assets/images/icon-red.png",
+            "ios": "./assets/images/icons/red.png",
             "android": {
-              "foregroundImage": "./assets/images/icon-red.png",
+              "foregroundImage": "./assets/images/icons/red.png",
               "backgroundColor": "#FFFFFF"
             }
           },
           {
             "name": "IconBlue",
-            "ios": "./assets/images/icon-blue.png",
+            "ios": "./assets/images/icons/blue.png",
             "android": {
-              "foregroundImage": "./assets/images/icon-blue.png",
+              "foregroundImage": "./assets/images/icons/blue.png",
               "backgroundColor": "#FFFFFF"
             }
           },
           {
             "name": "IconAurora",
-            "ios": "./assets/images/icon-aurora.png",
+            "ios": "./assets/images/icons/lime.png",
             "android": {
-              "foregroundImage": "./assets/images/icon-aurora.png",
+              "foregroundImage": "./assets/images/icons/lime.png",
               "backgroundColor": "#FFFFFF"
             }
           },
           {
             "name": "IconBlack",
-            "ios": "./assets/images/icon-black.png",
+            "ios": "./assets/images/icons/white.png",
             "android": {
-              "foregroundImage": "./assets/images/icon-black.png",
+              "foregroundImage": "./assets/images/icons/white.png",
               "backgroundColor": "#FFFFFF"
             }
           },
           {
             "name": "IconLime",
-            "ios": "./assets/images/icon-lime.png",
+            "ios": "./assets/images/icons/yellow.png",
             "android": {
-              "foregroundImage": "./assets/images/icon-lime.png",
+              "foregroundImage": "./assets/images/icons/yellow.png",
               "backgroundColor": "#FFFFFF"
             }
           }

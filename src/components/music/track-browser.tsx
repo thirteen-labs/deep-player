@@ -169,7 +169,7 @@ export function TrackBrowser({
       flush
       style={styles.fill}
       contentStyle={styles.fill}
-      padding={Spacing.half}
+      padding={Spacing.lg}
       gap={Spacing.half}
       action={
         <AppButton

@@ -35,7 +35,7 @@ export function SettingsSection({ title, description, footer, children }: PropsW
 }
 
 const styles = StyleSheet.create({
-  container: { gap: Spacing.sm },
+  container: { gap: Spacing.sm, marginVertical: Spacing.sm },
   title: { paddingHorizontal: Spacing.base },
   description: { paddingHorizontal: Spacing.base },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, overflow: 'hidden' },
