@@ -6,10 +6,10 @@ import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { PlayCircleIcon } from '@solar-icons/react-native/linear/play-circle';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { AppBottomSheet, AppButton, ContinueCard, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SelectionBadge, ThemedIcon, VideoCardSkeleton } from '@/components/ui';
+import { AppBottomSheet, AppButton, ContinueCard, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SectionCard, SelectionBadge, ThemedIcon, VideoCardSkeleton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { IconSize, Radius } from '@/constants/typography';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
@@ -22,7 +22,7 @@ import { withAlpha } from '@/utils/color';
 
 import {
   MediaFilterSheet,
-  MediaListStateView,
+  MediaListStatePanel,
   MediaListToolbar,
   MediaSelectionBar,
 } from '@/features/media-lists/components';
@@ -37,8 +37,9 @@ import {
   useMediaSelection,
   useMediaSort,
   useMissingMediaIds,
+  useRemoveConfirmation,
 } from '@/features/media-lists/hooks';
-import { deleteConfirmationMessage, videoSubtitle } from '@/features/media-lists/services';
+import { videoSubtitle } from '@/features/media-lists/services';
 import { resolutionLabel, type MediaFilter } from '@/features/media-lists/types';
 
 export type VideoScope = 'all' | 'folders' | 'favorites';
@@ -147,21 +148,10 @@ export function VideoBrowser({
     selection.clear();
   };
 
-  const confirmDelete = () => {
-    const items = selection.selectedItems;
-    if (items.length === 0) return;
-    Alert.alert('Remove from library?', deleteConfirmationMessage(items), [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteTracks(items.map((item) => item.id));
-          selection.clear();
-        },
-      },
-    ]);
-  };
+  const confirmDelete = useRemoveConfirmation(async (items) => {
+    await deleteTracks(items.map((item) => item.id));
+    selection.clear();
+  });
 
   const openFilters = () => {
     setSheetVersion((value) => value + 1);
@@ -210,7 +200,22 @@ export function VideoBrowser({
     ) : undefined;
 
   return (
-    <View style={styles.container}>
+    <SectionCard
+      title={title}
+      flush
+      style={styles.fill}
+      contentStyle={styles.fill}
+      padding={Spacing.half}
+      gap={Spacing.half}
+      action={
+        <AppButton
+          label={selection.selectionMode ? 'Cancel' : 'Select'}
+          icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
+          variant="ghost"
+          size="small"
+          onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
+        />
+      }>
       <MediaListToolbar
         query={query}
         onQueryChange={setQuery}
@@ -221,21 +226,12 @@ export function VideoBrowser({
         filterActive={filterActive}
         resultCount={state ? undefined : total}
         action={
-          <View style={styles.toolbarActions}>
-            <AppButton
-              label={selection.selectionMode ? 'Cancel' : 'Select'}
-              icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
-              variant="ghost"
-              size="small"
-              onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
-            />
-            <AppButton
-              label={layout === 'grid' ? 'List' : 'Grid'}
-              variant="ghost"
-              size="small"
-              onPress={() => changeLayout(layout === 'grid' ? 'list' : 'grid')}
-            />
-          </View>
+          <AppButton
+            label={layout === 'grid' ? 'List' : 'Grid'}
+            variant="ghost"
+            size="small"
+            onPress={() => changeLayout(layout === 'grid' ? 'list' : 'grid')}
+          />
         }
       />
 
@@ -247,7 +243,7 @@ export function VideoBrowser({
           onClear={selection.clear}
           onPlay={playSelected}
           playLabel="Play first"
-          onDelete={confirmDelete}
+          onDelete={() => confirmDelete(selection.selectedItems)}
         />
       ) : null}
 
@@ -260,35 +256,22 @@ export function VideoBrowser({
           ))}
         </View>
       ) : state ? (
-        <MediaListStateView
+        <MediaListStatePanel
           kind={state}
-          message={state === 'empty' ? `No ${title.toLowerCase()} yet.` : undefined}
-          description={
-            state === 'error'
-              ? error ?? undefined
-              : state === 'search'
-                ? 'Try a different search term or clear your filters.'
-                : undefined
-          }
-          action={
-            state === 'error' && onRetry ? (
-              <AppButton label="Retry" variant="ghost" size="small" onPress={onRetry} />
-            ) : state === 'search' || (state === 'empty' && (filterActive || query.length > 0)) ? (
-              <AppButton
-                label="Clear filters"
-                variant="ghost"
-                size="small"
-                onPress={() => {
-                  setQuery('');
-                  clearFilter();
-                }}
-              />
-            ) : undefined
-          }
+          title={title}
+          error={error}
+          filterActive={filterActive}
+          query={query}
+          onRetry={onRetry}
+          onClearFilters={() => {
+            setQuery('');
+            clearFilter();
+          }}
         />
       ) : (
         <View style={styles.list}>
           <FlashList
+            key={`videos-${layout}-${layout === 'grid' ? columns : 1}`}
             data={visibleVideos}
             keyExtractor={(item) => item.id}
             numColumns={layout === 'grid' ? columns : 1}
@@ -360,7 +343,7 @@ export function VideoBrowser({
           }}
         />
       </AppBottomSheet>
-    </View>
+    </SectionCard>
   );
 }
 
@@ -533,15 +516,9 @@ function VideoRow({
 }
 
 const styles = StyleSheet.create({
-  container: {
+  fill: {
     flex: 1,
-    gap: Spacing.sm,
-    padding: Spacing.half,
-  },
-  toolbarActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
+    minHeight: 0,
   },
   list: {
     flex: 1,

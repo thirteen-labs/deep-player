@@ -38,11 +38,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
 import { usePlayerStore } from '@/stores/player-store';
 import { withAlpha } from '@/utils/color';
+import { END_GUARD_SECONDS } from '@/utils/continue';
 import { clampFinite } from '@/utils/number';
 
 const SAVE_INTERVAL_SECONDS = 5;
 const MIN_SAVE_SECONDS = 10;
-const END_GUARD_SECONDS = 10;
 const VIDEO_SPEEDS = [1, 1.25, 1.5, 2, 0.75, 0.5] as const;
 
 type FitMode = 'contain' | 'fill' | 'cover';

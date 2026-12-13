@@ -1,7 +1,6 @@
 /** Backup envelope validation (spec §9). */
 import { z } from 'zod';
 
-import { BACKUP_CATEGORIES } from '../types/settings.enums';
 import { SETTINGS_SCHEMA_VERSION } from '../types/settings.types';
 import { sectionSchemas } from './settings.schema';
 
@@ -42,7 +41,6 @@ export const backupSchema = z.object({
 });
 
 export type Backup = z.infer<typeof backupSchema>;
-export type BackupCategory = (typeof BACKUP_CATEGORIES)[number];
 
 /** Verify application identity + envelope. Returns parsed backup or throws. */
 export function parseBackup(input: unknown): Backup {
@@ -58,5 +56,3 @@ export function parseBackup(input: unknown): Backup {
   }
   return parsed.data;
 }
-
-export { BACKUP_CATEGORIES };

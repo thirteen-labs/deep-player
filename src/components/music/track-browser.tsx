@@ -7,7 +7,7 @@ import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { TrackRow } from '@/components/track-row';
 import { ThemedText } from '@/components/themed-text';
@@ -16,6 +16,7 @@ import {
   AppButton,
   IconButton,
   MediaArtwork,
+  MediaItemNotice,
   PressableScale,
   SectionCard,
   SelectionBadge,
@@ -30,6 +31,7 @@ import { openTrackSheet } from '@/stores/track-sheet-store';
 
 import {
   MediaFilterSheet,
+  MediaListStatePanel,
   MediaListStateView,
   MediaListToolbar,
   MediaSelectionBar,
@@ -44,8 +46,8 @@ import {
   useMediaSelection,
   useMediaSort,
   useMissingMediaIds,
+  useRemoveConfirmation,
 } from '@/features/media-lists/hooks';
-import { deleteConfirmationMessage } from '@/features/media-lists/services';
 import type { MediaFilter } from '@/features/media-lists/types';
 
 type TrackBrowserProps = {
@@ -151,21 +153,10 @@ export function TrackBrowser({
     selection.clear();
   };
 
-  const confirmDelete = () => {
-    const items = selection.selectedItems;
-    if (items.length === 0) return;
-    Alert.alert('Remove from library?', deleteConfirmationMessage(items), [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteTracks(items.map((item) => item.id));
-          selection.clear();
-        },
-      },
-    ]);
-  };
+  const confirmDelete = useRemoveConfirmation(async (items) => {
+    await deleteTracks(items.map((item) => item.id));
+    selection.clear();
+  });
 
   const openFilters = () => {
     setSheetVersion((value) => value + 1);
@@ -217,7 +208,7 @@ export function TrackBrowser({
           onPlay={playSelected}
           onPlayNext={() => queueSelected('next')}
           onQueue={() => queueSelected('queue')}
-          onDelete={confirmDelete}
+          onDelete={() => confirmDelete(selection.selectedItems)}
         />
       ) : null}
 
@@ -228,31 +219,17 @@ export function TrackBrowser({
           ))}
         </View>
       ) : state ? (
-        <MediaListStateView
+        <MediaListStatePanel
           kind={state}
-          message={state === 'empty' ? `No ${title.toLowerCase()} yet.` : undefined}
-          description={
-            state === 'error'
-              ? error ?? undefined
-              : state === 'search'
-                ? 'Try a different search term or clear your filters.'
-                : undefined
-          }
-          action={
-            state === 'error' && onRetry ? (
-              <AppButton label="Retry" variant="ghost" size="small" onPress={onRetry} />
-            ) : state === 'search' || (state === 'empty' && (filterActive || query.length > 0)) ? (
-              <AppButton
-                label="Clear filters"
-                variant="ghost"
-                size="small"
-                onPress={() => {
-                  setQuery('');
-                  clearFilter();
-                }}
-              />
-            ) : undefined
-          }
+          title={title}
+          error={error}
+          filterActive={filterActive}
+          query={query}
+          onRetry={onRetry}
+          onClearFilters={() => {
+            setQuery('');
+            clearFilter();
+          }}
         />
       ) : (
         <View style={styles.list}>
@@ -393,11 +370,7 @@ function TrackTile({
               {track.artist}
             </ThemedText>
           ) : null}
-          {notice ? (
-            <ThemedText type="caption" themeColor="textMuted" numberOfLines={1}>
-              {notice}
-            </ThemedText>
-          ) : null}
+          {notice ? <MediaItemNotice label={notice} /> : null}
         </PressableScale>
 
         {selectionMode ? <SelectionBadge selected={selected} overlay /> : null}

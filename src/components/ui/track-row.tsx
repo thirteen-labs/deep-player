@@ -12,6 +12,7 @@ import { formatTime } from '@/utils/format';
 
 import { IconButton } from './icon-button';
 import { MediaArtwork } from './media-artwork';
+import { MediaItemNotice } from './media-item-notice';
 import { PressableScale } from './pressable-scale';
 import { SelectionBadge } from './selection-badge';
 import { ThemedIcon } from './themed-icon';
@@ -94,11 +95,7 @@ export function TrackRow({
           <ThemedText type="metadata" themeColor="textSecondary" numberOfLines={1}>
             {subtitle}
           </ThemedText>
-          {notice ? (
-            <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-              {notice}
-            </ThemedText>
-          ) : null}
+          {notice ? <MediaItemNotice label={notice} /> : null}
         </View>
       </PressableScale>
       {!selectionMode && onFavorite ? (

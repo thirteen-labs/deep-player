@@ -95,7 +95,41 @@ export function capabilityForSetting(settingId: string, caps?: PlayerCapabilitie
     return {
       supported: false,
       reason:
-        'Automatic headset/call interruption handling is not exposed by the current Expo audio JS API in this build.',
+        'Playback pauses when the system takes the audio session, and resumes only if you allow it below. Separate call and headset rules need an engine event this build does not expose.',
+    };
+  }
+  if (key === 'audio.equalizer') {
+    return {
+      supported: false,
+      reason:
+        'This build plays audio through expo-audio, which has no filter stage. Bands and presets are saved but cannot change the sound, so the controls stay disabled.',
+    };
+  }
+  if (key === 'audio.audioEffects') {
+    return {
+      supported: false,
+      reason:
+        'Bass boost, virtualizer, mono audio and balance need a sound-processing stage. expo-audio does not expose one in this build.',
+    };
+  }
+  if (key === 'audio.crossfade') {
+    return {
+      supported: false,
+      reason:
+        'Crossfade needs two players with a volume ramp. expo-audio gives each player one volume value and no scheduling, so it stays disabled.',
+    };
+  }
+  if (key === 'audio.gapless') {
+    return {
+      supported: false,
+      reason: 'expo-audio plays one source per player and reports no gapless queue in this build.',
+    };
+  }
+  if (key === 'audio.replayGain' || key === 'audio.volumeNormalization') {
+    return {
+      supported: false,
+      reason:
+        'Loudness matching needs per-track analysis and a gain stage. This build runs neither, so the setting cannot change playback yet.',
     };
   }
   if (key === 'system.thumbnailGeneration') {

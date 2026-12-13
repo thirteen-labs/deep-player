@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { FolderMediaType, Track } from '@/lib/db/schema';
+import { fileSafeTrackId } from '@/lib/library/file-name';
 
 /** Keep video downloads separate from audio so warming covers both libraries. */
 const CACHE_DIRS: Record<FolderMediaType, string> = {
@@ -10,11 +11,6 @@ const CACHE_DIRS: Record<FolderMediaType, string> = {
 
 function isNetworkUri(uri: string): boolean {
   return uri.startsWith('http://') || uri.startsWith('https://');
-}
-
-/** File-safe name derived from the track id (media-library ids can contain slashes). */
-function fileNameFor(track: Track): string {
-  return track.id.replace(/[^a-zA-Z0-9-_]/g, '_');
 }
 
 /**
@@ -33,7 +29,7 @@ export async function cacheTrack(track: Track): Promise<string | null> {
     if (!dir.exists) {
       dir.create();
     }
-    const target = new File(dir, fileNameFor(track));
+    const target = new File(dir, fileSafeTrackId(track.id));
     if (target.exists) {
       return target.uri;
     }
@@ -53,7 +49,7 @@ export async function cacheArtwork(track: Track): Promise<string | null> {
     if (!dir.exists) {
       dir.create();
     }
-    const target = new File(dir, fileNameFor(track));
+    const target = new File(dir, fileSafeTrackId(track.id));
     if (target.exists) {
       return target.uri;
     }

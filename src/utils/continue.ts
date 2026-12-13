@@ -12,7 +12,8 @@ export type ContinueItem = {
 };
 
 const MIN_POSITION_SECONDS = 10;
-const END_GUARD_SECONDS = 10;
+/** Items this close to the end count as finished, not resumable. */
+export const END_GUARD_SECONDS = 10;
 
 /** Returns a resumable item for a track, or null when it is not in progress. */
 function toContinueItem(

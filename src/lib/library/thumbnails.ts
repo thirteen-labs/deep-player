@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import type { Track } from '@/lib/db/schema';
+import { fileSafeTrackId } from '@/lib/library/file-name';
 import { mapLimit } from '@/utils/async';
 
 /**
@@ -23,14 +24,10 @@ const QUALITY: Record<'low' | 'medium' | 'high', number> = {
 const THUMBNAIL_TIME_MS = 1000;
 const THUMBNAIL_CONCURRENCY = 2;
 
-function fileNameFor(track: Track): string {
-  return `${track.id.replace(/[^a-zA-Z0-9-_]/g, '_')}.jpg`;
-}
-
 function thumbnailFile(track: Track): File {
   const dir = new Directory(Paths.document, 'thumbnails');
   if (!dir.exists) dir.create();
-  return new File(dir, fileNameFor(track));
+  return new File(dir, `${fileSafeTrackId(track.id)}.jpg`);
 }
 
 /** Generates a local poster for a video, reusing an existing file when present. */

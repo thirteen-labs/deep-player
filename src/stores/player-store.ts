@@ -3,6 +3,17 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { preload, type AudioPlayer, type AudioStatus } from 'expo-audio';
 
+import {
+  createInterruptionLedger,
+  isSystemStop,
+  noteAutoResumeIntent,
+  noteEnginePlaying,
+  notePlayIntent,
+  noteSystemStop,
+  noteUserPause,
+  RESUME_DELAY_MS,
+  takeResumeWanted,
+} from '@/lib/audio/interruption';
 import { useAppAudio } from '@/lib/audio/player';
 import { useDbStore } from '@/lib/db/store';
 import type { Track } from '@/lib/db/schema';
@@ -77,6 +88,17 @@ let lastTrackId: string | null = null;
 let interruptionPausedBySystem = false;
 let wasPlayingBeforeBackground = false;
 let lastHandledInterruptionReason = '';
+
+/** expo-audio emits no interruption event, so this ledger infers system stops. */
+const interruption = createInterruptionLedger();
+let interruptionTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearInterruptionTimer() {
+  if (interruptionTimer) {
+    clearTimeout(interruptionTimer);
+    interruptionTimer = null;
+  }
+}
 
 function clearInterruptionResumeFlags() {
   interruptionPausedBySystem = false;
@@ -215,6 +237,28 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     }
   };
 
+  /**
+   * Second half of interruption handling. The OS stopped playback we did not
+   * pause. Resume once, shortly after, and only when the preference allows it.
+   */
+  const resumeAfterInterruption = () => {
+    interruptionTimer = null;
+    if (!takeResumeWanted(interruption)) return;
+    const state = get();
+    if (!state.track || !state.preferences.continueAfterInterruption) {
+      interruption.pending = false;
+      return;
+    }
+    noteAutoResumeIntent(interruption);
+    try {
+      state.audioPlayer?.play();
+      set({ isPlaying: true, playbackError: null });
+    } catch (error) {
+      console.warn('Audio resume after interruption failed', error);
+      interruption.pending = false;
+    }
+  };
+
   const preloadUpcoming = () => {
     const state = get();
     if (!state.preferences.preloadNextMedia) return;
@@ -342,6 +386,27 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       lastHandledInterruptionReason = '';
     }
 
+    // A stop we never asked for means the system took the audio session.
+    if (status.playing) {
+      noteEnginePlaying(interruption);
+    } else if (
+      isSystemStop(
+        interruption,
+        {
+          enginePlaying: status.playing,
+          buffering: status.isBuffering,
+          justFinished: status.didJustFinish,
+          hasMedia: Boolean(state.track),
+        },
+        state.isPlaying,
+      ) &&
+      noteSystemStop(interruption)
+    ) {
+      set({ isPlaying: false });
+      clearInterruptionTimer();
+      interruptionTimer = setTimeout(resumeAfterInterruption, RESUME_DELAY_MS);
+    }
+
     const trackId = state.track?.id ?? null;
     if (status.didJustFinish) resumeGuard = null;
     const waitingForResume =
@@ -398,6 +463,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   play: (track) => {
     const { audioPlayer, preferences, track: current, currentTime } = get();
     clearInterruptionResumeFlags();
+    clearInterruptionTimer();
+    notePlayIntent(interruption);
     if (current && current.id !== track.id) {
       persistProgress(current.id, currentTime, true);
     }
@@ -457,6 +524,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   confirmResume: (resume) => {
     const pending = get().pendingResume;
     if (!pending) return;
+    notePlayIntent(interruption);
     const target = resume ? pending.seconds : 0;
     lastPersisted = { trackId: pending.track.id, seconds: target };
     if (resume) get().seekTo(target);
@@ -482,6 +550,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     const { audioPlayer, track, currentTime } = get();
     persistProgress(track?.id, currentTime, true);
     clearInterruptionResumeFlags();
+    clearInterruptionTimer();
+    noteUserPause(interruption);
     set({ isPlaying: false });
     audioPlayer?.pause();
     deactivateLockScreenOnStop();
@@ -494,12 +564,15 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     if (isPlaying) {
       persistProgress(track?.id, currentTime, true);
       clearInterruptionResumeFlags();
+      clearInterruptionTimer();
+      noteUserPause(interruption);
       set({ isPlaying: false });
       audioPlayer?.pause();
       deactivateLockScreenOnStop();
       return;
     }
     clearInterruptionResumeFlags();
+    notePlayIntent(interruption);
     set({ isPlaying: true, playbackError: null });
     activateLockScreen(track);
     try {
@@ -536,6 +609,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       });
       activateLockScreen(target);
       preloadUpcoming();
+      notePlayIntent(interruption);
       try {
         audioPlayer?.replace(target.localUri ?? target.uri);
         audioPlayer?.play();
@@ -579,6 +653,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       });
       activateLockScreen(target);
       preloadUpcoming();
+      notePlayIntent(interruption);
       try {
         audioPlayer?.replace(target.localUri ?? target.uri);
         audioPlayer?.play();
@@ -711,6 +786,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     persistProgress(track?.id, currentTime, true);
     resumeGuard = null;
     clearInterruptionResumeFlags();
+    clearInterruptionTimer();
+    noteUserPause(interruption);
     audioPlayer?.pause();
     deactivateLockScreenOnStop();
     set({
@@ -801,6 +878,13 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   handleAppStateChange: (appState) => {
     const state = get();
     if (appState === 'active') {
+      // Coming back from a call or another app: finish the interruption here
+      // instead of waiting for the retry timer.
+      if (interruption.pending) {
+        clearInterruptionTimer();
+        resumeAfterInterruption();
+        return;
+      }
       if (wasPlayingBeforeBackground && !state.isPlaying && state.track) {
         if (state.preferences.continueAfterInterruption) {
           try {
@@ -817,6 +901,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       return;
     }
     if (appState === 'background' || appState === 'inactive') {
+      // Remembered here so a foreground return can resume only this case.
+      wasPlayingBeforeBackground = state.isPlaying;
       if (state.track) persistProgress(state.track.id, state.currentTime, true);
     }
   },

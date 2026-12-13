@@ -25,7 +25,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | L | Private vault | Slice 1 | in-progress |
 | M | Audio effects that really apply | Slice 2 | in-progress |
 | N | Smoke coverage | Slice 3 | in-progress |
-| 1 | Interruption handling | Slice 3 | planned |
+| 1 | Interruption handling | Slice 3 | in-progress |
 | 2 | Accessibility and readability pass | Slice 4 | planned |
 | 3 | Placeholder route cleanup | Slice 4 | done |
 | 4 | Release readiness pass | Slice 5 | planned |
@@ -120,12 +120,16 @@ Spec [0002](../specs/0002-private-vault.md) · code in `src/app/settings/private
 
 ## Slice 2: Audio effects path
 
-### M. Audio effects that really apply · in-progress · needs a decision
+### M. Audio effects that really apply · in-progress · blocked by engine
 
 Make equalizer presets, bass boost, and crossfade real playback behavior instead of preference only UI.
 **Done when:** a user can choose an effect and hear it apply during playback, and unsupported engines show a clear disabled state.
-- [ ] Design it (spec): `/architect audio effects that really apply`
-code in `src/components/settings/EqualizerSettings.tsx`, `src/stores/equalizer-store.ts`, `src/app/settings/audio/effects.tsx`, `src/features/settings/capabilities/runtime-capabilities.ts`
+- [x] Design it (spec): `/architect audio effects that really apply`
+Spec [0003](../specs/0003-audio-effects.md) · code in `src/components/settings/EqualizerSettings.tsx`, `src/stores/equalizer-store.ts`, `src/app/settings/audio/effects.tsx`, `src/features/settings/capabilities/runtime-capabilities.ts`
+- [x] Honest disabled state: every effect the engine cannot apply names the engine gap instead of a generic reason (`capabilityForSetting`).
+- [ ] Apply the effects: needs an engine with a filter stage (`react-native-audio-api`). Not possible with `expo-audio`; see spec 0003.
+
+**Decision taken (spec 0003):** keep `expo-audio` for this release, disable what it cannot do, and ship no fake effect. Saved values stay so a later engine can apply them. Crossfade is deferred with the engine work, because two players with a stepped ramp rewrites the transport path and needs device testing.
 
 ## Slice 3: Playback reliability and smoke coverage
 
@@ -136,11 +140,17 @@ Expand Maestro flows beyond tab labels and one folder assertion to cover the mai
 - [ ] Extend the flows: `/develop smoke coverage`
 code in `.maestro/smoke-tabs.yaml`, `.maestro/smoke-folders.yaml`
 
-### 1. Interruption handling · planned · needs a decision
+### 1. Interruption handling · in-progress
 
 Handle calls, headset events, and audio focus changes so playback pauses or resumes predictably.
 **Done when:** an interruption pauses playback and a completed interruption resumes only when the app was playing before it.
-- [ ] Design it (spec): `/architect interruption handling`
+code in `src/lib/audio/interruption.ts`, `src/stores/player-store.ts`
+- [x] Design it: `expo-audio` emits only `playbackStatusUpdate`, so a stop the app did not ask for is the interruption signal. A ledger records the last play intent, whether the user paused, and whether a resume is owed.
+  - Grace window (1500 ms) after a play or replace, so the first `playing: false` tick is not read as an interruption.
+  - A user pause is never resumed automatically.
+  - Resume happens once: on app foreground, or after 1200 ms while the app stays in front, and only when "continue after interruption" is on.
+- [x] Fix the resume that could never fire: the background handler now records whether playback was running when the app left the foreground, instead of relying on a flag that the pause path cleared.
+- [ ] Verify on a device: call, headset unplug, and another app taking audio focus.
 
 ## Slice 4: Usability cleanup
 
@@ -149,6 +159,9 @@ Handle calls, headset events, and audio focus changes so playback pauses or resu
 Apply the baseline labels and readable text this product chose, across player controls, library rows, and settings.
 **Done when:** controls have useful labels, dynamic text stays readable, and no primary action depends on color alone.
 - [ ] Apply the baseline: `/develop accessibility and readability pass`
+  - [x] Audit (2026-12-13): the baseline is already wired into the shared primitives. `useLargeControls` sets 44 dp minimum and 56 dp when on (`IconButton`, `AppButton`, `SettingRow`); `useHighContrast` swaps the palette in `useResolvedTheme`; `useMotionEnabled` gates animation in `PressableScale`, `Skeleton`, `Loader`, `FloatingTabs`; `useScreenReaderOptimized` adds hints in `SettingRow` and `ContinueCard`; haptics are gated by `use-setting-haptics`.
+  - [x] Every audio and video transport control carries a spoken label and state (`Scrubber`, `VolumeSlider` expose `accessibilityValue` and increment/decrement actions; selected states use `accessibilityState`).
+  - [ ] Remaining: the device pass with TalkBack and VoiceOver, after the smoke flows run.
 
 ### 3. Placeholder route cleanup · done
 

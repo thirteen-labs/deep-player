@@ -7,6 +7,8 @@
 import { File } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 
+import { isPlainObject } from '@/utils/guards';
+
 import { sanitizeSettings } from '../migrations';
 import { BACKUP_CATEGORIES, type BackupCategory } from '../types/settings.enums';
 import { SETTINGS_SCHEMA_VERSION } from '../types/settings.types';
@@ -26,10 +28,6 @@ export interface ImportPreview {
   backup: Backup;
   categories: BackupCategory[]; // categories present in the backup
   changes: ImportChange[]; // changes for the selected categories
-}
-
-function isPlainObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function flatten(section: unknown, prefix: string, out: { id: string; value: unknown }[]): void {

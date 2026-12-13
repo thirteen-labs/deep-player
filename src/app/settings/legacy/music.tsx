@@ -44,7 +44,7 @@ export default function MusicSettingsScreen() {
 
   return (
     <Screen header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
-      <SettingsHeader title="Music" subtitle="Library, permissions and notifications" />
+      <SettingsHeader title="Library & permissions" subtitle="Scan media and manage file access" />
       <SettingsSection title="Music library" description={`${musicCount} tracks`}>
         <AppButton
           label={isScanning ? 'Scanning…' : 'Scan media library'}

@@ -15,6 +15,5 @@ export async function initThemeDb(db: SQLiteDatabase): Promise<void> {
 
 const preference = createEnumPreference<ThemePreference>(THEME_KEY, THEME_NAMES);
 
-export const isThemePreference = preference.is;
 export const loadThemePreference = preference.load;
 export const saveThemePreference = preference.save;

@@ -4,13 +4,11 @@
  * values from defaults, and clamp/repair invalid values. Unknown *future*
  * versions are rejected upstream (see migrations/index.ts) — never imported blindly.
  */
+import { isPlainObject } from '@/utils/guards';
+
 import { cloneDefaults } from '../defaults/settings.defaults';
 import { settingsSchema } from '../validation/settings.schema';
 import type { DeepPlayerSettings } from '../types/settings.types';
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Recursively merge known keys from `input` onto `base`, ignoring unknown keys. */
 function mergeKnown(base: unknown, input: unknown): unknown {

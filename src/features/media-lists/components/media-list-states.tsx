@@ -4,7 +4,7 @@ import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { EmptyState, LoadingState } from '@/components/ui';
+import { AppButton, EmptyState, LoadingState } from '@/components/ui';
 import type { AppIcon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { MediaListStateKind } from '../types';
@@ -76,6 +76,48 @@ export function MediaListStateView({
       message={message ?? copy.message}
       description={description ?? copy.description}
       action={action}
+    />
+  );
+}
+
+type MediaListStatePanelProps = {
+  kind: Exclude<MediaListStateKind, 'loading'>;
+  /** Collection name, used for the empty message. */
+  title: string;
+  error?: string | null;
+  filterActive: boolean;
+  query: string;
+  onRetry?: () => void;
+  onClearFilters: () => void;
+};
+
+/**
+ * Panel for a non-loading list state, with the retry and clear-filters actions
+ * every library list offers.
+ */
+export function MediaListStatePanel({
+  kind,
+  title,
+  error,
+  filterActive,
+  query,
+  onRetry,
+  onClearFilters,
+}: MediaListStatePanelProps) {
+  const canClear = kind === 'search' || (kind === 'empty' && (filterActive || query.length > 0));
+
+  return (
+    <MediaListStateView
+      kind={kind}
+      message={kind === 'empty' ? `No ${title.toLowerCase()} yet.` : undefined}
+      description={kind === 'error' ? (error ?? undefined) : undefined}
+      action={
+        kind === 'error' && onRetry ? (
+          <AppButton label="Retry" variant="ghost" size="small" onPress={onRetry} />
+        ) : canClear ? (
+          <AppButton label="Clear filters" variant="ghost" size="small" onPress={onClearFilters} />
+        ) : undefined
+      }
     />
   );
 }
