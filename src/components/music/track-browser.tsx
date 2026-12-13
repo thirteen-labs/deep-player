@@ -23,6 +23,7 @@ import {
   SongRowSkeleton,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { IconSize, Radius } from '@/constants/typography';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useDbStore, type Track } from '@/lib/db/store';
@@ -89,15 +90,12 @@ export function TrackBrowser({
 }: TrackBrowserProps) {
   const resolvedListKey = listKey ?? `music:${title.toLowerCase().replace(/\s+/g, '-')}`;
   const { sort } = useMediaSort(resolvedListKey, 'music');
-  const { layout: listLayout, setLayout, preference } = useMediaLayout(resolvedListKey, 'music');
+  const { layout: listLayout, preference } = useMediaLayout(resolvedListKey, 'music');
   const layout = controlledLayout ?? listLayout;
   const columns = useAdaptiveColumns(preference.columns);
-  const changeLayout = (next: 'grid' | 'list') => {
-    if (onLayoutChange) onLayoutChange(next);
-    else setLayout(next, preference.columns);
-  };
   const { filter, setFilter, clearFilter } = useMediaFilter(resolvedListKey);
   const context = useLibraryMediaContext();
+  const theme = useTheme();
   const hideArtwork = useSettingsStore((s) => s.settings.privacy.hideSensitiveThumbnails);
 
   const [localQuery, setLocalQuery] = useState('');
@@ -172,32 +170,42 @@ export function TrackBrowser({
       padding={Spacing.lg}
       gap={Spacing.half}
       action={
-        <AppButton
-          label={selection.selectionMode ? 'Cancel' : 'Select'}
-          icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
-          variant="ghost"
-          size="small"
-          onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
-        />
-      }>
-      <MediaListToolbar
-        query={query}
-        onQueryChange={setQuery}
-        showSearch={showSearch}
-        placeholder={`Search ${title.toLowerCase()}…`}
-        onFilterPress={openFilters}
-        onSearchAll={() => router.push(`/search?q=${encodeURIComponent(query)}`)}
-        filterActive={filterActive}
-        resultCount={state ? undefined : total}
-        action={
+        <View style={styles.headerActions}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={filterActive ? 'Edit filters' : 'Filter this list'}
+            accessibilityState={{ selected: filterActive }}
+            onPress={openFilters}
+            style={[
+              styles.filterButton,
+              {
+                backgroundColor: filterActive ? theme.backgroundSelected : theme.backgroundElement,
+              },
+            ]}>
+            <ThemedText type="label" themeColor={filterActive ? 'tint' : 'textSecondary'}>
+              Filter
+            </ThemedText>
+          </PressableScale>
           <AppButton
-            label={layout === 'grid' ? 'List' : 'Grid'}
+            label={selection.selectionMode ? 'Cancel' : 'Select'}
+            icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
             variant="ghost"
             size="small"
-            onPress={() => changeLayout(layout === 'grid' ? 'list' : 'grid')}
+            onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
           />
-        }
-      />
+        </View>
+      }>
+      {showSearch ? (
+        <MediaListToolbar
+          query={query}
+          onQueryChange={setQuery}
+          showSearch={showSearch}
+          placeholder={`Search ${title.toLowerCase()}…`}
+          onSearchAll={() => router.push(`/search?q=${encodeURIComponent(query)}`)}
+          filterActive={filterActive}
+          resultCount={state ? undefined : total}
+        />
+      ) : null}
 
       {selection.selectionMode ? (
         <MediaSelectionBar
@@ -406,6 +414,19 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
     minHeight: 0,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  filterButton: {
+    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: 999,
+    borderCurve: 'continuous',
   },
   list: {
     flex: 1,

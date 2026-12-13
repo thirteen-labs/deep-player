@@ -24,7 +24,7 @@ import { PlayerEngine } from '@/components/player-engine';
 import { SortSheetHost } from '@/components/sort-sheet-host';
 import { ThemePersistence } from '@/components/theme-persistence';
 import { TrackSheetHost } from '@/components/track-sheet-host';
-import { LoadingOverlay } from '@/components/ui';
+import { LoadingOverlay, ScanProgressModal } from '@/components/ui';
 import { initAudioSession } from '@/lib/audio/init';
 import { initThemeDb, THEME_DB_NAME } from '@/db/theme-preference';
 import { THEME_CONFIG } from '@/constants/theme';
@@ -131,6 +131,7 @@ export default function RootLayout() {
                 visible={!hydrated || !fontScaleHydrated || !settingsHydrated || !fontsReady}
                 label="Preparing your library…"
               />
+              <ScanProgressModal />
               <SortSheetHost />
               <TrackSheetHost />
               <DebugOverlay />

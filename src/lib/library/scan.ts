@@ -15,6 +15,7 @@ import { readMediaMetadataBatch } from '@/lib/metadata';
 import { generateVideoThumbnails } from '@/lib/library/thumbnails';
 import type { FolderMediaType, Track } from '@/lib/db/schema';
 import { getDb } from '@/lib/db/schema';
+import { useScanProgressStore } from '@/stores/scan-progress-store';
 
 const EXTENSION_RE = /\.[^.]+$/;
 const SCAN_PAGE_SIZE = 500;
@@ -86,9 +87,11 @@ function metadataToTrack(
 async function resolveTracks(
   metadata: AssetMetadata[],
   mediaType: FolderMediaType,
+  onProgress?: (processed: number) => void,
 ): Promise<Track[]> {
   const tracks: Track[] = [];
   let skipped = 0;
+  let processed = 0;
 
   for (let offset = 0; offset < metadata.length; offset += URI_BATCH_SIZE) {
     const batch = metadata.slice(offset, offset + URI_BATCH_SIZE);
@@ -110,6 +113,8 @@ async function resolveTracks(
     for (const track of resolved) {
       if (track) tracks.push(track);
     }
+    processed += batch.length;
+    onProgress?.(processed);
   }
 
   if (metadata.length > 0 && tracks.length === 0) {
@@ -196,15 +201,24 @@ async function queryAllMetadata(mediaType: FolderMediaType): Promise<AssetMetada
 
 async function scan(mediaType: FolderMediaType): Promise<Track[]> {
   const folders = useSettingsStore.getState().settings.folders;
+  const { found: foundSoFar, processed: processedSoFar } = useScanProgressStore.getState();
+  const report = useScanProgressStore.getState().update;
+
+  report({ phase: 'searching' });
   let metadata = await queryAllMetadata(mediaType);
+  report({ found: foundSoFar + metadata.length });
 
   if (!folders.includeHidden) metadata = metadata.filter((item) => !isHiddenAsset(item));
 
-  let tracks = await resolveTracks(metadata, mediaType);
+  report({ phase: 'reading' });
+  let tracks = await resolveTracks(metadata, mediaType, (processed) => {
+    report({ processed: processedSoFar + processed });
+  });
   if (folders.detectDuplicates) tracks = dedupeTracks(tracks);
 
   // Media-store metadata has no embedded tags: fill artist/album/artwork from
   // the media files themselves before indexing, with bounded concurrency.
+  report({ phase: 'tagging' });
   const extracted = await readMediaMetadataBatch(tracks.map((track) => track.uri));
   tracks = tracks.map((track) => {
     const meta = extracted.get(track.uri);
@@ -224,6 +238,7 @@ async function scan(mediaType: FolderMediaType): Promise<Track[]> {
 
   if (mediaType === 'video') {
     // Only fill gaps: embedded artwork (nexa metadata) always wins.
+    report({ phase: 'thumbnails' });
     const thumbnails = await generateVideoThumbnails(tracks);
     if (thumbnails.size > 0) {
       tracks = tracks.map((track) => {
@@ -235,6 +250,7 @@ async function scan(mediaType: FolderMediaType): Promise<Track[]> {
     }
   }
 
+  report({ phase: 'saving' });
   await upsertTracks(tracks);
 
   return tracks;
@@ -251,12 +267,21 @@ export async function scanVideos(): Promise<Track[]> {
 }
 
 async function runScan(kind: ScanKind): Promise<Track[]> {
-  const tracks: Track[] = [];
-  if (kind !== 'video') tracks.push(...(await scanLibrary()));
-  if (kind !== 'music') tracks.push(...(await scanVideos()));
-  // Files may have appeared or disappeared; invalidate cached existence checks.
-  clearMediaFileCache();
-  return tracks;
+  useScanProgressStore.getState().start(kind);
+  try {
+    const tracks: Track[] = [];
+    if (kind !== 'video') tracks.push(...(await scanLibrary()));
+    if (kind !== 'music') tracks.push(...(await scanVideos()));
+    // Files may have appeared or disappeared; invalidate cached existence checks.
+    clearMediaFileCache();
+    useScanProgressStore.getState().finish();
+    return tracks;
+  } catch (error) {
+    useScanProgressStore
+      .getState()
+      .fail(error instanceof Error ? error.message : 'Unable to fetch files');
+    throw error;
+  }
 }
 
 let scanQueue: Promise<void> = Promise.resolve();

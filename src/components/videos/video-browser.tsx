@@ -87,13 +87,10 @@ export function VideoBrowser({
   useLegacySortBridge(resolvedKey, 'video');
   const { sort } = useMediaSort(resolvedKey, 'video');
   const { filter, setFilter, clearFilter } = useMediaFilter(resolvedKey);
-  const { layout: listLayout, setLayout, preference } = useMediaLayout(resolvedKey, 'video');
+  const { layout: listLayout, preference } = useMediaLayout(resolvedKey, 'video');
   const layout = controlledLayout ?? listLayout;
-  const changeLayout = (next: 'grid' | 'list') => {
-    if (onLayoutChange) onLayoutChange(next);
-    else setLayout(next, preference.columns);
-  };
   const context = useLibraryMediaContext();
+  const theme = useTheme();
   const hideArtwork = useSettingsStore((s) => s.settings.privacy.hideSensitiveThumbnails);
   const hideRecentMedia = useSettingsStore((s) => s.settings.privacy.hideRecentMedia);
   const columns = useAdaptiveColumns(preference.columns);
@@ -208,32 +205,42 @@ export function VideoBrowser({
       padding={Spacing.lg}
       gap={Spacing.half}
       action={
-        <AppButton
-          label={selection.selectionMode ? 'Cancel' : 'Select'}
-          icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
-          variant="ghost"
-          size="small"
-          onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
-        />
-      }>
-      <MediaListToolbar
-        query={query}
-        onQueryChange={setQuery}
-        showSearch={showSearch}
-        placeholder={`Search ${title.toLowerCase()}…`}
-        onFilterPress={openFilters}
-        onSearchAll={() => router.push(`/search?q=${encodeURIComponent(query)}`)}
-        filterActive={filterActive}
-        resultCount={state ? undefined : total}
-        action={
+        <View style={styles.headerActions}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={filterActive ? 'Edit filters' : 'Filter this list'}
+            accessibilityState={{ selected: filterActive }}
+            onPress={openFilters}
+            style={[
+              styles.filterButton,
+              {
+                backgroundColor: filterActive ? theme.backgroundSelected : theme.backgroundElement,
+              },
+            ]}>
+            <ThemedText type="label" themeColor={filterActive ? 'tint' : 'textSecondary'}>
+              Filter
+            </ThemedText>
+          </PressableScale>
           <AppButton
-            label={layout === 'grid' ? 'List' : 'Grid'}
+            label={selection.selectionMode ? 'Cancel' : 'Select'}
+            icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
             variant="ghost"
             size="small"
-            onPress={() => changeLayout(layout === 'grid' ? 'list' : 'grid')}
+            onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
           />
-        }
-      />
+        </View>
+      }>
+      {showSearch ? (
+        <MediaListToolbar
+          query={query}
+          onQueryChange={setQuery}
+          showSearch={showSearch}
+          placeholder={`Search ${title.toLowerCase()}…`}
+          onSearchAll={() => router.push(`/search?q=${encodeURIComponent(query)}`)}
+          filterActive={filterActive}
+          resultCount={state ? undefined : total}
+        />
+      ) : null}
 
       {selection.selectionMode ? (
         <MediaSelectionBar
@@ -519,6 +526,19 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
     minHeight: 0,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  filterButton: {
+    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: 999,
+    borderCurve: 'continuous',
   },
   list: {
     flex: 1,

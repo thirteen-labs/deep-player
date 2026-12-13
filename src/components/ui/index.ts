@@ -22,6 +22,7 @@ export * from './now-playing-card';
 export * from './permission-status-row';
 export * from './pressable-scale';
 export * from './profile-top-bar';
+export * from './scan-progress-modal';
 export * from './screen';
 export * from './screen-header';
 export * from './scrubber';
