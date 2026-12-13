@@ -16,6 +16,7 @@ export { SettingsCardList } from './SettingsCardList';
 export { SettingsCategoryScreen } from './SettingsCategoryScreen';
 export { SettingsEmptyState } from './SettingsEmptyState';
 export { SettingsHeader } from './SettingsHeader';
+export { SettingsLandingRow } from './SettingsLandingRow';
 export { SettingsLoading } from './SettingsLoading';
 export { SettingsPreview } from './SettingsPreview';
 export { SettingsResetAction } from './SettingsResetAction';
