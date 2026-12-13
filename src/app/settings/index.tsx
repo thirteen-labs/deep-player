@@ -1,7 +1,7 @@
 import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
 import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemeOverrideProvider } from '@/components/theme-override';
@@ -13,7 +13,9 @@ import { IconSize } from '@/constants/typography';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { SETTINGS_CATEGORIES } from '@/features/settings/ui/categories';
 import { openSettingsSearch } from '@/features/settings/ui/navigation';
+import { categorySummary } from '@/features/settings/ui/category-summary';
 import { useTheme } from '@/hooks/use-theme';
+import { useWallpaperTheme } from '@/hooks/use-wallpaper-theme';
 
 /**
  * Cinematic settings landing: wallpaper canvas, oversized heading and a
@@ -22,17 +24,13 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export default function SettingsLandingScreen() {
   const theme = useTheme();
+  const settings = useSettingsStore((s) => s.settings);
   const resetAll = useSettingsStore((s) => s.resetAll);
-  const wallpaperEnabled = useSettingsStore((s) => s.settings.appearance.wallpaperEnabled);
-  const wallpaperUri = useSettingsStore((s) => s.settings.appearance.wallpaperUri);
   const [resetVisible, setResetVisible] = useState(false);
 
-  // Scope the wallpaper to this screen: ScreenBackground reads the palette's
-  // backgroundImage token and paints it behind the whole page.
-  const screenTheme = useMemo(
-    () => (wallpaperEnabled && wallpaperUri ? { ...theme, backgroundImage: wallpaperUri } : theme),
-    [theme, wallpaperEnabled, wallpaperUri],
-  );
+  // Scoped to this screen: ScreenBackground paints the palette's backgroundImage
+  // token behind the whole page.
+  const screenTheme = useWallpaperTheme();
 
   return (
     <ThemeOverrideProvider theme={screenTheme}>
@@ -75,7 +73,7 @@ export default function SettingsLandingScreen() {
             <SettingsLandingRow
               key={category.id}
               title={category.title}
-              description={category.description}
+              value={categorySummary(category.id, settings, theme.label)}
               icon={category.icon}
               onPress={() => router.push(category.route as never)}
             />

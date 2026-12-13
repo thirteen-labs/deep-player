@@ -901,54 +901,49 @@ Sorting should never unexpectedly reset when navigating between sections.
 
 ## 14. Settings Screen
 
-Settings should be organized into clear cards and categories.
+The landing screen uses a cinematic, card-free layout. Category sub-screens keep the card/registry-driven controls below it.
 
-## Main settings layout
+## Landing layout
 
-### Quick access
+1. Full-bleed wallpaper canvas with a dark scrim (the user's configured wallpaper; the themed gradient is the fallback).
+2. Circular back control on the full landing, account icon on the settings tab.
+3. Oversized 32dp bold "Settings" heading.
+4. Borderless full-width rows, one per category.
+5. Search and reset actions in the header.
 
-Three prominent tiles:
+Populate the list from the settings registry. Borrow only the layout pattern from references — never their labels, offers or artwork.
 
-- Appearance.
-- Privacy.
-- Storage.
+### Landing rows
+
+Each row contains:
+
+- Leading icon inside a 44dp outlined circle.
+- Bold primary title.
+- Short trailing value showing one live setting, never a long description.
+- Chevron.
 
 Dimensions:
 
-- Height: 100dp.
-- Equal widths.
-- Radius: 20dp.
-- Icon: 28dp.
+- Minimum row height: 76dp.
+- Icon ring: 44dp, 1dp border at 28% foreground alpha.
+- Icon: 24dp, line style.
+- Title: 16dp semibold.
+- Trailing value: 12dp, muted, single line, capped at 45% of row width.
+- Row gap: 12dp.
 
 ### Settings categories
 
 1. Playback.
 2. Audio.
 3. Video.
-4. Folders.
-5. Library.
-6. Appearance.
+4. Folders & Organization.
+5. Appearance.
+6. Storage & Backup.
 7. Privacy & Security.
-8. Storage.
+8. Notifications.
 9. Accessibility.
-10. Notifications.
-11. Advanced.
-12. About.
-
-Each row should include:
-
-- Icon.
-- Title.
-- Optional description.
-- Chevron.
-
-### Row dimensions
-
-- Height: 58–68dp.
-- Icon: 21dp.
-- Title: 14dp.
-- Supporting text: 11–12dp.
-- Horizontal padding: 16dp.
+10. Advanced.
+11. About.
 
 ## Settings search
 

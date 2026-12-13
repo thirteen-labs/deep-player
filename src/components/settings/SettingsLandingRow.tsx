@@ -10,8 +10,8 @@ import { withAlpha } from '@/utils/color';
 
 type SettingsLandingRowProps = {
   title: string;
-  /** Short trailing summary shown before the chevron. */
-  description?: string;
+  /** Short trailing value shown before the chevron. */
+  value?: string;
   icon?: AppIcon;
   onPress?: () => void;
 };
@@ -20,14 +20,14 @@ type SettingsLandingRowProps = {
  * Borderless, full-width settings row: outlined icon · label · trailing value ·
  * chevron. Deliberately card-free so the wallpaper stays visible behind it.
  */
-export function SettingsLandingRow({ title, description, icon, onPress }: SettingsLandingRowProps) {
+export function SettingsLandingRow({ title, value, icon, onPress }: SettingsLandingRowProps) {
   const theme = useTheme();
 
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityHint={description}
+      accessibilityValue={value ? { text: value } : undefined}
       onPress={onPress}
       style={styles.row}>
       {icon ? (
@@ -38,13 +38,9 @@ export function SettingsLandingRow({ title, description, icon, onPress }: Settin
       <ThemedText type="body" style={styles.title} numberOfLines={1}>
         {title}
       </ThemedText>
-      {description ? (
-        <ThemedText
-          type="metadata"
-          themeColor="textSecondary"
-          style={styles.value}
-          numberOfLines={1}>
-          {description}
+      {value ? (
+        <ThemedText type="metadata" themeColor="textSecondary" style={styles.value} numberOfLines={1}>
+          {value}
         </ThemedText>
       ) : null}
       <ThemedIcon icon={AltArrowRightIcon} size={IconSize.md} color="textMuted" />

@@ -8,4 +8,4 @@ appId: com.deep.player
 - assertVisible:
     text: Videos
 - assertVisible:
-    text: User
+    text: Settings
