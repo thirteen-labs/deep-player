@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 import { useEffect } from 'react';
 
-import { AppButton, EmptyState, LoadingState, Screen, SectionCard, TopBar } from '@/components/ui';
+import { AppButton, EmptyState, LoadingState, Screen, TopBar } from '@/components/ui';
+import { SettingsHeader, SettingsSection } from '@/components/settings';
+import { openSettingsSearch } from '@/features/settings/ui/navigation';
 import type { Track } from '@/lib/db/schema';
 import { useDbStore } from '@/lib/db/store';
 import { VideoList } from '@/components/videos/video-list';
@@ -25,11 +27,10 @@ export function VideoLibraryList({ title, videos, emptyMessage }: VideoLibraryLi
   }, [isLoaded, load]);
 
   return (
-    <Screen header={<TopBar title={title} showBack />}>
-      <SectionCard
-        title={title}
-        subtitle={isLoaded ? `${videos.length} videos` : undefined}
-        icon={VideoLibraryIcon}>
+    <Screen header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
+      <SettingsHeader title={title} subtitle={isLoaded ? `${videos.length} videos` : undefined} />
+
+      <SettingsSection>
         {!isLoaded ? (
           <LoadingState message="Loading videos…" />
         ) : error ? (
@@ -48,7 +49,7 @@ export function VideoLibraryList({ title, videos, emptyMessage }: VideoLibraryLi
             onPress={(track) => router.push(`/videos/${encodeURIComponent(track.id)}`)}
           />
         )}
-      </SectionCard>
+      </SettingsSection>
     </Screen>
   );
 }

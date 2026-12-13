@@ -2,7 +2,6 @@ import { Fragment, type Ref } from 'react';
 import type { ViewInstance } from 'react-native';
 
 import { SettingControl } from './SettingControl';
-import { SettingDivider } from './SettingDivider';
 
 export interface SettingControlsListProps {
   entries: readonly { id: string }[];
@@ -18,7 +17,6 @@ export function SettingControlsList({ entries, focused, focusedRef }: SettingCon
     <>
       {entries.map((entry, index) => (
         <Fragment key={entry.id}>
-          {index > 0 ? <SettingDivider /> : null}
           <SettingControl id={entry.id} focused={entry.id === focused} focusedRef={focusedRef} />
         </Fragment>
       ))}

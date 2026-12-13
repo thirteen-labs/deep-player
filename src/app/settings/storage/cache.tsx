@@ -1,8 +1,9 @@
 import { clearVideoCacheAsync, setVideoCacheSizeAsync } from 'expo-video';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { AppButton } from '@/components/ui';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
 import { Spacing } from '@/constants/theme';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
@@ -52,35 +53,18 @@ export default function CacheSettingsScreen() {
           Removes only the video player cache. Library files and downloads are never deleted. Close
           open videos first.
         </ThemedText>
-        <Pressable
-          accessibilityRole="button"
+        <AppButton
+          label={busy ? 'Clearing…' : 'Clear cache'}
           accessibilityLabel="Clear video cache"
+          variant="primary"
           disabled={busy}
           onPress={confirmClear}
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: theme.primary },
-            pressed && styles.pressed,
-            busy && styles.disabled,
-          ]}>
-          <ThemedText type="label" themeColor="background">
-            {busy ? 'Clearing…' : 'Clear cache'}
-          </ThemedText>
-        </Pressable>
+        />
       </View>
     </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
-  button: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    borderRadius: 999,
-  },
-  pressed: { opacity: 0.8 },
-  disabled: { opacity: 0.5 },
+  card: { borderWidth: 1, borderRadius: 12, padding: Spacing.base, gap: Spacing.sm },
 });

@@ -128,7 +128,7 @@ export const SETTINGS_REGISTRY: SettingSearchEntry[] = [
   /* ---- 4.4 Subtitles ---- */
   e('video.subtitles.enabled', 'Subtitles', 'Enable subtitles.', VID, SETTINGS_ROUTES.videoSubtitles, 'boolean', ['captions', 'subtitles', 'srt']),
   e('video.subtitles.autoLoad', 'Auto-load subtitles', 'Automatically load available subtitle files.', VID, SETTINGS_ROUTES.videoSubtitles, 'boolean', ['captions', 'srt', 'subtitle', 'auto load']),
-  e('video.subtitles.preferredLanguage', 'Subtitle language', 'Set preferred subtitle language.', VID, SETTINGS_ROUTES.videoSubtitles, 'string', ['language', 'captions']),
+  e('video.subtitles.preferredLanguage', 'Subtitle language', 'Set preferred subtitle language.', VID, SETTINGS_ROUTES.videoSubtitles, 'enum', ['language', 'captions']),
   e('video.subtitles.fontSize', 'Subtitle font size', 'Change subtitle text size (50-200%).', VID, SETTINGS_ROUTES.videoSubtitles, 'slider', ['font', 'size', 'text']),
   e('video.subtitles.textColor', 'Subtitle text color', 'Subtitle text color.', VID, SETTINGS_ROUTES.videoSubtitles, 'color', ['color', 'text']),
   e('video.subtitles.backgroundOpacity', 'Subtitle background opacity', 'Subtitle background opacity (0-100%).', VID, SETTINGS_ROUTES.videoSubtitles, 'slider', ['opacity', 'background']),

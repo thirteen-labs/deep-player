@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 
 import {
-  SettingDivider,
   SettingInfo,
   SettingsCategoryCard,
   SettingsSection,
@@ -19,7 +18,6 @@ export default function FolderExclusionsScreen() {
           description="Review and unhide blacklisted tracks"
           onPress={() => router.push('/settings/hidden' as never)}
         />
-        <SettingDivider />
         <SettingsCategoryCard
           title="Library & permissions"
           description="Scan media and manage file access"

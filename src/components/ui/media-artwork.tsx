@@ -15,6 +15,8 @@ type MediaArtworkProps = {
   radius?: number;
   /** Shown when there is no artwork. Defaults to a music note. */
   fallbackIcon?: AppIcon;
+  /** Color of the fallback icon. Defaults to textSecondary. */
+  fallbackIconColor?: string;
   /** Which corner-radius preference applies. Defaults to list thumbnails. */
   shape?: 'thumbnail' | 'player';
   style?: StyleProp<ViewStyle>;
@@ -26,6 +28,7 @@ export function MediaArtwork({
   size = 160,
   radius = Radius.huge,
   fallbackIcon,
+  fallbackIconColor = 'textSecondary',
   shape = 'thumbnail',
   style,
 }: MediaArtworkProps) {
@@ -53,7 +56,7 @@ export function MediaArtwork({
           <ThemedIcon
             icon={fallbackIcon ?? MusicIcon}
             size={Math.round(size * 0.4)}
-            color="textSecondary"
+            color={fallbackIconColor}
           />
         </ThemedView>
       )}

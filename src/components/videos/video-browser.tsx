@@ -536,6 +536,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     gap: Spacing.sm,
+    padding: Spacing.half,
   },
   toolbarActions: {
     flexDirection: 'row',

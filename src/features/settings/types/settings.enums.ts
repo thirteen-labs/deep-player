@@ -37,6 +37,31 @@ export const SUBTITLE_VERTICAL_OFFSET_MAX = 100;
 /** Subtitle sync offset -10000 to 10000 ms. */
 export const SUBTITLE_SYNC_OFFSET_MIN = -10000;
 export const SUBTITLE_SYNC_OFFSET_MAX = 10000;
+/** Subtitle language codes; `system` follows the device language. */
+export const SUBTITLE_LANGUAGE_OPTIONS = [
+  'system',
+  'en',
+  'es',
+  'fr',
+  'de',
+  'it',
+  'pt',
+  'ja',
+  'ko',
+  'zh',
+] as const;
+export const SUBTITLE_LANGUAGE_LABELS: Record<string, string> = {
+  system: 'Auto (system)',
+  en: 'English',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+  it: 'Italian',
+  pt: 'Portuguese',
+  ja: 'Japanese',
+  ko: 'Korean',
+  zh: 'Chinese',
+};
 
 /** Crossfade: 0–12 seconds. */
 export const CROSSFADE_MIN = 0;

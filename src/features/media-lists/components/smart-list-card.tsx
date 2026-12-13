@@ -95,9 +95,10 @@ export function SmartListCard({
                 <MediaArtwork
                   key={`${uri}-${index}`}
                   uri={uri}
-                  size={58}
+                  size={48}
                   radius={0}
                   fallbackIcon={icon}
+                  fallbackIconColor="tint"
                   style={styles.collageTile}
                 />
               ))}
@@ -105,9 +106,10 @@ export function SmartListCard({
           ) : (
             <MediaArtwork
               uri={artwork.primaryUri}
-              size={116}
+              size={96}
               radius={18}
               fallbackIcon={icon}
+              fallbackIconColor="tint"
               style={styles.primaryArtwork}
             />
           )}
@@ -127,10 +129,6 @@ export function SmartListCard({
 
         <View style={styles.copy}>
           <View style={styles.titleRow}>
-            <View
-              style={[styles.iconBadge, { backgroundColor: withAlpha(theme.primary, 0.16) }]}>
-              <ThemedIcon icon={icon} size={21} color="tint" />
-            </View>
             <ThemedText type="callout" numberOfLines={2} style={styles.name}>
               {list.name}
             </ThemedText>
@@ -160,7 +158,7 @@ export function SmartListCard({
   );
 }
 
-const THUMB_SIZE = 116;
+const THUMB_SIZE = 96;
 
 const styles = StyleSheet.create({
   press: {
@@ -170,11 +168,11 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 152,
-    padding: 10,
+    minHeight: 128,
+    padding: 8,
     borderRadius: 24,
     borderCurve: 'continuous',
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   thumbWrap: {
     position: 'relative',

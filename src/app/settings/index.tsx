@@ -34,10 +34,11 @@ export default function SettingsLandingScreen() {
   const [resetVisible, setResetVisible] = useState(false);
 
   return (
-    <Screen
+          <Screen
       header={
         <TopBar
           showBack
+          showLogo={false}
           showSearch
           onSearchPress={openSettingsSearch}
         />
@@ -98,7 +99,7 @@ const styles = StyleSheet.create({
   resetButton: {
     minHeight: 44,
     minWidth: 44,
-    paddingHorizontal: 10,
+    paddingHorizontal: Spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

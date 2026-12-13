@@ -172,13 +172,13 @@ export function BackupSettings() {
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.three },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, paddingHorizontal: Spacing.base },
   chip: {
     minHeight: 44,
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.base,
   },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.three },
+  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.base },
 });

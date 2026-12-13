@@ -453,7 +453,8 @@ export default function VideoPlayerScreen() {
     }
     const tracks = player.availableSubtitleTracks ?? [];
     if (tracks.length === 0) return;
-    const language = preferredLanguage.trim().toLowerCase();
+    // 'system' means no preference: take the default track of the file.
+    const language = preferredLanguage === 'system' ? '' : preferredLanguage;
     const match =
       (language
         ? tracks.find((track) => track.language?.toLowerCase().startsWith(language))
@@ -463,14 +464,7 @@ export default function VideoPlayerScreen() {
     if (match && player.subtitleTrack !== match) {
       player.subtitleTrack = match;
     }
-  }, [
-    player,
-    status,
-    videoSettings.subtitles,
-    videoSettings.subtitles.enabled,
-    videoSettings.subtitles.autoLoad,
-    videoSettings.subtitles.preferredLanguage,
-  ]);
+  }, [player, status, videoSettings.subtitles]);
 
   const shortcuts = useMemo(
     () => ({

@@ -23,7 +23,6 @@ export function SettingsCategoryCard({ title, description, value, icon, onPress 
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         pressed && styles.pressed,
       ]}>
       {icon ? <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>{icon}</View> : null}
@@ -56,15 +55,14 @@ const styles = StyleSheet.create({
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 14,
-    padding: Spacing.three,
+    gap: Spacing.base,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.base,
   },
   pressed: { opacity: 0.7 },
   icon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   labels: { flex: 1, gap: 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
   title: { flexShrink: 1 },
   value: { flexShrink: 1 },
   chevron: { fontSize: 16 },

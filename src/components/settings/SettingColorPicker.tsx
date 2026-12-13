@@ -96,10 +96,10 @@ export function SettingColorPicker({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.two },
+  container: { paddingVertical: Spacing.base, paddingHorizontal: Spacing.base, gap: Spacing.sm },
   disabled: { opacity: 0.45 },
   swatch: { width: 32, height: 32, borderRadius: 8, borderWidth: 1 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.base },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   preset: { width: 44, height: 44, borderRadius: 8, borderWidth: 1 },
 });

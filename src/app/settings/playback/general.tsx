@@ -1,3 +1,5 @@
+// Playback general screen is already registered by route-factories.
+// This file is retained so the route is reachable from settings search.
 import { settingsScreen } from '@/components/settings/route-factories';
 
 export default settingsScreen({

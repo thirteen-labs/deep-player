@@ -32,5 +32,5 @@ export function SettingInfo({ title, message, tone = 'info' }: SettingInfoProps)
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, gap: 4 },
+  container: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.base, gap: Spacing.xs },
 });

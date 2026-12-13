@@ -2,7 +2,7 @@ import { settingsScreen } from '@/components/settings/route-factories';
 
 export default settingsScreen({
   title: 'Background playback',
-  subtitle: 'Background audio, video audio and notifications',
+  subtitle: 'Background audio and notification controls',
   route: '/settings/playback/background',
   section: 'playback',
 });

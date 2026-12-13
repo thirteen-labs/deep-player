@@ -44,7 +44,7 @@ export function SettingsSearchResult({ entry, onPress, valueLabel }: SettingsSea
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: Spacing.base, paddingVertical: Spacing.base, paddingHorizontal: Spacing.base },
   pressed: { opacity: 0.6 },
   labels: { flex: 1, gap: 2 },
   value: { flexShrink: 1, maxWidth: '35%' },

@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import {
-  SettingDivider,
   SettingsEmptyState,
   SettingsHeader,
   SettingsSearchBar,
@@ -12,6 +11,7 @@ import {
   SettingsSection,
 } from '@/components/settings';
 import { Screen, TopBar } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { formatSettingValue } from '@/features/settings/ui/control-config';
 import {
   addRecentSearch,
@@ -79,15 +79,13 @@ export default function SettingsSearchScreen() {
       {query.trim() ? (
         results.length ? (
           <SettingsSection title={`${results.length} result${results.length === 1 ? '' : 's'}`}>
-            {results.map((entry, index) => (
-              <View key={entry.id}>
-                {index > 0 ? <SettingDivider /> : null}
-                <SettingsSearchResult
-                  entry={entry}
-                  valueLabel={formatSettingValue(entry.id, getSettingById(settings, entry.id))}
-                  onPress={() => openResult(entry.route, entry.id, entry.title)}
-                />
-              </View>
+            {results.map((entry) => (
+              <SettingsSearchResult
+                key={entry.id}
+                entry={entry}
+                valueLabel={formatSettingValue(entry.id, getSettingById(settings, entry.id))}
+                onPress={() => openResult(entry.route, entry.id, entry.title)}
+              />
             ))}
           </SettingsSection>
         ) : (
@@ -99,13 +97,13 @@ export default function SettingsSearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, paddingHorizontal: Spacing.base },
   chip: {
     minHeight: 44,
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 12,
+    paddingHorizontal: Spacing.md,
   },
-  clear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 },
+  clear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.base, marginTop: Spacing.sm },
 });

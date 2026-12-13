@@ -3,6 +3,8 @@ import { EyeIcon } from '@solar-icons/react-native/linear/eye';
 import { useEffect } from 'react';
 
 import { AppButton, InfoRow, Screen, TopBar, TrackList } from '@/components/ui';
+import { SettingsHeader } from '@/components/settings';
+import { openSettingsSearch } from '@/features/settings/ui/navigation';
 import { useDbStore } from '@/lib/db/store';
 import { usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
@@ -29,7 +31,8 @@ export default function HiddenTracksScreen() {
   };
 
   return (
-    <Screen fullWidth header={<TopBar title="Hidden tracks" showBack />}>
+    <Screen fullWidth header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
+      <SettingsHeader title="Hidden tracks" subtitle="Review and restore blacklisted tracks." />
       <InfoRow
         label="Hidden tracks"
         icon={EyeClosedIcon}

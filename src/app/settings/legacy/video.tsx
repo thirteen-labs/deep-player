@@ -1,11 +1,12 @@
 import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
 import { RefreshIcon } from '@solar-icons/react-native/linear/refresh';
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
-import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 
-import { AppButton, InfoRow, Screen, SectionCard, TopBar } from '@/components/ui';
+import { AppButton, InfoRow, Screen, TopBar } from '@/components/ui';
+import { SettingsHeader, SettingsSection } from '@/components/settings';
 import { useLibraryScan } from '@/hooks/use-library-scan';
 import { useDbStore } from '@/lib/db/store';
+import { openSettingsSearch } from '@/features/settings/ui/navigation';
 
 export default function VideoSettingsScreen() {
   const tracks = useDbStore((s) => s.publicTracks);
@@ -16,8 +17,10 @@ export default function VideoSettingsScreen() {
   const smartListCount = folders.filter((folder) => folder.smartlistType === 'series').length;
 
   return (
-    <Screen header={<TopBar title="Video settings" showBack />}>
-      <SectionCard title="Video library" subtitle={`${videoCount} videos`} icon={VideoLibraryIcon} iconSize={18}>
+    <Screen header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
+      <SettingsHeader title="Video settings" subtitle="Library, smart lists and scanning" />
+
+      <SettingsSection title="Video library" description={`${videoCount} videos`}>
         <AppButton
           label={isScanning ? 'Scanning…' : 'Scan videos'}
           icon={MagnifierIcon}
@@ -34,11 +37,11 @@ export default function VideoSettingsScreen() {
           disabled={isScanning}
           onPress={() => void refresh()}
         />
-      </SectionCard>
+      </SettingsSection>
 
-      <SectionCard title="Smart lists" icon={StarsIcon} iconSize={18}>
+      <SettingsSection title="Smart lists">
         <InfoRow label="Active smart lists" value={smartListCount} icon={StarsIcon} iconSize={20} />
-      </SectionCard>
+      </SettingsSection>
     </Screen>
   );
 }

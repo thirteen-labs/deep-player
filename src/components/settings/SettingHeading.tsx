@@ -40,6 +40,6 @@ export function SettingHeading({
 }
 
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1 },
   labels: { flex: 1, gap: Spacing.half },
 });

@@ -5,8 +5,6 @@ export { SettingColorPicker } from './SettingColorPicker';
 export { SettingControl } from './SettingControl';
 export { SettingControlsList } from './SettingControlsList';
 export { SettingHeading } from './SettingHeading';
-export { SettingDivider } from './SettingDivider';
-export { SettingDropdown } from './SettingDropdown';
 export { SettingInfo } from './SettingInfo';
 export { SettingRow } from './SettingRow';
 export { SettingSelector } from './SettingSelector';

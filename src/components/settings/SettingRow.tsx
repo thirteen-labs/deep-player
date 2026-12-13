@@ -85,12 +85,12 @@ export function SettingRow({
 }
 
 const styles = StyleSheet.create({
-  container: { minHeight: 48, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
-  largeControls: { paddingVertical: Spacing.three, minHeight: 56 },
+  container: { minHeight: 48, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.base },
+  largeControls: { paddingVertical: Spacing.base, minHeight: 56 },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.45 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   icon: { width: 20, alignItems: 'center' },
   labels: { flex: 1, gap: 2 },
-  value: { marginLeft: Spacing.two },
+  value: { marginLeft: Spacing.sm },
 });

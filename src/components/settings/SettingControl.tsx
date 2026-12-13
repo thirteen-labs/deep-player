@@ -4,7 +4,7 @@ import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { useSetting } from '@/features/settings/hooks/use-setting';
 import { useSettingCapability } from '@/features/settings/hooks/use-setting-capability';
-import { getControlConfig, labelize } from '@/features/settings/ui/control-config';
+import { getControlConfig, labelForOption } from '@/features/settings/ui/control-config';
 import { SETTINGS_BY_ID, SETTINGS_ROUTES } from '@/features/settings/search/settings.registry';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
@@ -34,12 +34,30 @@ export function SettingControl({ id, focused, focusedRef }: SettingControlProps)
   if (!entry) return null;
 
   const supported = capability.supported;
+  const config = getControlConfig(id);
   // Switches render the reason separately; other controls include it here.
-  const description = entry.description;
-  const describedDescription = supported
-    ? description
-    : `${description}\n${capability.reason ?? 'Unavailable on this build.'}`;
-  const config = getControlConfig(id, entry.type);
+  const description = supported
+    ? entry.description
+    : `${entry.description}\n${capability.reason ?? 'Unavailable on this build.'}`;
+
+  /** Enum and text settings with a fixed option list share one selector. */
+  const select = (options: readonly (string | number)[]) => {
+    const items: SettingSelectorOption[] = options.map((option) => ({
+      value: String(option),
+      label: labelForOption(config, option),
+    }));
+    return (
+      <SettingSelector
+        title={entry.title}
+        description={description}
+        value={String(value ?? '')}
+        options={items}
+        disabled={!supported}
+        // Keep the stored value type, e.g. the number 10 for a 10 second seek.
+        onValueChange={(next) => setValue(options.find((option) => String(option) === next) ?? next)}
+      />
+    );
+  };
 
   const control = (() => {
     switch (entry.type) {
@@ -47,40 +65,33 @@ export function SettingControl({ id, focused, focusedRef }: SettingControlProps)
         return (
           <SettingSwitch
             title={entry.title}
-            description={description}
+            description={entry.description}
             value={Boolean(value)}
             onValueChange={(next) => setValue(next)}
             settingId={id}
           />
         );
 
-      case 'enum': {
-        const options: SettingSelectorOption[] = (config.options ?? []).map((option) => ({
-          value: String(option),
-          label: labelize(option),
-        }));
-        if (!options.length) return null;
+      case 'enum':
+      case 'string':
+        if (config.options?.length) return select(config.options);
+        if (entry.type === 'enum') return null;
         return (
-          <SettingSelector
+          <SettingTextInput
             title={entry.title}
-            description={describedDescription}
-            value={String(value ?? '')}
-            options={options}
+            description={description}
+            value={typeof value === 'string' ? value : ''}
             disabled={!supported}
-            onValueChange={(next) => {
-              const original = config.options?.find((o) => String(o) === next);
-              setValue(original ?? next);
-            }}
+            onValueChange={setValue}
           />
         );
-      }
 
       case 'number':
       case 'slider':
         return (
           <SettingSlider
             title={entry.title}
-            description={describedDescription}
+            description={description}
             value={typeof value === 'number' ? value : 0}
             minimumValue={config.min ?? 0}
             maximumValue={config.max ?? 100}
@@ -95,47 +106,19 @@ export function SettingControl({ id, focused, focusedRef }: SettingControlProps)
         return (
           <SettingColorPicker
             title={entry.title}
-            description={describedDescription}
+            description={description}
             value={typeof value === 'string' ? value : '#FFFFFF'}
             disabled={!supported}
             onValueChange={setValue}
-            presets={['#B7F34B', '#7887FF', '#48DDEB', '#FF6B6B', '#FFFFFF']}
+            presets={config.presets}
           />
         );
-
-      case 'string': {
-        if (config.options?.length) {
-          const options: SettingSelectorOption[] = config.options.map((option) => ({
-            value: String(option),
-            label: labelize(option),
-          }));
-          return (
-            <SettingSelector
-              title={entry.title}
-              description={describedDescription}
-              value={String(value ?? '')}
-              options={options}
-              disabled={!supported}
-              onValueChange={setValue}
-            />
-          );
-        }
-        return (
-          <SettingTextInput
-            title={entry.title}
-            description={describedDescription}
-            value={typeof value === 'string' ? value : ''}
-            disabled={!supported}
-            onValueChange={setValue}
-          />
-        );
-      }
 
       case 'equalizer':
         return (
           <SettingRow
             title={entry.title}
-            description={describedDescription}
+            description={description}
             value="10-band"
             disabled={!supported}
             disabledReason={supported ? undefined : capability.reason}
@@ -149,7 +132,7 @@ export function SettingControl({ id, focused, focusedRef }: SettingControlProps)
         return (
           <SettingRow
             title={entry.title}
-            description={describedDescription}
+            description={description}
             disabled
             disabledReason={supported ? 'Not available on this device.' : capability.reason}
           />
@@ -171,5 +154,5 @@ export function SettingControl({ id, focused, focusedRef }: SettingControlProps)
 }
 
 const styles = StyleSheet.create({
-  highlightFrame: { borderWidth: 1, borderRadius: 12, marginHorizontal: Spacing.one },
+  highlightFrame: { borderWidth: 1, borderRadius: 12, marginHorizontal: Spacing.xs },
 });

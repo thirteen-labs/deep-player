@@ -5,8 +5,6 @@ import { useCapabilityStore } from '@/features/settings/capabilities/capability.
 import type { CapabilityKey } from '@/features/settings/capabilities/capability.types';
 import { Spacing } from '@/constants/theme';
 
-import { SettingDivider } from './SettingDivider';
-
 const CAPABILITIES: { key: CapabilityKey; label: string }[] = [
   { key: 'audio.backgroundPlayback', label: 'Background audio' },
   { key: 'audio.gapless', label: 'Gapless playback' },
@@ -46,7 +44,6 @@ export function CapabilityList() {
         const supported = Boolean(group[name]);
         return (
           <View key={item.key}>
-            {index > 0 ? <SettingDivider /> : null}
             <View style={styles.row}>
               <ThemedText type="bodySmall" style={styles.label}>
                 {item.label}
@@ -63,8 +60,8 @@ export function CapabilityList() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: Spacing.three },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
+  container: { paddingHorizontal: Spacing.base },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm },
   label: { flex: 1 },
   value: { flexShrink: 0 },
 });

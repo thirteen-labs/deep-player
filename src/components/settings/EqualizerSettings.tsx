@@ -81,6 +81,6 @@ export function EqualizerSettings() {
 }
 
 const styles = StyleSheet.create({
-  bandList: { gap: Spacing.one },
-  hint: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two },
+  bandList: { gap: Spacing.xs },
+  hint: { paddingHorizontal: Spacing.base, paddingTop: Spacing.sm },
 });

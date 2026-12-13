@@ -2,14 +2,18 @@ import Constants from 'expo-constants';
 import { InfoCircleIcon } from '@solar-icons/react-native/linear/info-circle';
 import { SettingsIcon } from '@solar-icons/react-native/linear/settings';
 
-import { AppButton, InfoRow, Screen, SectionCard, TopBar } from '@/components/ui';
+import { AppButton, InfoRow, Screen, TopBar } from '@/components/ui';
+import { SettingsHeader, SettingsSection } from '@/components/settings';
 import { env } from '@/config/env';
 import { openAppSettings } from '@/lib/permissions';
+import { openSettingsSearch } from '@/features/settings/ui/navigation';
 
 export default function AboutMoreScreen() {
   return (
-    <Screen header={<TopBar title="About & more" showBack />}>
-      <SectionCard title="About" icon={InfoCircleIcon} iconSize={18}>
+    <Screen header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
+      <SettingsHeader title="About & more" subtitle="Version and build information" />
+
+      <SettingsSection title="About">
         <InfoRow label="Name" value="Deep Player" icon={InfoCircleIcon} iconSize={20} />
         <InfoRow
           label="Version"
@@ -25,9 +29,9 @@ export default function AboutMoreScreen() {
           icon={InfoCircleIcon}
           iconSize={20}
         />
-      </SectionCard>
+      </SettingsSection>
 
-      <SectionCard title="More" icon={SettingsIcon} iconSize={18}>
+      <SettingsSection title="More">
         <AppButton
           label="System settings"
           icon={SettingsIcon}
@@ -35,7 +39,7 @@ export default function AboutMoreScreen() {
           size="small"
           onPress={() => void openAppSettings()}
         />
-      </SectionCard>
+      </SettingsSection>
     </Screen>
   );
 }

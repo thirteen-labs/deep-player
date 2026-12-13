@@ -27,6 +27,6 @@ export function SettingsEmptyState({ title = 'Nothing here', message = 'No setti
 }
 
 const styles = StyleSheet.create({
-  container: { alignItems: 'center', justifyContent: 'center', padding: Spacing.five, gap: Spacing.two },
+  container: { alignItems: 'center', justifyContent: 'center', padding: Spacing.twoXl, gap: Spacing.sm },
   message: { textAlign: 'center' },
 });

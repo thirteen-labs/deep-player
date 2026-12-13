@@ -60,18 +60,16 @@ export default function UserScreen() {
         padding={Spacing.three}>
         <View style={styles.grid}>
           {quickAccessRows.map((row, index) => (
-            <View
-              style={[styles.gridRow, row.length === 1 && styles.singleGridRow]}
-              key={index}>
+            <View style={styles.gridRow} key={index}>
               {row.map((item) => (
                 <SettingsTile
                   key={item.label}
                   label={item.label}
                   icon={item.icon}
-                  style={row.length === 1 ? styles.singleTile : undefined}
                   onPress={() => router.push(item.href)}
                 />
               ))}
+              {row.length === 1 ? <View style={styles.spacer} /> : null}
             </View>
           ))}
         </View>
@@ -140,11 +138,7 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     gap: Spacing.two,
   },
-  singleGridRow: {
-    justifyContent: 'center',
-  },
-  singleTile: {
-    flex: 0,
-    width: '48%',
+  spacer: {
+    flex: 1,
   },
 });

@@ -44,7 +44,7 @@ export function SettingSlider({
         title={title}
         description={description}
         titleStyle={styles.title}
-        gap={Spacing.one}
+        gap={Spacing.xs}
         accessory={
           <ThemedText type="bodySmall" themeColor="textSecondary">
             {fmt(shown)}
@@ -81,7 +81,7 @@ export function SettingSlider({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.one },
+  container: { paddingVertical: Spacing.base, paddingHorizontal: Spacing.base, gap: Spacing.xs },
   disabled: { opacity: 0.45 },
   title: { flex: 1 },
   slider: { width: '100%', height: 44 },

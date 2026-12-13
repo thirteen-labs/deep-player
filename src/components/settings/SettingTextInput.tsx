@@ -38,7 +38,7 @@ export function SettingTextInput({
   const fontScale = useFontScale();
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
-      <SettingHeading title={title} description={description} gap={Spacing.two} />
+      <SettingHeading title={title} description={description} gap={Spacing.sm} />
       <TextInput
         value={value}
         editable={!disabled}
@@ -67,13 +67,13 @@ export function SettingTextInput({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.two },
+  container: { paddingVertical: Spacing.base, paddingHorizontal: Spacing.base, gap: Spacing.sm },
   disabled: { opacity: 0.45 },
   input: {
     borderWidth: 1,
     borderRadius: 10,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.base,
     minHeight: 44,
   },
 });

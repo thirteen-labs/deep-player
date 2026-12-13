@@ -27,5 +27,5 @@ export function SettingsLoading({ message = 'Loading settings…' }: SettingsLoa
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.five, gap: Spacing.three },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.twoXl, gap: Spacing.base },
 });

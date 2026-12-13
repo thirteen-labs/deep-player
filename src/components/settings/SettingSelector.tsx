@@ -34,7 +34,7 @@ export function SettingSelector({
   const haptic = useSettingHaptics();
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
-      <SettingHeading title={title} description={description} gap={Spacing.two} />
+      <SettingHeading title={title} description={description} gap={Spacing.sm} />
       <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={title}>
         {options.map((opt) => {
           const selected = opt.value === value;
@@ -65,14 +65,14 @@ export function SettingSelector({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.two },
+  container: { paddingVertical: Spacing.base, paddingHorizontal: Spacing.base, gap: Spacing.sm },
   disabled: { opacity: 0.45 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   option: {
     minHeight: 44,
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.base,
   },
 });

@@ -4,10 +4,8 @@ import { BellIcon } from '@solar-icons/react-native/linear/bell';
 import { EyeClosedIcon } from '@solar-icons/react-native/linear/eye-closed';
 import { FolderIcon } from '@solar-icons/react-native/linear/folder';
 import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
-import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { RefreshIcon } from '@solar-icons/react-native/linear/refresh';
 import { SettingsIcon } from '@solar-icons/react-native/linear/settings';
-import { ShieldCheckIcon } from '@solar-icons/react-native/linear/shield-check';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -16,11 +14,13 @@ import {
   InfoRow,
   PermissionRow,
   Screen,
-  SectionCard,
   ThemedIcon,
   TopBar,
 } from '@/components/ui';
+import { SettingsHeader, SettingsSection } from '@/components/settings';
+import { openSettingsSearch } from '@/features/settings/ui/navigation';
 import { IconSize } from '@/constants/typography';
+import { Spacing } from '@/constants/theme';
 import { useLibraryScan } from '@/hooks/use-library-scan';
 import { useSettingsPermissions } from '@/hooks/use-settings-permissions';
 import { useDbStore } from '@/lib/db/store';
@@ -43,8 +43,9 @@ export default function MusicSettingsScreen() {
   const musicCount = tracks.filter((track) => track.mediaType !== 'video').length;
 
   return (
-    <Screen header={<TopBar title="Music" showBack />}>
-      <SectionCard title="Music library" subtitle={`${musicCount} tracks`} icon={MusicNoteIcon} iconSize={18}>
+    <Screen header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
+      <SettingsHeader title="Music" subtitle="Library, permissions and notifications" />
+      <SettingsSection title="Music library" description={`${musicCount} tracks`}>
         <AppButton
           label={isScanning ? 'Scanning…' : 'Scan media library'}
           icon={MagnifierIcon}
@@ -76,9 +77,9 @@ export default function MusicSettingsScreen() {
           }
           onPress={() => router.push('/settings/hidden')}
         />
-      </SectionCard>
+      </SettingsSection>
 
-      <SectionCard title="Permissions" icon={ShieldCheckIcon} iconSize={18}>
+      <SettingsSection title="Permissions">
         <PermissionRow label="Media library" status={mediaPermission} onRequest={() => void requestMedia()} />
         <PermissionRow
           label="Notifications"
@@ -108,7 +109,7 @@ export default function MusicSettingsScreen() {
           size="small"
           onPress={() => void openAppSettings()}
         />
-      </SectionCard>
+      </SettingsSection>
     </Screen>
   );
 }
@@ -117,6 +118,6 @@ const styles = StyleSheet.create({
   value: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Spacing.xs,
   },
 });
