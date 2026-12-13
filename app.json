@@ -4,20 +4,20 @@
     "slug": "deep-player",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon-purple.png",
+    "icon": "./assets/images/icon-purple.jpg",
     "scheme": "deepplayer",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon-purple.png",
+      "icon": "./assets/images/icon-purple.jpg",
       "requireFullScreen": true
     },
     "android": {
       "package": "com.deep.player",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/images/icon-purple.png",
-        "backgroundImage": "./assets/images/icon-purple.png",
-        "monochromeImage": "./assets/images/icon-purple.png"
+        "foregroundImage": "./assets/images/icon-purple.jpg",
+        "backgroundImage": "./assets/images/icon-purple.jpg",
+        "monochromeImage": "./assets/images/icon-purple.jpg"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -34,7 +34,7 @@
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/icon-purple.png"
+      "favicon": "./assets/images/icon-purple.jpg"
     },
     "plugins": [
       [
@@ -50,8 +50,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#070711",
-          "image": "./assets/images/splash.png",
-          "imageWidth": 144
+          "image": "./assets/images/newer.png",
+          "imageWidth": 180
         }
       ],
       "expo-sqlite",
