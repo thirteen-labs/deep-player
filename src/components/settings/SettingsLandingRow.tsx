@@ -51,7 +51,7 @@ export function SettingsLandingRow({ title, value, icon, onPress }: SettingsLand
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 76,
+    minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.base,

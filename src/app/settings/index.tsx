@@ -35,6 +35,7 @@ export default function SettingsLandingScreen() {
   return (
     <ThemeOverrideProvider theme={screenTheme}>
       <Screen
+        contentContainerStyle={styles.content}
         header={
           <View>
             <View style={styles.headerRow}>
@@ -115,10 +116,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.sm,
   },
+  content: {
+    paddingTop: Spacing.five + Spacing.base,
+  },
   heading: {
-    marginTop: Spacing.five,
+    marginTop: Spacing.four,
   },
   rows: {
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
 });

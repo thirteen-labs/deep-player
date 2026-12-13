@@ -924,12 +924,13 @@ Each row contains:
 
 Dimensions:
 
-- Minimum row height: 76dp.
+- Minimum row height: 68dp.
 - Icon ring: 44dp, 1dp border at 28% foreground alpha.
 - Icon: 24dp, line style.
 - Title: 16dp semibold.
 - Trailing value: 12dp, muted, single line, capped at 45% of row width.
-- Row gap: 12dp.
+- Row gap: 8dp.
+- Top padding below the status bar: 48dp.
 
 ### Settings categories
 

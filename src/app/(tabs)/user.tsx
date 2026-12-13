@@ -50,6 +50,7 @@ export default function UserScreen() {
   return (
     <ThemeOverrideProvider theme={wallpaperTheme}>
       <Screen
+        contentContainerStyle={styles.content}
         header={
           <View style={styles.headerRow}>
             <ThemedText type="title" accessibilityRole="header">
@@ -125,10 +126,13 @@ const styles = StyleSheet.create({
   spacer: {
     flex: 1,
   },
+  content: {
+    paddingTop: Spacing.five + Spacing.base,
+  },
   rows: {
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   groupGap: {
-    height: Spacing.base,
+    height: Spacing.md,
   },
 });
