@@ -9,7 +9,7 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 ## Build approach
 
-Skateboard (ship small complete slices and carry what they learn). Assumed here because no approach was on record. This entry has no build plan.
+Tracer Bullet (close each gap end to end through storage, native bridge, screen, and verification).
 
 ## Expo has changed — do not trust your training data
 
@@ -68,7 +68,20 @@ Docs: https://docs.expo.dev/eas/index.md
 - Platform variants use the `.web.tsx` suffix only (`app-tabs`, `animated-icon`, `app-icon`); there are no `.ios` or `.android` source variants.
 - When the same behavior appears in more than one place and callers share a stable contract, extract it into a small shared helper or component. Keep divergent behavior local. See [docs/specs/0001-code-reuse-standard.md](docs/specs/0001-code-reuse-standard.md).
 
+## Agent skills
+
+- [architect](.agents/skills/architect/): `jsmastery-pro/skills`, design decisions and build specs
+- [audit](.agents/skills/audit/): `jsmastery-pro/skills`, bootstrap AI context (AGENTS.md)
+- [check](.agents/skills/check/): `jsmastery-pro/skills`, verify behavior and review code before merge
+- [debug](.agents/skills/debug/): `jsmastery-pro/skills`, find and fix a bug's root cause
+- [develop](.agents/skills/develop/): `jsmastery-pro/skills`, build features from an approved design
+- [document](.agents/skills/document/): `jsmastery-pro/skills`, human-facing prose about a change
+- [scope](.agents/skills/scope/): `jsmastery-pro/skills`, turn a product idea into a living scope
+- [sync](.agents/skills/sync/): `jsmastery-pro/skills`, keep durable knowledge current after a change
+- [test](.agents/skills/test/): `jsmastery-pro/skills`, write tests for code you built or changed
+
 ## Context files
 
 - [src/features/settings/AGENTS.md](src/features/settings/AGENTS.md): settings subsystem, its store, schema, migrations, and the single native bridge.
 - [src/features/media-lists/AGENTS.md](src/features/media-lists/AGENTS.md): unified music, video, and smart list architecture.
+- [src/lib/db/AGENTS.md](src/lib/db/AGENTS.md): SQLite schema, migrations, store, and serialized task queue.

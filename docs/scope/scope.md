@@ -27,7 +27,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | N | Smoke coverage | Slice 3 | in-progress |
 | 1 | Interruption handling | Slice 3 | planned |
 | 2 | Accessibility and readability pass | Slice 4 | planned |
-| 3 | Placeholder route cleanup | Slice 4 | planned |
+| 3 | Placeholder route cleanup | Slice 4 | done |
 | 4 | Release readiness pass | Slice 5 | planned |
 
 ## Foundations
@@ -150,11 +150,18 @@ Apply the baseline labels and readable text this product chose, across player co
 **Done when:** controls have useful labels, dynamic text stays readable, and no primary action depends on color alone.
 - [ ] Apply the baseline: `/develop accessibility and readability pass`
 
-### 3. Placeholder route cleanup · planned
+### 3. Placeholder route cleanup · done
 
 Remove or finish the remaining coming soon screens so the app does not advertise unfinished areas.
 **Done when:** every reachable settings route either works or is hidden behind a clear decision, and no link lands on a generic placeholder.
-- [ ] Decide and clean the routes: `/develop placeholder route cleanup`
+- [x] Decide and clean the routes: `/develop placeholder route cleanup`
+  - [x] Removed `/settings/become-supporter`, `/settings/send-feedback`, and `/settings/stream-url`. No screen, tab, category, or settings search entry linked to them, so they were dead routes. Supporter payments and streaming URLs stay deferred, so their screens stay gone until a decision is made.
+  - [x] Removed `src/components/settings/settings-placeholder.tsx`, the shared "Coming soon" shell that only those three routes used.
+
+**Decisions taken:**
+- A route that only says "Coming soon" is deleted, not disabled. Disabling keeps a screen that search and tiles can still reach, which is the problem this item exists to fix.
+- Feedback and supporter screens come back as real flows only when their product decisions are made. Until then the app does not offer them.
+- The Settings tab keeps the label Settings, and `/settings` gained a back button so the tab is not a dead end. The profile shortcut on that header was removed because it pushed the tab the user just came from.
 
 ## Slice 5: Release proof
 
