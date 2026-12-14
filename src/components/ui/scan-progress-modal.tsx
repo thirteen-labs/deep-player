@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -55,11 +55,12 @@ function progressFraction(phase: ScanPhase, processed: number, found: number): n
   }
 }
 
-/** Global, non-dismissible progress card shown while media files are fetched. */
+/** Global progress card shown while media files are fetched. Dismissible: back/close stops the scan. */
 export function ScanProgressModal() {
   const theme = useTheme();
   const motionEnabled = useMotionEnabled();
   const { active, kind, phase, found, processed } = useScanProgressStore();
+  const requestCancel = useScanProgressStore((s) => s.requestCancel);
   const fillWidth = useSharedValue(0);
 
   const fraction = progressFraction(phase, processed, found);
@@ -89,7 +90,7 @@ export function ScanProgressModal() {
       transparent
       animationType={motionEnabled ? 'fade' : 'none'}
       statusBarTranslucent
-      onRequestClose={() => {}}>
+      onRequestClose={requestCancel}>
       <View
         pointerEvents="auto"
         style={[styles.backdrop, { backgroundColor: theme.overlay }]}
@@ -108,39 +109,55 @@ export function ScanProgressModal() {
             accessibilityLiveRegion="polite"
             style={styles.content}>
             <Loader size={56} color={theme.tint} trackColor={theme.backgroundSelected} />
-            <ThemedText type="subtitle" style={styles.title}>
-              Fetching your files
-            </ThemedText>
-            <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.phase}>
-              {phaseLabel}
-            </ThemedText>
-
-            <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
-              <Animated.View style={[styles.fill, fillStyle]}>
-                <LinearGradient
-                  colors={[theme.gradientPrimaryStart, theme.gradientPrimaryEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.fill}
-                />
-              </Animated.View>
-            </View>
-
-            <View style={styles.metaRow}>
-              <ThemedText type="metadata" themeColor="textMuted">
-                {kindLabel}
+              <ThemedText type="subtitle" style={styles.title}>
+                Fetching your files
               </ThemedText>
-              <ThemedText type="metadata" themeColor="textMuted">
-                {percent}%
+              <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.phase}>
+                {phaseLabel}
               </ThemedText>
-            </View>
-            <ThemedText type="metadata" themeColor="textMuted" style={styles.count}>
-              {countLabel}
-            </ThemedText>
+
+              <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
+                <Animated.View style={[styles.fill, fillStyle]}>
+                  <LinearGradient
+                    colors={[theme.gradientPrimaryStart, theme.gradientPrimaryEnd]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.fill}
+                  />
+                </Animated.View>
+              </View>
+
+              <View style={styles.metaRow}>
+                <ThemedText type="metadata" themeColor="textMuted">
+                  {kindLabel}
+                </ThemedText>
+                <ThemedText type="metadata" themeColor="textMuted">
+                  {percent}%
+                </ThemedText>
+              </View>
+              <ThemedText type="metadata" themeColor="textMuted" style={styles.count}>
+                {countLabel}
+              </ThemedText>
             <ThemedText type="caption" themeColor="textMuted" style={styles.hint}>
-              Keep the app open for a moment while we organize your library.
+              Keep the app open for a moment while we organize your library. Pages already saved
+              stay in your library if you cancel.
             </ThemedText>
           </View>
+          {/*
+            The cancel control sits outside the progressbar group: an
+            accessible parent collapses its children into one element on
+            Android, which can steal presses from nested touchables.
+          */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel library scan"
+              hitSlop={Spacing.two}
+              onPress={requestCancel}
+              style={({ pressed }) => [styles.cancel, pressed && styles.cancelPressed]}>
+              <ThemedText type="bodySmall" themeColor="textSecondary">
+                Cancel scan
+              </ThemedText>
+            </Pressable>
         </GlassView>
       </View>
     </Modal>
@@ -196,5 +213,15 @@ const styles = StyleSheet.create({
   hint: {
     textAlign: 'center',
     marginTop: Spacing.one,
+  },
+  cancel: {
+    alignSelf: 'center',
+    marginTop: Spacing.two,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: Radius.md,
+  },
+  cancelPressed: {
+    opacity: 0.6,
   },
 });

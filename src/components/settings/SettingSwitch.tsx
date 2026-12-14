@@ -50,7 +50,7 @@ export function SettingSwitch({
           thumbColor={theme.text}
           accessibilityRole="switch"
           accessibilityLabel={title}
-          accessibilityState={{ checked: value && supported, disabled: isDisabled }}
+          accessibilityState={{ checked: value ? supported : false, disabled: isDisabled }}
         />
       }
     />

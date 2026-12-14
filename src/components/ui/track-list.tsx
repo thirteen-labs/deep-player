@@ -1,5 +1,6 @@
+import { FlashList } from '@shopify/flash-list';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
-import { View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import type { Track } from '@/lib/db/schema';
 
@@ -20,7 +21,10 @@ type TrackListProps = {
   emptyDescription?: string;
 };
 
-/** Presentational list of tracks; handles loading and empty states. */
+/**
+ * Virtualized list of tracks; handles loading and empty states. The list owns
+ * scrolling, so hosts must render it in a non-scrolling screen.
+ */
 export function TrackList({
   tracks,
   activeTrackId,
@@ -46,20 +50,29 @@ export function TrackList({
   }
 
   return (
-    <View>
-      {tracks.map((track, index) => (
+    <FlashList
+      style={styles.list}
+      data={tracks}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item, index }) => (
         <TrackRow
-          key={track.id}
-          track={track}
+          track={item}
           index={index}
-          active={track.id === activeTrackId}
-          selected={selectedIds?.has(track.id)}
+          active={item.id === activeTrackId}
+          selected={selectedIds?.has(item.id)}
           selectionMode={selectionMode}
-          onPress={() => onSelect(track, index)}
-          onLongPress={onLongPress ? () => onLongPress(track, index) : undefined}
-          onMorePress={onMorePress ? () => onMorePress(track, index) : undefined}
+          onPress={() => onSelect(item, index)}
+          onLongPress={onLongPress ? () => onLongPress(item, index) : undefined}
+          onMorePress={onMorePress ? () => onMorePress(item, index) : undefined}
         />
-      ))}
-    </View>
+      )}
+    />
   );
 }
+
+const styles = StyleSheet.create({
+  list: {
+    flex: 1,
+    minHeight: 0,
+  },
+});

@@ -2,6 +2,7 @@ import { FlashList } from '@shopify/flash-list';
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { PlayIcon } from '@solar-icons/react-native/linear/play';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
+import { memo, useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -11,7 +12,7 @@ import { IconSize } from '@/constants/typography';
 import { useAdaptiveColumns } from '@/features/media-lists/hooks';
 import { videoSubtitle } from '@/features/media-lists/services';
 import { useLayoutStore } from '@/stores/layout-store';
-import { formatTime } from '@/utils/format';
+import { formatDurationMs } from '@/utils/format';
 import type { Track } from '@/lib/db/schema';
 
 type VideoListProps = {
@@ -33,6 +34,37 @@ export function VideoList({ videos, positions, onPress, onFavorite, layout }: Vi
   const isGrid = (layout ?? globalLayout) === 'grid';
   const columns = useAdaptiveColumns(2);
 
+  // Stable renderers keep row identity while the parent re-renders.
+  const renderGridItem = useCallback(
+    ({ item }: { item: Track }) => (
+      <View style={styles.gridItem}>
+        <VideoCard
+          title={item.title || item.uri}
+          thumbnailUri={item.artworkUri}
+          durationLabel={formatDurationMs(item.durationMs) || undefined}
+          metaLabel={videoSubtitle(item, positions[item.id] ?? 0, [], false)}
+          showPlayIndicator={(positions[item.id] ?? 0) > 0}
+          favorite={item.favorite}
+          onFavorite={onFavorite ? () => onFavorite(item) : undefined}
+          onPress={() => onPress(item)}
+        />
+      </View>
+    ),
+    [onFavorite, onPress, positions],
+  );
+
+  const renderListItem = useCallback(
+    ({ item }: { item: Track }) => (
+      <VideoRow
+        track={item}
+        position={positions[item.id] ?? 0}
+        onPress={() => onPress(item)}
+        onFavorite={onFavorite ? () => onFavorite(item) : undefined}
+      />
+    ),
+    [onFavorite, onPress, positions],
+  );
+
   if (isGrid) {
     return (
       <FlashList
@@ -40,41 +72,18 @@ export function VideoList({ videos, positions, onPress, onFavorite, layout }: Vi
         keyExtractor={(item) => item.id}
         numColumns={columns}
         contentContainerStyle={styles.gridContent}
-        renderItem={({ item }) => (
-          <View style={styles.gridItem}>
-            <VideoCard
-              title={item.title || item.uri}
-              thumbnailUri={item.artworkUri}
-              durationLabel={item.durationMs > 0 ? formatTime(item.durationMs / 1000) : undefined}
-              metaLabel={videoSubtitle(item, positions[item.id] ?? 0)}
-              showPlayIndicator={(positions[item.id] ?? 0) > 0}
-              favorite={item.favorite}
-              onFavorite={onFavorite ? () => onFavorite(item) : undefined}
-              onPress={() => onPress(item)}
-            />
-          </View>
-        )}
+        renderItem={renderGridItem}
       />
     );
   }
 
   return (
-    <FlashList
-      data={videos}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item }) => (
-        <VideoRow
-          track={item}
-          position={positions[item.id] ?? 0}
-          onPress={() => onPress(item)}
-          onFavorite={onFavorite ? () => onFavorite(item) : undefined}
-        />
-      )}
-    />
+    <FlashList data={videos} keyExtractor={(item) => item.id} renderItem={renderListItem} />
   );
 }
 
-function VideoRow({
+/** Rows only re-render when their own track, position or handlers change. */
+const VideoRow = memo(function VideoRow({
   track,
   position,
   onPress,
@@ -125,7 +134,7 @@ function VideoRow({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   gridContent: {

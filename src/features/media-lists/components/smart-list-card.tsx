@@ -11,6 +11,7 @@ import type { AppIcon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { IconSize, Radius } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDurationMs } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
 
 import { selectArtwork } from '../services';
@@ -32,15 +33,11 @@ function countLabel(list: SmartList, count: number): string {
   return `${count} ${noun}`;
 }
 
-/** Compact total runtime: "45m", "1h 20m", or "" when nothing has a duration. */
+/** Folder total as d:hh:mm:ss, or "" when nothing has a duration. */
 function totalDurationLabel(items: MediaItem[]): string {
   const totalMs = items.reduce((sum, item) => sum + Math.max(0, item.durationMs), 0);
   if (totalMs <= 0) return '';
-  const totalMinutes = Math.round(totalMs / 60000);
-  if (totalMinutes < 60) return `${totalMinutes}m`;
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  return formatDurationMs(totalMs);
 }
 
 function descriptionForList(list: SmartList): string | undefined {
@@ -169,7 +166,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 128,
-    padding: 8,
+    padding: Spacing.sm,
     borderRadius: 24,
     borderCurve: 'continuous',
     gap: Spacing.sm,
@@ -219,7 +216,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     justifyContent: 'center',
-    gap: 6,
+    gap: Spacing.sm,
   },
   titleRow: {
     flexDirection: 'row',

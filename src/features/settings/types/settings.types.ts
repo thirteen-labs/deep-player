@@ -56,13 +56,10 @@ export interface DeepPlayerSettings {
     continueAfterInterruption: boolean;
     orientation: 'auto' | 'portrait' | 'landscape' | 'locked';
     audioFocus: 'automatic' | 'strict';
-    pauseOnHeadphoneDisconnect: boolean;
-    resumeOnHeadphoneConnect: boolean;
     pauseOnCall: boolean;
     duckOnInterruption: boolean;
     backgroundAudio: boolean;
     backgroundVideoAudio: boolean;
-    stopWhenTaskRemoved: boolean;
     notificationControls: boolean;
   };
 

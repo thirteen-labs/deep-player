@@ -35,6 +35,11 @@ export const REQUIRED_PERMISSIONS: AppPermission[] = [
   },
 ];
 
+/** One warning path so a failed permission read leaves a trace in the logs. */
+function logPermissionFailure(scope: string, error: unknown): void {
+  console.warn(`Could not read ${scope} permission`, error);
+}
+
 function normalizeMedia(status: MediaLibrary.PermissionResponse | null): PermissionState {
   if (!status) return 'undetermined';
   if (status.granted) return status.accessPrivileges === 'limited' ? 'limited' : 'granted';
@@ -51,7 +56,8 @@ export async function getMediaLibraryPermission(): Promise<PermissionState> {
   try {
     const status = await MediaLibrary.getPermissionsAsync();
     return normalizeMedia(status);
-  } catch {
+  } catch (error) {
+    logPermissionFailure('device', error);
     return 'unavailable';
   }
 }
@@ -60,7 +66,8 @@ export async function requestMediaLibraryPermission(): Promise<PermissionState> 
   try {
     const status = await MediaLibrary.requestPermissionsAsync();
     return normalizeMedia(status);
-  } catch {
+  } catch (error) {
+    logPermissionFailure('device', error);
     return 'unavailable';
   }
 }
@@ -70,7 +77,8 @@ export async function getNotificationPermission(): Promise<PermissionState> {
   try {
     const status = await Notifications.getPermissionsAsync();
     return normalizeNotifications(status);
-  } catch {
+  } catch (error) {
+    logPermissionFailure('device', error);
     return 'unavailable';
   }
 }
@@ -86,7 +94,8 @@ export async function requestNotificationPermission(): Promise<PermissionState> 
       },
     });
     return normalizeNotifications(status);
-  } catch {
+  } catch (error) {
+    logPermissionFailure('device', error);
     return 'unavailable';
   }
 }
@@ -124,7 +133,8 @@ export function requestMissingPermissions(): Promise<AutoPermissionResult> {
       result.mediaLibrary = canPrompt(status)
         ? await requestMediaLibraryPermission()
         : normalizeMedia(status);
-    } catch {
+    } catch (error) {
+      logPermissionFailure('media library', error);
       result.mediaLibrary = 'unavailable';
     }
 
@@ -136,7 +146,8 @@ export function requestMissingPermissions(): Promise<AutoPermissionResult> {
       result.notifications = canPrompt(status)
         ? await requestNotificationPermission()
         : normalizeNotifications(status);
-    } catch {
+    } catch (error) {
+      logPermissionFailure('notifications', error);
       result.notifications = 'unavailable';
     }
 
@@ -157,7 +168,8 @@ export async function pickMediaFiles(): Promise<DocumentPicker.DocumentPickerAss
     });
     if (result.canceled) return [];
     return result.assets;
-  } catch {
+  } catch (error) {
+    console.warn('File picker failed', error);
     return [];
   }
 }
@@ -165,7 +177,8 @@ export async function pickMediaFiles(): Promise<DocumentPicker.DocumentPickerAss
 export async function openAppSettings(): Promise<void> {
   try {
     await Linking.openSettings();
-  } catch {
-    // no-op: settings not available on this platform
+  } catch (error) {
+    // Settings are not always available (for example on web).
+    console.warn('Could not open app settings', error);
   }
 }

@@ -17,6 +17,20 @@ export type CachedPlaybackPosition = {
 };
 export type PlaybackCache = Record<string, CachedPlaybackPosition>;
 
+/** Hot cache is intentionally small; SQLite keeps the full history. */
+export const MAX_CACHED_POSITIONS = 400;
+
+/** Keeps the newest positions, evicting the oldest by playback timestamp. */
+function cap(entries: PlaybackCache): PlaybackCache {
+  const ids = Object.keys(entries);
+  if (ids.length <= MAX_CACHED_POSITIONS) return entries;
+  return Object.fromEntries(
+    Object.entries(entries)
+      .sort((a, b) => b[1].lastPlayedAt - a[1].lastPlayedAt)
+      .slice(0, MAX_CACHED_POSITIONS),
+  );
+}
+
 function storage() {
   return getKeyValueStorage(PLAYBACK_STORAGE_ID);
 }
@@ -45,7 +59,7 @@ export function readPlaybackCache(): PlaybackCache {
         for (const [trackId, value] of Object.entries(parsed)) {
           if (isPosition(value)) result[trackId] = { ...value };
         }
-        cached = result;
+        cached = cap(result);
         return cached;
       }
     }
@@ -57,7 +71,7 @@ export function readPlaybackCache(): PlaybackCache {
 }
 
 function persist(entries: PlaybackCache): void {
-  cached = { ...entries };
+  cached = { ...cap(entries) };
   try {
     storage().set(POSITIONS_KEY, JSON.stringify(cached));
   } catch {
@@ -65,9 +79,13 @@ function persist(entries: PlaybackCache): void {
   }
 }
 
-/** Replaces the whole cache with a snapshot (used after a SQLite load). */
-export function writePlaybackCache(entries: PlaybackCache): void {
+/**
+ * Replaces the whole cache with a snapshot (used after a SQLite load) and
+ * returns the capped set so callers do not keep an unbounded mirror in memory.
+ */
+export function writePlaybackCache(entries: PlaybackCache): PlaybackCache {
   persist(entries);
+  return readPlaybackCache();
 }
 
 export function setCachedPosition(trackId: string, positionMs: number, lastPlayedAt: number): void {

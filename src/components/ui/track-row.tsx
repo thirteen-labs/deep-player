@@ -8,7 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { IconSize } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/db/schema';
-import { formatTime } from '@/utils/format';
+import { formatDurationMs } from '@/utils/format';
 
 import { IconButton } from './icon-button';
 import { MediaArtwork } from './media-artwork';
@@ -52,8 +52,7 @@ export function TrackRow({
   style,
 }: TrackRowProps) {
   const theme = useTheme();
-  const durationLabel = track.durationMs > 0 ? formatTime(track.durationMs / 1000) : '';
-  const subtitle = [track.artist || 'Unknown artist', durationLabel]
+  const subtitle = [track.artist || 'Unknown artist', formatDurationMs(track.durationMs)]
     .filter(Boolean)
     .join(' • ');
 

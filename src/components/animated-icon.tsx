@@ -8,7 +8,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
 import { useTheme } from '@/hooks/use-theme';
 
-const DURATION = 600;
+// Short brand flourish only; the native splash hides on layout, so this no
+// longer adds a fixed 600 ms to startup (fix-list M4).
+const DURATION = 180;
 
 const SPLASH_MARK_DARK = require('@/assets/images/transparent/white.png');
 const SPLASH_MARK_LIGHT = require('@/assets/images/transparent/black.png');

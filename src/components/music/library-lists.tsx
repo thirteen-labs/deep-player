@@ -4,6 +4,7 @@ import { AlbumIcon } from '@solar-icons/react-native/linear/album';
 import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
 import { UserRoundedIcon } from '@solar-icons/react-native/linear/user-rounded';
 import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import {
   AppButton,
@@ -21,12 +22,28 @@ import type { Track } from '@/lib/db/schema';
 
 type LibraryRow = CollectionItem;
 
-/** Uses a member track's cover as the image for an album/artist/playlist row. */
-function firstArtwork(tracks: Track[]): string | null {
+/**
+ * One pass over the library builds the album and artist cover lookups, so a
+ * collection row never filters the whole track array.
+ */
+function buildArtworkMaps(tracks: Track[]) {
+  const byAlbum = new Map<string, string>();
+  const byArtist = new Map<string, string>();
+
   for (const track of tracks) {
-    if (track.artworkUri) return track.artworkUri;
+    const artwork = track.artworkUri;
+    if (!artwork) continue;
+
+    if (track.album) {
+      const albumKey = `${track.artist || track.albumArtist}|${track.album}`;
+      if (!byAlbum.has(albumKey)) byAlbum.set(albumKey, artwork);
+    }
+
+    const artist = track.artist || track.albumArtist;
+    if (artist && !byArtist.has(artist)) byArtist.set(artist, artwork);
   }
-  return null;
+
+  return { byAlbum, byArtist };
 }
 
 type RowListProps = {
@@ -52,7 +69,11 @@ function LibraryRowList({
     return <EmptyState message={emptyMessage} description={emptyDescription} />;
   }
 
-  return <CollectionList items={rows} layout={layout} />;
+  return (
+    <View style={styles.fill}>
+      <CollectionList items={rows} layout={layout} />
+    </View>
+  );
 }
 
 const ALBUM_LIST_KEY = 'music:albums';
@@ -66,6 +87,8 @@ export function AlbumList() {
   const isLoaded = useDbStore((s) => s.isLoaded);
   const { layout } = useMediaLayout(ALBUM_LIST_KEY, 'music');
 
+  const artwork = useMemo(() => buildArtworkMaps(tracks), [tracks]);
+
   const rows = useMemo<LibraryRow[]>(
     () =>
       albums.map((album) => {
@@ -76,22 +99,25 @@ export function AlbumList() {
           label: title,
           subtitle: album.artist || undefined,
           icon: AlbumIcon,
-          artworkUri: firstArtwork(
-            tracks.filter(
-              (track) => track.album === title && (track.artist || track.albumArtist) === artist,
-            ),
-          ),
+          artworkUri: artwork.byAlbum.get(`${artist}|${album.title}`) ?? null,
           onPress: () =>
             router.push(
               `/albums/${encodeURIComponent(album.artist || '_')}/${encodeURIComponent(title)}`,
             ),
         };
       }),
-    [albums, tracks],
+    [albums, artwork],
   );
 
   return (
-    <SectionCard title="Albums" subtitle="Browse by release" flush padding={Spacing.half} gap={Spacing.half}>
+    <SectionCard
+      title="Albums"
+      subtitle="Browse by release"
+      flush
+      style={styles.fill}
+      contentStyle={styles.fill}
+      padding={Spacing.half}
+      gap={Spacing.half}>
       <LibraryRowList
         rows={rows}
         isLoading={!isLoaded}
@@ -110,22 +136,29 @@ export function ArtistList() {
   const isLoaded = useDbStore((s) => s.isLoaded);
   const { layout } = useMediaLayout(ARTIST_LIST_KEY, 'music');
 
+  const artwork = useMemo(() => buildArtworkMaps(tracks), [tracks]);
+
   const rows = useMemo<LibraryRow[]>(
     () =>
       artists.map((artist) => ({
         key: artist,
         label: artist,
         icon: UserRoundedIcon,
-        artworkUri: firstArtwork(
-          tracks.filter((track) => (track.artist || track.albumArtist) === artist),
-        ),
+        artworkUri: artwork.byArtist.get(artist) ?? null,
         onPress: () => router.push(`/artists/${encodeURIComponent(artist)}`),
       })),
-    [artists, tracks],
+    [artists, artwork],
   );
 
   return (
-    <SectionCard title="Artists" subtitle="Browse by performer" flush padding={Spacing.half} gap={Spacing.half}>
+    <SectionCard
+      title="Artists"
+      subtitle="Browse by performer"
+      flush
+      style={styles.fill}
+      contentStyle={styles.fill}
+      padding={Spacing.half}
+      gap={Spacing.half}>
       <LibraryRowList
         rows={rows}
         isLoading={!isLoaded}
@@ -159,6 +192,16 @@ export function PlaylistList() {
     return counts;
   }, [playlistTracks, trackById]);
 
+  const artworkByPlaylist = useMemo(() => {
+    const found = new Map<string, string>();
+    for (const row of playlistTracks) {
+      if (found.has(row.playlistId)) continue;
+      const artwork = trackById.get(row.trackId)?.artworkUri;
+      if (artwork) found.set(row.playlistId, artwork);
+    }
+    return found;
+  }, [playlistTracks, trackById]);
+
   const rows = useMemo<LibraryRow[]>(
     () =>
       playlists.map((playlist) => ({
@@ -166,15 +209,10 @@ export function PlaylistList() {
         label: playlist.name,
         value: `${trackCounts.get(playlist.id) ?? 0} tracks`,
         icon: PlaylistIcon,
-        artworkUri: firstArtwork(
-          playlistTracks
-            .filter((row) => row.playlistId === playlist.id)
-            .map((row) => trackById.get(row.trackId))
-            .filter((track): track is Track => Boolean(track)),
-        ),
+        artworkUri: artworkByPlaylist.get(playlist.id) ?? null,
         onPress: () => router.push(`/playlists/${playlist.id}`),
       })),
-    [playlists, playlistTracks, trackById, trackCounts],
+    [playlists, trackCounts, artworkByPlaylist],
   );
 
   return (
@@ -183,6 +221,8 @@ export function PlaylistList() {
         title="Playlists"
         subtitle="Your custom collections"
         flush
+        style={styles.fill}
+        contentStyle={styles.fill}
         padding={Spacing.half}
         gap={Spacing.half}
         action={
@@ -219,3 +259,10 @@ export function PlaylistList() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+    minHeight: 0,
+  },
+});

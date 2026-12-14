@@ -1,9 +1,44 @@
-/** Formats seconds as m:ss for player time displays. */
+/**
+ * Duration units differ by source. The callers know their own source:
+ * - `exeForMetadata()` (media store) returns milliseconds on Android and iOS
+ *   (verified in the bundled native code, SDK 58).
+ * - `@obsidian_north/nexa-metadata` returns seconds.
+ * Values are never guessed by size.
+ */
+function clampDuration(value: number | null | undefined): number {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+export function secondsToMs(seconds: number | null | undefined): number {
+  return Math.round(clampDuration(seconds) * 1000);
+}
+
+export function msDuration(ms: number | null | undefined): number {
+  return Math.round(clampDuration(ms));
+}
+
+const pad2 = (value: number): string => value.toString().padStart(2, '0');
+
+/** Formats seconds as h:mm:ss. Player positions are already in seconds. */
 export function formatTime(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds || 0));
-  const minutes = Math.floor(total / 60);
-  const secs = total % 60;
-  return `${minutes}:${secs.toString().padStart(2, '0')}`;
+  const total = Math.floor(Math.max(0, seconds || 0));
+  return `${Math.floor(total / 3600)}:${pad2(Math.floor(total / 60) % 60)}:${pad2(total % 60)}`;
+}
+
+/**
+ * Formats milliseconds as h:mm:ss, or d:hh:mm:ss at one day or more.
+ * `formatTime` (seconds) is for player positions; `formatDurationMs` is the
+ * single helper for stored durationMs values, badges and folder totals.
+ */
+export function formatDurationMs(ms: number | null | undefined): string {
+  if (!ms || ms <= 0) return '';
+  const total = Math.floor(ms / 1000);
+  const days = Math.floor(total / 86400);
+  const rest = total % 86400;
+  const h = Math.floor(rest / 3600);
+  const time = `${days > 0 ? pad2(h) : h}:${pad2(Math.floor(rest / 60) % 60)}:${pad2(rest % 60)}`;
+  return days > 0 ? `${days}:${time}` : time;
 }
 
 /** Formats a byte size as B / KB / MB / GB with one decimal place. */

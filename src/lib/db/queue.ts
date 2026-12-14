@@ -1,3 +1,5 @@
+import { perfTime } from '@/lib/perf';
+
 let queue: Promise<void> = Promise.resolve();
 
 /**
@@ -6,7 +8,7 @@ let queue: Promise<void> = Promise.resolve();
  * fail immediately after a scan.
  */
 export function enqueueDbTask<T>(task: () => Promise<T>): Promise<T> {
-  const result = queue.then(task);
+  const result = queue.then(() => perfTime('db:queue', task));
   // Keep the queue alive after a failed task so later work is not blocked.
   queue = result.then(
     () => undefined,

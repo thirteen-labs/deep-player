@@ -50,10 +50,10 @@ export default function VideosScreen() {
 
   const videos = useMemo(() => tracks.filter((track) => track.mediaType === 'video'), [tracks]);
 
-  const runScan = useCallback(async () => {
+  const runScan = useCallback(async (force = false) => {
     setScanError(null);
     try {
-      await scanMedia('video');
+      await scanMedia('video', { force });
       await load();
     } catch (scanError) {
       setScanError(String(scanError));
@@ -63,7 +63,7 @@ export default function VideosScreen() {
 
   const retryScan = useCallback(() => {
     didScanVideos = false;
-    return runScan();
+    return runScan(true);
   }, [runScan]);
 
   useEffect(() => {

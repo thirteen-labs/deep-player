@@ -29,12 +29,6 @@ export function initializeNotifications(): Promise<void> {
           // eslint-disable-next-line import/namespace -- AndroidImportance is re-exported through `export *` from expo-notifications' root.
           importance: Notifications.AndroidImportance.DEFAULT,
         });
-        await Notifications.setNotificationChannelAsync('playback', {
-          name: 'Playback',
-          // eslint-disable-next-line import/namespace -- AndroidImportance is re-exported through `export *` from expo-notifications' root.
-          importance: Notifications.AndroidImportance.LOW,
-          sound: undefined,
-        });
       }
     })().catch((error) => {
       initialization = null;

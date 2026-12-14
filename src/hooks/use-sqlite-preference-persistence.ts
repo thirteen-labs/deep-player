@@ -1,5 +1,7 @@
-import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useRef } from 'react';
+
+import { getDb } from '@/lib/db/schema';
 
 export interface SqlitePreferenceOptions<T> {
   load: (db: SQLiteDatabase) => Promise<T | null>;
@@ -18,8 +20,9 @@ export interface SqlitePreferenceOptions<T> {
 
 /**
  * Loads a SQLite-backed preference once, then saves subsequent changes.
- * Read and write failures are deliberately non-fatal so preference changes
- * never block the UI.
+ * The shared library handle is used directly, so the app opens one connection
+ * per database file. Read and write failures are deliberately non-fatal so
+ * preference changes never block the UI.
  */
 export function useSqlitePreferencePersistence<T>({
   load,
@@ -31,7 +34,6 @@ export function useSqlitePreferencePersistence<T>({
   fallbackOnError,
   persist = true,
 }: SqlitePreferenceOptions<T>): void {
-  const db = useSQLiteContext();
   const loadedRef = useRef(false);
   const savedRef = useRef<T | null>(null);
 
@@ -41,7 +43,7 @@ export function useSqlitePreferencePersistence<T>({
 
     (async () => {
       try {
-        const stored = persist ? await load(db) : null;
+        const stored = persist ? await load(await getDb()) : null;
         if (cancelled) return;
         const next = stored ?? fallbackOnLoad();
         savedRef.current = next;
@@ -59,13 +61,16 @@ export function useSqlitePreferencePersistence<T>({
     return () => {
       cancelled = true;
     };
-  }, [current, db, fallback, fallbackOnError, hydrate, load, persist]);
+  }, [current, fallback, fallbackOnError, hydrate, load, persist]);
 
   useEffect(() => {
     if (!persist || !loadedRef.current || value === savedRef.current) return;
     savedRef.current = value;
-    void save(db, value).catch(() => {
-      // Persistence failures must not block UI changes.
-    });
-  }, [db, persist, save, value]);
+    void getDb()
+      .then((db) => save(db, value))
+      .catch((error: unknown) => {
+        // Persistence failures must not block UI changes.
+        console.warn('Preference save failed', error);
+      });
+  }, [persist, save, value]);
 }

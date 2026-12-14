@@ -60,7 +60,7 @@ import {
   type SleepTimer,
 } from '@/stores/player-store';
 import { useTrackSheetStore } from '@/stores/track-sheet-store';
-import { formatBytes, formatTime } from '@/utils/format';
+import { formatBytes, formatDurationMs } from '@/utils/format';
 
 // Destructive actions use the theme's `danger` token (new-design.md §2.1).
 
@@ -639,7 +639,7 @@ export function TrackActionsSheet({ track }: { track: Track }) {
         ) : (
           <InfoRow label="Media type" icon={VideoLibraryIcon} value="Video" />
         )}
-        <InfoRow label="Duration" icon={ClockCircleIcon} value={formatTime(track.durationMs / 1000)} />
+        <InfoRow label="Duration" icon={ClockCircleIcon} value={formatDurationMs(track.durationMs) || 'Unknown'} />
         <InfoRow label="Size" icon={ServerSquareIcon} value={formatBytes(track.size)} />
         <InfoRow label="Format" icon={FileTextIcon} value={format} />
         <InfoRow

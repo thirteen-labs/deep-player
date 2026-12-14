@@ -48,21 +48,40 @@ function isCompleted(item: MediaItem, context: MediaListContext): boolean {
   return duration > 0 && playbackPosition(item, context) >= duration - COMPLETION_TOLERANCE_SECONDS;
 }
 
+// Normalized search fields per item, cached by object identity. Media items
+// are immutable SQLite snapshots (a changed track is always a new object), so
+// the entry can never go stale, and the WeakMap lets entries be collected
+// with their items. This avoids re-running string normalization plus URI
+// splitting/decoding for every item on every keystroke.
+const searchFieldsByItem = new WeakMap<MediaItem, string[]>();
+
+function searchFields(item: MediaItem): string[] {
+  const cached = searchFieldsByItem.get(item);
+  if (cached) return cached;
+
+  const fields = [
+    normalize(item.title),
+    normalize(item.artist),
+    normalize(item.album),
+    normalize(item.albumArtist),
+    normalize(item.genre),
+    normalize(item.mimeType),
+    normalize(fileName(item.uri)),
+    normalize(folderName(item.uri)),
+  ];
+  searchFieldsByItem.set(item, fields);
+  return fields;
+}
+
+/** Metadata search using an already-normalized query (one normalization per keystroke). */
+export function matchesNormalizedQuery(item: MediaItem, normalizedQuery: string): boolean {
+  if (!normalizedQuery) return true;
+  return searchFields(item).some((value) => value.includes(normalizedQuery));
+}
+
 /** Case-insensitive metadata search over the fields Deep Player indexes. */
 export function matchesSearch(item: MediaItem, query: string): boolean {
-  const q = normalize(query);
-  if (!q) return true;
-
-  return [
-    item.title,
-    item.artist,
-    item.album,
-    item.albumArtist,
-    item.genre,
-    item.mimeType,
-    fileName(item.uri),
-    folderName(item.uri),
-  ].some((value) => normalize(value).includes(q));
+  return matchesNormalizedQuery(item, normalize(query));
 }
 
 export function applySearch(items: MediaItem[], query: string | undefined): MediaItem[] {
@@ -171,20 +190,27 @@ export function sortMedia(
 ): MediaItem[] {
   if (!sort) return items;
 
-  const direction = sort.direction === 'desc' ? -1 : 1;
-  return [...items].sort((a, b) => {
-    // `favoritesFirst` is a semantic sort used by the existing Music tab. It
-    // always puts favorites ahead of the rest, then falls back to title.
-    if (sort.field === 'favoritesFirst') {
+  // `favoritesFirst` is a semantic sort used by the existing Music tab. It
+  // always puts favorites ahead of the rest, then falls back to title.
+  if (sort.field === 'favoritesFirst') {
+    return [...items].sort((a, b) => {
       const favorites = Number(b.favorite) - Number(a.favorite);
       if (favorites !== 0) return favorites;
       return compareValues(normalize(a.title), normalize(b.title)) || a.id.localeCompare(b.id);
-    }
+    });
+  }
 
-    const primary = compareValues(sortValue(a, sort.field, context), sortValue(b, sort.field, context));
+  // Decorate-sort-undecorate: sort keys involve normalization and URI
+  // decoding, so compute each one once (O(n)) instead of on every comparison
+  // (O(n log n)).
+  const direction = sort.direction === 'desc' ? -1 : 1;
+  const decorated = items.map((item) => ({ item, key: sortValue(item, sort.field, context) }));
+  decorated.sort((a, b) => {
+    const primary = compareValues(a.key, b.key);
     if (primary !== 0) return primary * direction;
-    return a.id.localeCompare(b.id);
+    return a.item.id.localeCompare(b.item.id);
   });
+  return decorated.map(({ item }) => item);
 }
 
 export function queryMedia(

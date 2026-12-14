@@ -79,7 +79,7 @@ export default function MusicScreen() {
   return (
     <Screen
       fullWidth
-      scrollable={section === 'playlists' || section === 'albums' || section === 'artists'}
+      scrollable={false}
       header={
         <LibraryTopBar
           title="Music"

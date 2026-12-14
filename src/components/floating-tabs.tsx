@@ -16,6 +16,7 @@ import { IconSize, Radius } from '@/constants/typography';
 import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { withAlpha } from '@/utils/color';
+import { perfMark } from '@/lib/perf';
 
 const TABS = [
   { name: 'folders', label: 'Folders', icon: FolderIcon },
@@ -87,7 +88,10 @@ function FloatingTabBarContent({ state, navigateToTab, insets }: BottomTabBarPro
               label={tab.label}
               icon={tab.icon}
               focused={focused}
-              onPress={() => navigateToTab(route.key)}
+              onPress={() => {
+                perfMark('tab:press');
+                navigateToTab(route.key);
+              }}
             />
           );
         })}

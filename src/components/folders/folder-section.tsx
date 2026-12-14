@@ -12,7 +12,7 @@ import type { CollectionItem } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { Folder, FolderTrackRow, Track } from '@/lib/db/schema';
 import { resolveFolderTracks } from '@/utils/folder-tracks';
-import { formatBytes } from '@/utils/format';
+import { formatBytes, formatDurationMs } from '@/utils/format';
 
 type FolderSectionProps = {
   title: string;
@@ -52,11 +52,14 @@ export function FolderSection({
         const resolved = resolveFolderTracks(folder, tracks, folderTracks);
         const count = counts.get(folder.id) ?? 0;
         const bytes = resolved.reduce((sum, track) => sum + (track.size ?? 0), 0);
+        const durationMs = resolved.reduce((sum, track) => sum + Math.max(0, track.durationMs ?? 0), 0);
+        const parts = [`${count} ${unit}`];
+        if (durationMs > 0) parts.push(formatDurationMs(durationMs));
+        if (bytes > 0) parts.push(formatBytes(bytes));
         return {
           key: folder.id,
           label: folder.name,
-          subtitle:
-            bytes > 0 ? `${count} ${unit} · ${formatBytes(bytes)}` : `${count} ${unit}`,
+          subtitle: parts.join(' · '),
           value: folder.smartlistType ? <SmartIndicator /> : undefined,
           icon: folderIcon(folder),
           artworkUri: resolved.find((track) => track.artworkUri)?.artworkUri ?? null,

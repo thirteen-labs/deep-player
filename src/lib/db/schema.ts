@@ -24,6 +24,9 @@ export type Track = {
   albumArtist: string;
   genre: string;
   durationMs: number;
+  /** Pixel dimensions reported by the media store, when available. */
+  width?: number;
+  height?: number;
   /** File size in bytes, when the media store exposes it. */
   size: number;
   mimeType: string | null;
@@ -95,6 +98,8 @@ const SCHEMA_SQL = `
     albumArtist TEXT NOT NULL DEFAULT '',
     genre TEXT NOT NULL DEFAULT '',
     durationMs REAL NOT NULL DEFAULT 0,
+    width INTEGER NOT NULL DEFAULT 0,
+    height INTEGER NOT NULL DEFAULT 0,
     size INTEGER NOT NULL DEFAULT 0,
     mimeType TEXT,
     uri TEXT NOT NULL DEFAULT '',
@@ -136,6 +141,14 @@ const SCHEMA_SQL = `
     folderKey TEXT PRIMARY KEY NOT NULL,
     addedAt INTEGER NOT NULL DEFAULT 0
   );
+
+  -- Hot read paths: hidden/addedAt sorting, media-type filtering, recent plays,
+  -- and the join keys used when deleting tracks from folder/playlist links.
+  CREATE INDEX IF NOT EXISTS idx_tracks_hidden_addedAt ON tracks(hidden, addedAt DESC);
+  CREATE INDEX IF NOT EXISTS idx_tracks_mediaType ON tracks(mediaType, hidden, addedAt DESC);
+  CREATE INDEX IF NOT EXISTS idx_playbackState_lastPlayedAt ON playbackState(lastPlayedAt DESC);
+  CREATE INDEX IF NOT EXISTS idx_folderTracks_trackId ON folderTracks(trackId);
+  CREATE INDEX IF NOT EXISTS idx_playlistTracks_trackId ON playlistTracks(trackId);
 `;
 
 let dbPromise: Promise<SQLiteDatabase> | null = null;
@@ -158,7 +171,38 @@ export function getDb(): Promise<SQLiteDatabase> {
     if (!columns.some((c) => c.name === 'hidden')) {
       await db.execAsync('ALTER TABLE tracks ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
     }
+    if (!columns.some((c) => c.name === 'width')) {
+      await db.execAsync('ALTER TABLE tracks ADD COLUMN width INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!columns.some((c) => c.name === 'height')) {
+      await db.execAsync('ALTER TABLE tracks ADD COLUMN height INTEGER NOT NULL DEFAULT 0');
+    }
+    // One-time repair for rows scanned before the duration unit fix.
+    // MediaStore durations are milliseconds, but the old scan multiplied by
+    // 1,000 again, so damaged rows are 1,000x too large (a 3-minute song sat
+    // near 6,238,440,000 stored units on the test device). No real file
+    // exceeds 50 hours (180,000,000 ms), so rows above that line must carry
+    // the extra factor. The repair runs exactly once, gated by
+    // user_version = 3, dividing twice because some rows were already
+    // damaged by earlier partial repair passes. Correct rows are never
+    // touched, and the version gate stops the repair from running again.
+    const versionRow = await db.getFirstAsync<{ user_version: number }>(
+      'PRAGMA user_version',
+    );
+    if (!versionRow || versionRow.user_version < 3) {
+      await db.execAsync(
+        'UPDATE tracks SET durationMs = durationMs / 1000 WHERE durationMs > 180000000',
+      );
+      await db.execAsync(
+        'UPDATE tracks SET durationMs = durationMs / 1000 WHERE durationMs > 180000000',
+      );
+      await db.execAsync('PRAGMA user_version = 3');
+    }
     return db;
-  })();
+  })().catch((error: unknown) => {
+    // A failed open (locked file, full disk) must not poison every later call.
+    dbPromise = null;
+    throw error;
+  });
   return dbPromise;
 }

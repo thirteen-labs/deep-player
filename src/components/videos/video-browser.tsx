@@ -17,7 +17,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useDbStore, type Track } from '@/lib/db/store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
 import { getContinueItems } from '@/utils/continue';
-import { formatTime } from '@/utils/format';
+import { formatDurationMs } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
 
 import {
@@ -91,7 +91,6 @@ export function VideoBrowser({
   const layout = controlledLayout ?? listLayout;
   const context = useLibraryMediaContext();
   const theme = useTheme();
-  const hideArtwork = useSettingsStore((s) => s.settings.privacy.hideSensitiveThumbnails);
   const hideRecentMedia = useSettingsStore((s) => s.settings.privacy.hideRecentMedia);
   const columns = useAdaptiveColumns(preference.columns);
 
@@ -293,13 +292,7 @@ export function VideoBrowser({
                   onPress={() => selection.handlePress(item.id, () => openVideo(item))}
                   onLongPress={() => selection.handleLongPress(item.id)}
                   onMorePress={() => openTrackSheet(item)}
-                  notice={
-                    missingIds.has(item.id)
-                      ? 'File unavailable'
-                      : !hideArtwork && !item.artworkUri
-                        ? 'No thumbnail'
-                        : undefined
-                  }
+                  notice={missingIds.has(item.id) ? 'File unavailable' : undefined}
                 />
               ) : (
                 <VideoRow
@@ -310,13 +303,7 @@ export function VideoBrowser({
                   onPress={() => selection.handlePress(item.id, () => openVideo(item))}
                   onLongPress={() => selection.handleLongPress(item.id)}
                   onMorePress={() => openTrackSheet(item)}
-                  notice={
-                    missingIds.has(item.id)
-                      ? 'File unavailable'
-                      : !hideArtwork && !item.artworkUri
-                        ? 'No thumbnail'
-                        : undefined
-                  }
+                  notice={missingIds.has(item.id) ? 'File unavailable' : undefined}
                 />
               )
             }
@@ -382,7 +369,7 @@ function VideoTile({
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`${selectionMode ? 'Select' : 'Play'} ${track.title || track.uri}`}
-          accessibilityState={{ selected: selectionMode && selected }}
+          accessibilityState={{ selected: selectionMode ? selected : false }}
           accessibilityActions={[{ name: 'longpress' }]}
           onAccessibilityAction={(event) => {
             if (event.nativeEvent.actionName === 'longpress') onLongPress();
@@ -406,7 +393,7 @@ function VideoTile({
             {track.durationMs > 0 ? (
               <View style={styles.durationBadge} pointerEvents="none">
                 <ThemedText type="navLabel" style={styles.badgeText}>
-                  {formatTime(track.durationMs / 1000)}
+                  {formatDurationMs(track.durationMs)}
                 </ThemedText>
               </View>
             ) : null}
@@ -420,7 +407,7 @@ function VideoTile({
             {track.title || track.uri}
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-            {videoSubtitle(track, position, [resolutionLabel(track)])}
+            {videoSubtitle(track, position, [resolutionLabel(track)], false)}
           </ThemedText>
           {notice ? <MediaItemNotice label={notice} /> : null}
         </PressableScale>
@@ -473,7 +460,7 @@ function VideoRow({
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${selectionMode ? 'Select' : 'Play'} ${track.title || track.uri}`}
-        accessibilityState={{ selected: selectionMode && selected }}
+        accessibilityState={{ selected: selectionMode ? selected : false }}
         accessibilityActions={[{ name: 'longpress' }]}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === 'longpress') onLongPress();

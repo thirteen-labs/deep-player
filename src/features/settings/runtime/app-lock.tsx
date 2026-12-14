@@ -9,11 +9,12 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { usePathname } from 'expo-router';
 import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { registerAppStateHandler, AppStatePhase } from '@/lib/lifecycle/app-state';
 import { setVaultUnlocked } from '@/lib/vault/vault-access';
 import { usePlayerStore } from '@/stores/player-store';
 
@@ -88,7 +89,7 @@ export function AppLockGate({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!hydrated) return;
-    const subscription = AppState.addEventListener('change', (state) => {
+    return registerAppStateHandler(AppStatePhase.appLock, 'app-lock', (state) => {
       if (state === 'active') return;
       setAppUnlocked(false);
       setSettingsUnlocked(false);
@@ -96,7 +97,6 @@ export function AppLockGate({ children }: PropsWithChildren) {
       setAuthFailed(false);
       attempted.current = null;
     });
-    return () => subscription.remove();
   }, [hydrated, lockVault]);
 
   // Turning the lock on must take effect immediately, including in Settings.

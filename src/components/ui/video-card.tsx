@@ -2,6 +2,7 @@ import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { PlayCircleIcon } from '@solar-icons/react-native/linear/play-circle';
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -44,6 +45,9 @@ export function VideoCard({
   accessibilityLabel,
 }: VideoCardProps) {
   const theme = useTheme();
+  const [imageState, setImageState] = useState({ uri: thumbnailUri, failed: false });
+  if (imageState.uri !== thumbnailUri) setImageState({ uri: thumbnailUri, failed: false });
+  const showThumbnail = Boolean(thumbnailUri) && !imageState.failed;
 
   return (
     <View style={styles.card}>
@@ -53,11 +57,16 @@ export function VideoCard({
         onPress={onPress}
         style={styles.press}>
         <View style={styles.thumbWrap}>
-          {thumbnailUri ? (
+          {showThumbnail ? (
             <Image
-              source={{ uri: thumbnailUri }}
+              source={{ uri: thumbnailUri ?? undefined, width: 640, height: 360 }}
+              onError={() => setImageState((state) => ({ ...state, failed: true }))}
               style={styles.thumb}
               contentFit="cover"
+              // Grid cells recycle in FlashList; reset on source change so a
+              // recycled card never flashes the previous video's thumbnail.
+              recyclingKey={thumbnailUri}
+              cachePolicy="memory-disk"
               accessible={false}
             />
           ) : (
@@ -180,8 +189,8 @@ const styles = StyleSheet.create({
     top: Spacing.xs,
     left: Spacing.xs,
   },
-  copy: {
-    paddingTop: 6,
+    copy: {
+    paddingTop: Spacing.sm,
     gap: Spacing.half,
   },
 });

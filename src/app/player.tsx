@@ -19,6 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenBackground } from '@/components/screen-background';
 import { ThemeOverrideProvider } from '@/components/theme-override';
@@ -47,9 +48,22 @@ import { PLAYBACK_SPEEDS, usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet, useTrackSheetStore } from '@/stores/track-sheet-store';
 import { withAlpha } from '@/utils/color';
 
+/**
+ * Scrubber with the playback-time subscription kept local, so status ticks
+ * re-render only the progress bar instead of the whole player screen.
+ */
+function PlayerScrubber() {
+  const currentTime = usePlayerStore((s) => s.currentTime);
+  const duration = usePlayerStore((s) => s.duration);
+  const seekTo = usePlayerStore((s) => s.seekTo);
+
+  return <Scrubber currentTime={currentTime} duration={duration} onSeek={seekTo} />;
+}
+
 /** Full-screen audio player: artwork, transport, queue and player options. */
 export default function AudioPlayerScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const fontScale = useFontScale();
   const queueLines = fontScale === 'large' || fontScale === 'xlarge' ? 2 : 1;
@@ -60,8 +74,6 @@ export default function AudioPlayerScreen() {
   const artworkPalette = useArtworkPalette(showArtwork ? track?.artworkUri : null);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isBuffering = usePlayerStore((s) => s.isBuffering);
-  const currentTime = usePlayerStore((s) => s.currentTime);
-  const duration = usePlayerStore((s) => s.duration);
   const volume = usePlayerStore((s) => s.volume);
   const isMuted = usePlayerStore((s) => s.isMuted);
   const speed = usePlayerStore((s) => s.speed);
@@ -74,7 +86,6 @@ export default function AudioPlayerScreen() {
 
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const seekBy = usePlayerStore((s) => s.seekBy);
-  const seekTo = usePlayerStore((s) => s.seekTo);
   const next = usePlayerStore((s) => s.next);
   const previous = usePlayerStore((s) => s.previous);
   const playAt = usePlayerStore((s) => s.playAt);
@@ -126,7 +137,7 @@ export default function AudioPlayerScreen() {
         <ScreenBackground>
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"
-            contentContainerStyle={styles.empty}
+            contentContainerStyle={[styles.empty, { paddingTop: insets.top + Spacing.xl }]}
           >
             <EmptyState
               icon={MusicNoteIcon}
@@ -152,7 +163,7 @@ export default function AudioPlayerScreen() {
         ]}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.xl }]}
         >
           <View style={styles.header}>
             <IconButton
@@ -210,7 +221,7 @@ export default function AudioPlayerScreen() {
             </View>
           </View>
 
-          <Scrubber currentTime={currentTime} duration={duration} onSeek={seekTo} />
+          <PlayerScrubber />
           {isBuffering ? (
             <ThemedText
               type="caption"
@@ -301,14 +312,13 @@ export default function AudioPlayerScreen() {
           </View>
 
           <View style={styles.settingRow}>
-            <ThemedText type="bodySmall" themeColor="textSecondary">
-              Speed
-            </ThemedText>
             <SegmentedControl
               accessibilityLabel="Playback speed"
               options={PLAYBACK_SPEEDS.map((value) => ({ value, label: `${value}×` }))}
               value={speed}
               onValueChange={setSpeed}
+              style={styles.speedControl}
+              segmentStyle={styles.speedSegment}
             />
           </View>
 
@@ -545,6 +555,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+  },
+  speedControl: {
+    flex: 1,
+  },
+  speedSegment: {
+    flex: 1,
   },
   errorCard: {
     gap: Spacing.sm,

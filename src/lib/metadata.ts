@@ -14,6 +14,8 @@ import {
 } from '@obsidian_north/nexa-metadata';
 import * as FileSystem from 'expo-file-system/legacy';
 
+import { secondsToMs } from '@/utils/format';
+
 import type { Track } from '@/lib/db/schema';
 
 export type FetchedTrackMetadata = Partial<
@@ -121,7 +123,7 @@ async function toFetched(result: MetadataResult, key: string): Promise<FetchedTr
     ...(artworkUri ? { artworkUri } : {}),
     ...(mimeType ? { mimeType } : {}),
     ...(typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
-      ? { durationMs: Math.round(seconds * 1000) }
+      ? { durationMs: secondsToMs(seconds) }
       : {}),
   };
 }
@@ -154,7 +156,7 @@ export async function readMediaMetadata(
  */
 export async function readMediaMetadataBatch(
   uris: string[],
-  concurrency = 4,
+  concurrency = 6,
 ): Promise<Map<string, FetchedTrackMetadata>> {
   const found = new Map<string, FetchedTrackMetadata>();
   if (uris.length === 0) return found;

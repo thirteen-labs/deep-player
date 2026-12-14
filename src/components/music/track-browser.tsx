@@ -6,7 +6,7 @@ import { FilterIcon } from '@solar-icons/react-native/linear/filter';
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { TrackRow } from '@/components/track-row';
@@ -25,7 +25,6 @@ import {
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { IconSize, Radius } from '@/constants/typography';
-import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useDbStore, type Track } from '@/lib/db/store';
 import { usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
@@ -96,7 +95,6 @@ export function TrackBrowser({
   const { filter, setFilter, clearFilter } = useMediaFilter(resolvedListKey);
   const context = useLibraryMediaContext();
   const theme = useTheme();
-  const hideArtwork = useSettingsStore((s) => s.settings.privacy.hideSensitiveThumbnails);
 
   const [localQuery, setLocalQuery] = useState('');
   // A caller may own the search term and show the only search field above the
@@ -135,6 +133,16 @@ export function TrackBrowser({
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const setQueue = usePlayerStore((s) => s.setQueue);
   const activeTrackId = usePlayerStore((s) => s.track?.id);
+  // A stable object stops FlashList from re-rendering every row on each parent render.
+  const extraData = useMemo(
+    () => ({
+      selectedIds: selection.selectedIds,
+      selectionMode: selection.selectionMode,
+      activeTrackId,
+      layout,
+    }),
+    [selection.selectedIds, selection.selectionMode, activeTrackId, layout],
+  );
   const deleteTracks = useDbStore((s) => s.deleteTracks);
   const toggleFavorite = useDbStore((s) => s.toggleFavorite);
 
@@ -256,13 +264,7 @@ export function TrackBrowser({
                   onLongPress={() => selection.handleLongPress(item.id)}
                   onMorePress={() => openTrackSheet(item)}
                   onFavorite={() => toggleFavorite(item.id)}
-                  notice={
-                    missingIds.has(item.id)
-                      ? 'File unavailable'
-                      : !hideArtwork && !item.artworkUri
-                        ? 'No artwork'
-                        : undefined
-                  }
+                  notice={missingIds.has(item.id) ? 'File unavailable' : undefined}
                 />
               ) : (
                 <TrackRow
@@ -275,22 +277,11 @@ export function TrackBrowser({
                   onLongPress={() => selection.handleLongPress(item.id)}
                   onMorePress={() => openTrackSheet(item)}
                   onFavorite={() => toggleFavorite(item.id)}
-                  notice={
-                    missingIds.has(item.id)
-                      ? 'File unavailable'
-                      : !hideArtwork && !item.artworkUri
-                        ? 'No artwork'
-                        : undefined
-                  }
+                  notice={missingIds.has(item.id) ? 'File unavailable' : undefined}
                 />
               )
             }
-            extraData={{
-              selectedIds: selection.selectedIds,
-              selectionMode: selection.selectionMode,
-              activeTrackId,
-              layout,
-            }}
+            extraData={extraData}
             ListEmptyComponent={
               <MediaListStateView
                 kind="empty"
@@ -328,7 +319,7 @@ export function TrackBrowser({
 }
 
 /** Square music tile used when the list is in grid mode. */
-function TrackTile({
+const TrackTile = memo(function TrackTile({
   track,
   selected,
   selectionMode,
@@ -355,7 +346,7 @@ function TrackTile({
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`${selectionMode ? 'Select' : 'Play'} ${title}`}
-          accessibilityState={{ selected: selectionMode && selected }}
+          accessibilityState={{ selected: selectionMode ? selected : false }}
           accessibilityActions={[{ name: 'longpress' }]}
           onAccessibilityAction={(event) => {
             if (event.nativeEvent.actionName === 'longpress') onLongPress();
@@ -408,7 +399,7 @@ function TrackTile({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fill: {

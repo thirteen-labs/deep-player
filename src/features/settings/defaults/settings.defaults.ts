@@ -23,13 +23,10 @@ const defaults: DeepPlayerSettings = {
     continueAfterInterruption: false,
     orientation: 'auto',
     audioFocus: 'automatic',
-    pauseOnHeadphoneDisconnect: true,
-    resumeOnHeadphoneConnect: false,
     pauseOnCall: true,
     duckOnInterruption: true,
     backgroundAudio: true,
     backgroundVideoAudio: false,
-    stopWhenTaskRemoved: false,
     notificationControls: true,
   },
 
@@ -86,7 +83,7 @@ const defaults: DeepPlayerSettings = {
   folders: {
     autoScan: true,
     scanOnStartup: false,
-    backgroundScan: true,
+    backgroundScan: false,
     includeHidden: false,
     showEmpty: false,
     detectDuplicates: true,

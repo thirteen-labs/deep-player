@@ -77,13 +77,10 @@ export const playbackSchema = z.object({
   continueAfterInterruption: z.boolean(),
   orientation: z.enum(ORIENTATION_OPTIONS),
   audioFocus: z.enum(AUDIO_FOCUS_OPTIONS),
-  pauseOnHeadphoneDisconnect: z.boolean(),
-  resumeOnHeadphoneConnect: z.boolean(),
   pauseOnCall: z.boolean(),
   duckOnInterruption: z.boolean(),
   backgroundAudio: z.boolean(),
   backgroundVideoAudio: z.boolean(),
-  stopWhenTaskRemoved: z.boolean(),
   notificationControls: z.boolean(),
 });
 

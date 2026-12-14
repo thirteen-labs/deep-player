@@ -26,6 +26,7 @@ import {
 import { syncSeriesFolders } from '@/lib/library/series';
 import {
   clearPlaybackCache,
+  MAX_CACHED_POSITIONS,
   readPlaybackCache,
   removeCachedPositions,
   setCachedPosition,
@@ -33,6 +34,7 @@ import {
   writePlaybackCache,
   type PlaybackCache,
 } from '@/lib/storage/playback-cache';
+import { perfSampleMemory } from '@/lib/perf';
 
 export type {
   AlbumRow,
@@ -48,6 +50,26 @@ export type {
 };
 
 type PlaybackStateRow = PlaybackPosition & { lastPlayedAt: number };
+
+/**
+ * Caps the in-memory position mirrors the same way the MMKV cache is capped:
+ * once more than MAX_CACHED_POSITIONS entries are live, the least recently
+ * played ones leave zustand. SQLite keeps the full history (fix-list C4).
+ */
+function capPositionMirrors(
+  positions: Record<string, number>,
+  lastPlayedAt: Record<string, number>,
+): { playbackPositions: Record<string, number>; lastPlayedAt: Record<string, number> } {
+  const ids = Object.keys(lastPlayedAt);
+  if (ids.length <= MAX_CACHED_POSITIONS) return { playbackPositions: positions, lastPlayedAt };
+  const keep = new Set(
+    ids.sort((a, b) => (lastPlayedAt[b] ?? 0) - (lastPlayedAt[a] ?? 0)).slice(0, MAX_CACHED_POSITIONS),
+  );
+  return {
+    playbackPositions: Object.fromEntries(Object.entries(positions).filter(([id]) => keep.has(id))),
+    lastPlayedAt: Object.fromEntries(Object.entries(lastPlayedAt).filter(([id]) => keep.has(id))),
+  };
+}
 
 let loadInFlight: Promise<void> | null = null;
 
@@ -70,10 +92,28 @@ const SEED_FOLDERS: Folder[] = [
 ];
 
 async function fetchRecentlyPlayed(db: Awaited<ReturnType<typeof getDb>>) {
-  return db.getAllAsync<Track>(
+  const rows = await db.getAllAsync<Track & { favorite: number; hidden: number }>(
     `SELECT t.* FROM tracks t JOIN playbackState p ON p.trackId = t.id
      WHERE p.lastPlayedAt > 0 AND t.hidden = 0 ORDER BY p.lastPlayedAt DESC LIMIT 20`,
   );
+  return rows.map(toTrack);
+}
+
+/**
+ * SQLite has no boolean type: `favorite` and `hidden` come back as 0/1.
+ * Convert them here so components never receive a number where they need a
+ * boolean (accessibilityState rejects 0/1 on Android).
+ */
+function normalizeTrackBooleans(track: Track): Track {
+  return {
+    ...track,
+    favorite: Boolean(track.favorite),
+    hidden: Boolean(track.hidden),
+  };
+}
+
+function toTrack(row: Track & { favorite: number; hidden: number }): Track {
+  return normalizeTrackBooleans(row as unknown as Track);
 }
 
 /** Builds the public (ordinary browsing) view from the full library and vault rows. */
@@ -136,7 +176,6 @@ type DbStore = {
   isLoaded: boolean;
   error: string | null;
   load: () => Promise<void>;
-  upsertTracks: (tracks: Track[]) => Promise<void>;
   toggleFavorite: (trackId: string) => Promise<void>;
   /** Persists a position expressed in seconds. */
   setPlaybackPosition: (trackId: string, positionSeconds: number) => Promise<void>;
@@ -212,8 +251,10 @@ export const useDbStore = create<DbStore>((set, get) => ({
           }
         }
 
-        const tracks = await db.getAllAsync<Track>('SELECT * FROM tracks WHERE hidden = 0 ORDER BY addedAt DESC');
-        const hiddenTracks = await db.getAllAsync<Track>('SELECT * FROM tracks WHERE hidden = 1 ORDER BY addedAt DESC');
+        const rawTracks = await db.getAllAsync<Track>('SELECT * FROM tracks WHERE hidden = 0 ORDER BY addedAt DESC');
+        const rawHiddenTracks = await db.getAllAsync<Track>('SELECT * FROM tracks WHERE hidden = 1 ORDER BY addedAt DESC');
+        const tracks = rawTracks.map(normalizeTrackBooleans);
+        const hiddenTracks = rawHiddenTracks.map(normalizeTrackBooleans);
 
         // Vault rows load with the library so the public snapshot is correct
         // before anything renders. Stale entries (no remaining tracks at or
@@ -222,15 +263,18 @@ export const useDbStore = create<DbStore>((set, get) => ({
         const vaultRows = await db.getAllAsync<VaultFolderRow>(
           'SELECT * FROM vaultFolders ORDER BY addedAt ASC, folderKey ASC',
         );
-        const allUriRows = await db.getAllAsync<{ uri: string }>('SELECT uri FROM tracks');
+        // The two track reads above already hold every row (visible + hidden),
+        // so vault pruning reuses their URIs instead of scanning the whole
+        // table a third time just to collect paths (fix-list C4).
+        const allUris = [...tracks, ...hiddenTracks].map((track) => track.uri);
         // An empty library snapshot never prunes: it cannot tell a deleted
         // library apart from a failed scan, and pruning is destructive.
         const stale =
-          allUriRows.length === 0
+          allUris.length === 0
             ? []
             : staleVaultKeys(
                 vaultRows.map((row) => row.folderKey),
-                existingFolderKeys(allUriRows.map((row) => row.uri)),
+                existingFolderKeys(allUris),
               );
         let vaultFolders = vaultRows;
         if (stale.length > 0) {
@@ -274,7 +318,9 @@ export const useDbStore = create<DbStore>((set, get) => ({
             merged[trackId] = entry;
           }
         }
-        writePlaybackCache(merged);
+        // Cap the hot mirror so a large library does not hold thousands of
+        // position entries in memory; SQLite remains the full store.
+        const cappedPositions = writePlaybackCache(merged);
 
         set({
           folders,
@@ -289,14 +335,15 @@ export const useDbStore = create<DbStore>((set, get) => ({
           playlistTracks,
           recentlyPlayed: recentlyPlayed.filter((track) => publicIds.has(track.id)),
           playbackPositions: Object.fromEntries(
-            Object.entries(merged).map(([id, entry]) => [id, entry.positionMs / 1000] as const),
+            Object.entries(cappedPositions).map(([id, entry]) => [id, entry.positionMs / 1000] as const),
           ),
           lastPlayedAt: Object.fromEntries(
-            Object.entries(merged).map(([id, entry]) => [id, entry.lastPlayedAt] as const),
+            Object.entries(cappedPositions).map(([id, entry]) => [id, entry.lastPlayedAt] as const),
           ),
           isLoaded: true,
           error: null,
         });
+        perfSampleMemory('library:loaded');
       } catch (error) {
         // Finish loading even on failure so screens can show an actionable
         // error/retry state instead of spinning forever. The public snapshot
@@ -319,54 +366,20 @@ export const useDbStore = create<DbStore>((set, get) => ({
     return loadInFlight;
   },
 
-  upsertTracks: async (tracks) => {
-    if (tracks.length === 0) return;
-    const db = await getDb();
-    for (const track of tracks) {
-      await db.runAsync(
-        `INSERT INTO tracks (id, title, artist, album, albumArtist, genre, durationMs, size, mimeType, uri, artworkUri, favorite, mediaType, addedAt, localUri, hidden)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           title = excluded.title,
-           artist = excluded.artist,
-           album = excluded.album,
-           albumArtist = excluded.albumArtist,
-           genre = excluded.genre,
-           durationMs = excluded.durationMs,
-           size = CASE WHEN excluded.size > 0 THEN excluded.size ELSE tracks.size END,
-           mimeType = excluded.mimeType,
-           uri = excluded.uri,
-           artworkUri = COALESCE(excluded.artworkUri, tracks.artworkUri),
-           favorite = excluded.favorite,
-           mediaType = excluded.mediaType,
-           addedAt = excluded.addedAt,
-           localUri = COALESCE(excluded.localUri, tracks.localUri)`,
-        track.id,
-        track.title,
-        track.artist,
-        track.album,
-        track.albumArtist,
-        track.genre,
-        track.durationMs,
-        track.size,
-        track.mimeType,
-        track.uri,
-        track.artworkUri,
-        track.favorite ? 1 : 0,
-        track.mediaType,
-        track.addedAt,
-        track.localUri,
-        track.hidden ? 1 : 0
-      );
-    }
-  },
-
   toggleFavorite: async (trackId) => {
-    const db = await getDb();
-    const row = await db.getFirstAsync<{ favorite: number }>('SELECT favorite FROM tracks WHERE id = ?', trackId);
-    if (!row) return;
-    const favorite = !row.favorite;
-    await db.runAsync('UPDATE tracks SET favorite = ? WHERE id = ?', favorite ? 1 : 0, trackId);
+    // The read and the write share one queued task so a scan cannot land between them.
+    const favorite = await enqueueDbTask(async () => {
+      const db = await getDb();
+      const row = await db.getFirstAsync<{ favorite: number }>(
+        'SELECT favorite FROM tracks WHERE id = ?',
+        trackId,
+      );
+      if (!row) return null;
+      const next = !row.favorite;
+      await db.runAsync('UPDATE tracks SET favorite = ? WHERE id = ?', next ? 1 : 0, trackId);
+      return next;
+    });
+    if (favorite === null) return;
     const apply = (list: Track[]) => list.map((t) => (t.id === trackId ? { ...t, favorite } : t));
     set((state) => ({
       tracks: apply(state.tracks),
@@ -380,44 +393,62 @@ export const useDbStore = create<DbStore>((set, get) => ({
     const seconds = Number.isFinite(positionSeconds) ? Math.max(0, positionSeconds) : 0;
     const now = Date.now();
     const positionMs = Math.round(seconds * 1000);
-    const db = await getDb();
-    await db.runAsync(
-      `INSERT INTO playbackState (trackId, positionMs, lastPlayedAt)
-       VALUES (?, ?, ?)
-       ON CONFLICT(trackId) DO UPDATE SET
-         positionMs = excluded.positionMs,
-         lastPlayedAt = excluded.lastPlayedAt`,
-      trackId,
-      positionMs,
-      now
-    );
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync(
+        `INSERT INTO playbackState (trackId, positionMs, lastPlayedAt)
+         VALUES (?, ?, ?)
+         ON CONFLICT(trackId) DO UPDATE SET
+           positionMs = excluded.positionMs,
+           lastPlayedAt = excluded.lastPlayedAt`,
+        trackId,
+        positionMs,
+        now
+      );
+    });
     setCachedPosition(trackId, positionMs, now);
-    set((state) => ({
-      playbackPositions: { ...state.playbackPositions, [trackId]: seconds },
-      lastPlayedAt: { ...state.lastPlayedAt, [trackId]: now },
-    }));
+    set((state) =>
+      capPositionMirrors(
+        { ...state.playbackPositions, [trackId]: seconds },
+        { ...state.lastPlayedAt, [trackId]: now },
+      ),
+    );
   },
 
   createPlaylist: async (name) => {
-    const db = await getDb();
     const id = `playlist-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    await db.runAsync('INSERT INTO playlists (id, name, createdAt) VALUES (?, ?, ?)', id, name, Date.now());
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync(
+        'INSERT INTO playlists (id, name, createdAt) VALUES (?, ?, ?)',
+        id,
+        name,
+        Date.now()
+      );
+    });
     const { playlists } = get();
     set({ playlists: [...playlists, { id, name, color: null, createdAt: Date.now() }] });
     return id;
   },
 
   renamePlaylist: async (id, name) => {
-    const db = await getDb();
-    await db.runAsync('UPDATE playlists SET name = ? WHERE id = ?', name, id);
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync('UPDATE playlists SET name = ? WHERE id = ?', name, id);
+    });
     const { playlists } = get();
     set({ playlists: playlists.map((p) => (p.id === id ? { ...p, name } : p)) });
   },
 
   deletePlaylist: async (id) => {
-    const db = await getDb();
-    await db.runAsync('DELETE FROM playlists WHERE id = ?', id);
-    await db.runAsync('DELETE FROM playlistTracks WHERE playlistId = ?', id);
+    // One transaction keeps the playlist and its track links consistent.
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('DELETE FROM playlists WHERE id = ?', id);
+        await db.runAsync('DELETE FROM playlistTracks WHERE playlistId = ?', id);
+      });
+    });
     const { playlists, playlistTracks } = get();
     set({
       playlists: playlists.filter((p) => p.id !== id),
@@ -426,30 +457,36 @@ export const useDbStore = create<DbStore>((set, get) => ({
   },
 
   addToPlaylist: async (playlistId, trackId) => {
-    const db = await getDb();
-    const existing = await db.getFirstAsync(
-      'SELECT 1 AS ok FROM playlistTracks WHERE playlistId = ? AND trackId = ?',
-      playlistId,
-      trackId
-    );
-    if (existing) return;
-    const last = await db.getFirstAsync<{ max: number }>(
-      'SELECT COALESCE(MAX(position), -1) + 1 AS max FROM playlistTracks WHERE playlistId = ?',
-      playlistId
-    );
-    const position = last?.max ?? 0;
-    await db.runAsync(
-      'INSERT INTO playlistTracks (playlistId, trackId, position) VALUES (?, ?, ?)',
-      playlistId,
-      trackId,
-      position
-    );
+    const position = await enqueueDbTask(async () => {
+      const db = await getDb();
+      const existing = await db.getFirstAsync(
+        'SELECT 1 AS ok FROM playlistTracks WHERE playlistId = ? AND trackId = ?',
+        playlistId,
+        trackId
+      );
+      if (existing) return null;
+      const last = await db.getFirstAsync<{ max: number }>(
+        'SELECT COALESCE(MAX(position), -1) + 1 AS max FROM playlistTracks WHERE playlistId = ?',
+        playlistId
+      );
+      const next = last?.max ?? 0;
+      await db.runAsync(
+        'INSERT INTO playlistTracks (playlistId, trackId, position) VALUES (?, ?, ?)',
+        playlistId,
+        trackId,
+        next
+      );
+      return next;
+    });
+    if (position === null) return;
     set((state) => ({ playlistTracks: [...state.playlistTracks, { playlistId, trackId, position }] }));
   },
 
   removeFromPlaylist: async (playlistId, trackId) => {
-    const db = await getDb();
-    await db.runAsync('DELETE FROM playlistTracks WHERE playlistId = ? AND trackId = ?', playlistId, trackId);
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync('DELETE FROM playlistTracks WHERE playlistId = ? AND trackId = ?', playlistId, trackId);
+    });
     set((state) => ({
       playlistTracks: state.playlistTracks.filter((r) => !(r.playlistId === playlistId && r.trackId === trackId)),
     }));
@@ -471,8 +508,10 @@ export const useDbStore = create<DbStore>((set, get) => ({
   },
 
   setTrackArtworkUri: async (trackId, uri) => {
-    const db = await getDb();
-    await db.runAsync('UPDATE tracks SET artworkUri = ? WHERE id = ?', uri, trackId);
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync('UPDATE tracks SET artworkUri = ? WHERE id = ?', uri, trackId);
+    });
     const apply = (list: Track[]) => list.map((t) => (t.id === trackId ? { ...t, artworkUri: uri } : t));
     set((state) => ({
       tracks: apply(state.tracks),
@@ -483,8 +522,10 @@ export const useDbStore = create<DbStore>((set, get) => ({
   },
 
   setTrackLocalUri: async (trackId, uri) => {
-    const db = await getDb();
-    await db.runAsync('UPDATE tracks SET localUri = ? WHERE id = ?', uri, trackId);
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync('UPDATE tracks SET localUri = ? WHERE id = ?', uri, trackId);
+    });
     const apply = (list: Track[]) => list.map((t) => (t.id === trackId ? { ...t, localUri: uri } : t));
     set((state) => ({
       tracks: apply(state.tracks),
@@ -496,14 +537,16 @@ export const useDbStore = create<DbStore>((set, get) => ({
 
   recordPlayback: async (trackId) => {
     const now = Date.now();
-    const db = await getDb();
-    await db.runAsync(
-      `INSERT INTO playbackState (trackId, positionMs, lastPlayedAt) VALUES (?, 0, ?)
-       ON CONFLICT(trackId) DO UPDATE SET lastPlayedAt = excluded.lastPlayedAt`,
-      trackId,
-      now
-    );
-    const recentlyPlayed = await fetchRecentlyPlayed(db);
+    const recentlyPlayed = await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync(
+        `INSERT INTO playbackState (trackId, positionMs, lastPlayedAt) VALUES (?, 0, ?)
+         ON CONFLICT(trackId) DO UPDATE SET lastPlayedAt = excluded.lastPlayedAt`,
+        trackId,
+        now
+      );
+      return fetchRecentlyPlayed(db);
+    });
     touchCachedPosition(trackId, now);
     set((state) => ({
       // Recently played is an ordinary surface, so vault tracks stay out even
@@ -513,31 +556,37 @@ export const useDbStore = create<DbStore>((set, get) => ({
       ),
       lastPlayedAt: { ...state.lastPlayedAt, [trackId]: now },
     }));
+    // Keep the hot mirrors bounded between full loads (fix-list C4).
+    set((state) => capPositionMirrors(state.playbackPositions, state.lastPlayedAt));
   },
 
   clearPlaybackHistory: async () => {
-    const db = await getDb();
-    await db.runAsync('DELETE FROM playbackState');
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync('DELETE FROM playbackState');
+    });
     clearPlaybackCache();
     set({ recentlyPlayed: [], playbackPositions: {}, lastPlayedAt: {} });
   },
 
   updateTrack: async (trackId, patch) => {
-    const db = await getDb();
     const current =
       get().tracks.find((t) => t.id === trackId) ?? get().hiddenTracks.find((t) => t.id === trackId);
     if (!current) return;
     const next: Track = { ...current, ...patch };
-    await db.runAsync(
-      `UPDATE tracks SET title = ?, artist = ?, album = ?, albumArtist = ?, genre = ?, artworkUri = ? WHERE id = ?`,
-      next.title,
-      next.artist,
-      next.album,
-      next.albumArtist,
-      next.genre,
-      next.artworkUri,
-      trackId
-    );
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync(
+        `UPDATE tracks SET title = ?, artist = ?, album = ?, albumArtist = ?, genre = ?, artworkUri = ? WHERE id = ?`,
+        next.title,
+        next.artist,
+        next.album,
+        next.albumArtist,
+        next.genre,
+        next.artworkUri,
+        trackId
+      );
+    });
     set((state) => {
       const tracks = state.tracks.map((t) => (t.id === trackId ? next : t));
       return {
@@ -553,8 +602,10 @@ export const useDbStore = create<DbStore>((set, get) => ({
   },
 
   setTrackHidden: async (trackId, hidden) => {
-    const db = await getDb();
-    await db.runAsync('UPDATE tracks SET hidden = ? WHERE id = ?', hidden ? 1 : 0, trackId);
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.runAsync('UPDATE tracks SET hidden = ? WHERE id = ?', hidden ? 1 : 0, trackId);
+    });
     set((state) => {
       const track = state.tracks.find((t) => t.id === trackId) ?? state.hiddenTracks.find((t) => t.id === trackId);
       const withoutTrack = state.tracks.filter((t) => t.id !== trackId);
@@ -582,14 +633,19 @@ export const useDbStore = create<DbStore>((set, get) => ({
 
   deleteTracks: async (trackIds) => {
     if (trackIds.length === 0) return;
-    const db = await getDb();
     const ids = new Set(trackIds);
-    for (const id of trackIds) {
-      await db.runAsync('DELETE FROM tracks WHERE id = ?', id);
-      await db.runAsync('DELETE FROM playlistTracks WHERE trackId = ?', id);
-      await db.runAsync('DELETE FROM folderTracks WHERE trackId = ?', id);
-      await db.runAsync('DELETE FROM playbackState WHERE trackId = ?', id);
-    }
+    // One transaction: a kill mid-delete cannot leave orphan playlist or folder links.
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      await db.withTransactionAsync(async () => {
+        for (const id of trackIds) {
+          await db.runAsync('DELETE FROM tracks WHERE id = ?', id);
+          await db.runAsync('DELETE FROM playlistTracks WHERE trackId = ?', id);
+          await db.runAsync('DELETE FROM folderTracks WHERE trackId = ?', id);
+          await db.runAsync('DELETE FROM playbackState WHERE trackId = ?', id);
+        }
+      });
+    });
     removeCachedPositions(trackIds);
     set((state) => {
       const tracks = state.tracks.filter((t) => !ids.has(t.id));

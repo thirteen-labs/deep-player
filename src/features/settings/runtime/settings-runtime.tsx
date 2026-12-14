@@ -8,21 +8,23 @@
 import { setAudioModeAsync } from 'expo-audio';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { setVideoCacheSizeAsync } from 'expo-video';
+import { clearVideoCacheAsync, setVideoCacheSizeAsync } from 'expo-video';
 import { useEffect, useRef } from 'react';
-import { Alert, AppState, Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-reanimated';
 
 import { FONT_SCALE_FACTORS, resolveFontScaleStep } from '@/features/settings/bridges/font-scale';
 import { patchCapabilities } from '@/features/settings/capabilities/capability.registry';
 import { reportRuntimeCapabilities } from '@/features/settings/capabilities/runtime-capabilities';
 import { useDbStore } from '@/lib/db/store';
+import { registerAppStateHandler, AppStatePhase } from '@/lib/lifecycle/app-state';
 import { scanMedia } from '@/lib/library/scan';
 import { useFontSizeStore } from '@/stores/font-size-store';
 import { registerResumePrompt, usePlayerStore } from '@/stores/player-store';
 import { useSortStore } from '@/stores/sort-store';
 import { clampFinite } from '@/utils/number';
 
+import { registerClearVideoCache } from './settings-commands';
 import { settingsWarn } from './settings-logger';
 
 import { useSettingsStore } from '../store/settings.store';
@@ -242,34 +244,36 @@ export function SettingsRuntime() {
       });
   }, [hydrated, folders.autoScan, folders.scanOnStartup]);
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
-      const settings = useSettingsStore.getState().settings.folders;
-      if (!settings.autoScan || !settings.backgroundScan) return;
-      void scanMedia('all')
-        .then(() => useDbStore.getState().load())
-        .catch((error: unknown) => {
-          settingsWarn('Background library scan failed', error);
-        });
-    });
-    return () => subscription.remove();
-  }, []);
+  useEffect(
+    () =>
+      registerAppStateHandler(AppStatePhase.scan, 'settings:scan', (state) => {
+        if (state !== 'active') return;
+        const settings = useSettingsStore.getState().settings.folders;
+        if (!settings.autoScan || !settings.backgroundScan) return;
+        void scanMedia('all')
+          .then(() => useDbStore.getState().load())
+          .catch((error: unknown) => {
+            settingsWarn('Background library scan failed', error);
+          });
+      }),
+    [],
+  );
 
   // Privacy: clear recent media and resume positions when the app leaves foreground.
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') return;
-      if (!useSettingsStore.getState().settings.privacy.clearHistoryOnExit) return;
-      void useDbStore
-        .getState()
-        .clearPlaybackHistory()
-        .catch((error: unknown) => {
-          settingsWarn('Could not clear playback history', error);
-        });
-    });
-    return () => subscription.remove();
-  }, []);
+  useEffect(
+    () =>
+      registerAppStateHandler(AppStatePhase.privacy, 'settings:privacy', (state) => {
+        if (state === 'active') return;
+        if (!useSettingsStore.getState().settings.privacy.clearHistoryOnExit) return;
+        void useDbStore
+          .getState()
+          .clearPlaybackHistory()
+          .catch((error: unknown) => {
+            settingsWarn('Could not clear playback history', error);
+          });
+      }),
+    [],
+  );
 
   // Reanimated has only warn/error levels; map verbosity settings onto them.
   useEffect(() => {
@@ -298,6 +302,17 @@ export function SettingsRuntime() {
       settingsWarn('Video cache size update failed', error);
     });
   }, [hydrated, storage.maxCacheSizeMB]);
+
+  // The cache settings screen requests an imperative clear through this bridge.
+  useEffect(() => {
+    if (!hydrated || Platform.OS === 'web') return;
+    registerClearVideoCache(async () => {
+      await clearVideoCacheAsync();
+      const maxMB = Math.max(1, useSettingsStore.getState().settings.storage.maxCacheSizeMB);
+      await setVideoCacheSizeAsync(maxMB * 1024 * 1024);
+    });
+    return () => registerClearVideoCache(null);
+  }, [hydrated]);
 
   return <>{keepAwake ? <KeepAwakeGate /> : null}</>;
 }

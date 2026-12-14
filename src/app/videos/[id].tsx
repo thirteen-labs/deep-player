@@ -23,12 +23,13 @@ import {
   VideoView,
   useVideoPlayer,
   type VideoContentFit,
+  type VideoPlayer,
 } from 'expo-video';
 
 import { ThemeOverrideProvider } from '@/components/theme-override';
 import { ThemedIcon } from '@/components/ui/themed-icon';
 import { ThemedText } from '@/components/themed-text';
-import { IconButton, PressableScale, Scrubber, SegmentedControl } from '@/components/ui';
+import { AppButton, IconButton, PressableScale, Scrubber, SegmentedControl } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { isCapabilitySupported } from '@/features/settings/capabilities/capability.registry';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
@@ -36,6 +37,7 @@ import { useArtworkPalette } from '@/hooks/use-artwork-palette';
 import { useMediaShortcuts } from '@/hooks/use-media-shortcuts';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
+import { runTracked } from '@/lib/errors';
 import { usePlayerStore } from '@/stores/player-store';
 import { withAlpha } from '@/utils/color';
 import { END_GUARD_SECONDS } from '@/utils/continue';
@@ -103,6 +105,29 @@ function lockForOrientation(
     default:
       return Lock.DEFAULT;
   }
+}
+
+/**
+ * Scrubber with the time subscription kept local, so timeUpdate ticks
+ * re-render only the progress bar instead of the whole player screen.
+ */
+function VideoScrubber({
+  player,
+  onSeek,
+}: {
+  player: VideoPlayer;
+  onSeek: (seconds: number) => void;
+}) {
+  const { currentTime } = useEvent(player, 'timeUpdate', {
+    currentTime: player.currentTime,
+    currentLiveTimestamp: player.currentLiveTimestamp,
+    currentOffsetFromLive: player.currentOffsetFromLive,
+    bufferedPosition: player.bufferedPosition,
+  });
+
+  return (
+    <Scrubber currentTime={currentTime} duration={player.duration} onSeek={onSeek} variant="overlay" />
+  );
 }
 
 /**
@@ -183,12 +208,6 @@ export default function VideoPlayerScreen() {
   ]);
 
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
-  const { currentTime } = useEvent(player, 'timeUpdate', {
-    currentTime: player.currentTime,
-    currentLiveTimestamp: player.currentLiveTimestamp,
-    currentOffsetFromLive: player.currentOffsetFromLive,
-    bufferedPosition: player.bufferedPosition,
-  });
   const { status, error } = useEvent(player, 'statusChange', {
     status: player.status,
     error: undefined,
@@ -212,6 +231,7 @@ export default function VideoPlayerScreen() {
     return resolveContentFit(zoomMode, aspectRatio) as FitMode;
   });
   const [isMuted, setIsMuted] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isInPip, setIsInPip] = useState(false);
   const pipNativeSupported = useMemo(() => isPictureInPictureSupported(), []);
@@ -253,23 +273,41 @@ export default function VideoPlayerScreen() {
     };
   }, [videoSettings.rotationLock]);
 
-  useEffect(() => {
+  /**
+   * Opens the current file and resumes where the track left off. A rejected
+   * `replaceAsync` is the only signal for a damaged or unsupported file, so it
+   * becomes a visible error state with a retry action.
+   */
+  const openVideo = () => {
     if (!videoUri || !trackId) return;
     // Read again at load time in case the library finished loading after mount.
     const resumeAt = useDbStore.getState().playbackPositions[trackId] ?? initialPosition;
     completed.current = false;
     latestTime.current = resumeAt;
     lastSaved.current = resumeAt;
-    void player.replaceAsync(videoUri).then(() => {
-      const duration = track?.durationMs ? track.durationMs / 1000 : player.duration;
-      if (
-        resumeAt > MIN_SAVE_SECONDS &&
-        (duration <= 0 || resumeAt < duration - END_GUARD_SECONDS)
-      ) {
-        player.currentTime = resumeAt;
-      }
-      if (playbackSettings.playbackHistory) void recordPlayback(trackId);
-    });
+    void player
+      .replaceAsync(videoUri)
+      .then(() => {
+        setLoadError(null);
+        const duration = track?.durationMs ? track.durationMs / 1000 : player.duration;
+        if (
+          resumeAt > MIN_SAVE_SECONDS &&
+          (duration <= 0 || resumeAt < duration - END_GUARD_SECONDS)
+        ) {
+          player.currentTime = resumeAt;
+        }
+        if (playbackSettings.playbackHistory) runTracked('video:recordHistory', () => recordPlayback(trackId));
+      })
+      .catch((cause: unknown) => {
+        console.warn('Video load failed', cause);
+        setLoadError('This video could not be opened. The file may be damaged or unsupported.');
+      });
+  };
+
+  // The mount effect and the retry button share one load path.
+  useEffect(() => {
+    openVideo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openVideo is recreated each render; the values it reads are listed here.
   }, [
     videoUri,
     player,
@@ -284,14 +322,14 @@ export default function VideoPlayerScreen() {
     latestTime.current = time;
     if (time - lastSaved.current >= SAVE_INTERVAL_SECONDS) {
       lastSaved.current = time;
-      void setPlaybackPosition(trackId, time);
+      runTracked('video:persistPosition', () => setPlaybackPosition(trackId, time));
     }
   });
 
   useEventListener(player, 'playToEnd', () => {
     completed.current = true;
     latestTime.current = 0;
-    void setPlaybackPosition(trackId, 0);
+    runTracked('video:persistPosition', () => setPlaybackPosition(trackId, 0));
   });
 
   useEffect(
@@ -302,7 +340,7 @@ export default function VideoPlayerScreen() {
         !completed.current &&
         time >= MIN_SAVE_SECONDS &&
         (duration <= 0 || time < duration - END_GUARD_SECONDS);
-      void setPlaybackPosition(trackId, worthSaving ? time : 0);
+      runTracked('video:persistPosition', () => setPlaybackPosition(trackId, worthSaving ? time : 0));
     },
     [player, trackId, setPlaybackPosition],
   );
@@ -561,6 +599,25 @@ export default function VideoPlayerScreen() {
           </View>
         ) : null}
 
+        {loadError ? (
+          <View
+            accessible
+            accessibilityRole="alert"
+            style={[styles.loadError, { backgroundColor: withAlpha(theme.background, 0.86) }]}>
+            <ThemedText type="bodySmall" style={{ color: theme.text, textAlign: 'center' }}>
+              {loadError}
+            </ThemedText>
+            <AppButton
+              label="Try again"
+              size="small"
+              variant="ghost"
+              onPress={() => {
+                openVideo();
+              }}
+            />
+          </View>
+        ) : null}
+
         {!isPlaying && !statusMessage ? (
           <View
             style={[styles.centerBadge, { backgroundColor: withAlpha(theme.background, 0.68) }]}
@@ -687,12 +744,7 @@ export default function VideoPlayerScreen() {
                   ) : null}
                 </View>
               ) : null}
-              <Scrubber
-                currentTime={currentTime}
-                duration={player.duration}
-                onSeek={seekTo}
-                variant="overlay"
-              />
+              <VideoScrubber player={player} onSeek={seekTo} />
               <View style={styles.transport}>
                 <IconButton
                   icon={isPlaying ? PauseIcon : PlayIcon}
@@ -813,6 +865,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 21,
     borderCurve: 'continuous',
+  },
+  loadError: {
+    position: 'absolute',
+    left: Spacing.four,
+    right: Spacing.four,
+    top: '42%',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: 16,
   },
   statusBadge: {
     position: 'absolute',

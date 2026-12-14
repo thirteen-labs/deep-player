@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { MusicNoteIcon as MusicIcon } from '@solar-icons/react-native/linear/music-note';
+import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedView } from '@/components/themed-view';
@@ -40,18 +41,16 @@ export function MediaArtwork({
   const effectiveRadius = shapeSetting === 'square' ? 0 : radius;
   const dimension = { width: size, height: size, borderRadius: effectiveRadius };
   const visibleUri = hideSensitive ? null : uri;
+  // A broken URI (deleted cached file, bad artwork link) falls back instead of
+  // rendering a blank tile. Adjust during render when the source changes so a
+  // recycled FlashList cell never inherits the previous track's failure.
+  const [imageState, setImageState] = useState({ uri: visibleUri, failed: false });
+  if (imageState.uri !== visibleUri) setImageState({ uri: visibleUri, failed: false });
+  const showFallback = !visibleUri || imageState.failed;
 
   return (
     <View style={[styles.artwork, dimension, style]} importantForAccessibility="no-hide-descendants">
-      {visibleUri ? (
-        <Image
-          source={{ uri: visibleUri }}
-          style={styles.fill}
-          contentFit="cover"
-          transition={motionEnabled ? 200 : 0}
-          accessible={false}
-        />
-      ) : (
+      {showFallback ? (
         <ThemedView type="backgroundSelected" style={[styles.fill, styles.fallback]}>
           <ThemedIcon
             icon={fallbackIcon ?? MusicIcon}
@@ -59,6 +58,21 @@ export function MediaArtwork({
             color={fallbackIconColor}
           />
         </ThemedView>
+      ) : (
+        <Image
+          source={{ uri: visibleUri ?? undefined, width: size, height: size }}
+          onError={() => setImageState((state) => ({ ...state, failed: true }))}
+          style={styles.fill}
+          contentFit="cover"
+          // FlashList recycles cells while scrolling: reset the image view when
+          // the source changes so a recycled cell never flashes the previous
+          // track's artwork. Memory-disk caching keeps repeat views instant
+          // (SDK 58's default cache policy no longer includes memory).
+          recyclingKey={visibleUri}
+          cachePolicy="memory-disk"
+          transition={motionEnabled ? 200 : 0}
+          accessible={false}
+        />
       )}
     </View>
   );

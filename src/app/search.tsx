@@ -30,13 +30,16 @@ import {
   type CategoryPillOption,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useDebouncedValue } from '@/features/media-lists/hooks';
 import { getSystemSmartLists, videoSubtitle } from '@/features/media-lists/services';
 import { useMediaListStore } from '@/features/media-lists/store';
 import { useDbStore } from '@/lib/db/store';
+import { perfTimedSync } from '@/lib/perf';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useTheme } from '@/hooks/use-theme';
 import { usePlayerStore } from '@/stores/player-store';
 import { useSearchHistoryStore } from '@/stores/search-history-store';
+import { useSearchQueryStore } from '@/stores/search-query-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
 import { SEARCH_RESULT_LIMIT, searchLibrary } from '@/utils/search';
 import { withAlpha } from '@/utils/color';
@@ -53,7 +56,8 @@ const FILTERS: readonly CategoryPillOption<SearchFilter>[] = [
 /** Universal search across songs, videos, artists, albums, playlists and folders. */
 export default function SearchScreen() {
   const params = useLocalSearchParams<{ q?: string }>();
-  const [query, setQuery] = useState(() => String(params.q ?? ''));
+  const query = useSearchQueryStore((s) => s.query);
+  const setQuery = useSearchQueryStore((s) => s.setQuery);
   const [filter, setFilter] = useState<SearchFilter>('all');
 
   const tracks = useDbStore((s) => s.publicTracks);
@@ -77,6 +81,13 @@ export default function SearchScreen() {
     if (!isLoaded) void load();
   }, [isLoaded, load]);
 
+  // A deep link supplies the initial query; later visits keep whatever the
+  // user last typed because the query now lives in the store.
+  useEffect(() => {
+    const incoming = typeof params.q === 'string' ? params.q : '';
+    if (incoming && incoming !== useSearchQueryStore.getState().query) setQuery(incoming);
+  }, [params.q, setQuery]);
+
   // Save a term once the user stops typing, so history reflects real searches.
   useEffect(() => {
     const term = query.trim();
@@ -85,19 +96,26 @@ export default function SearchScreen() {
     return () => clearTimeout(timer);
   }, [addSearchTerm, query]);
 
+  // Searching the whole library on every keystroke stutters on large
+  // libraries; the media lists already debounce at 250ms. The input stays
+  // bound to the immediate query so typing never lags, only results do.
+  const debouncedQuery = useDebouncedValue(query, 250);
+
   const results = useMemo(
     () =>
-      searchLibrary(query, {
-        tracks,
-        artists,
-        albums,
-        playlists,
-        folders,
-        smartLists: [...getSystemSmartLists(longVideoMinutes), ...customSmartLists],
-      }),
-    [albums, artists, customSmartLists, folders, longVideoMinutes, playlists, query, tracks],
+      perfTimedSync('search:duration', () =>
+        searchLibrary(debouncedQuery, {
+          tracks,
+          artists,
+          albums,
+          playlists,
+          folders,
+          smartLists: [...getSystemSmartLists(longVideoMinutes), ...customSmartLists],
+        }),
+      ),
+    [albums, artists, customSmartLists, debouncedQuery, folders, longVideoMinutes, playlists, tracks],
   );
-  const hasQuery = query.trim().length > 0;
+  const hasQuery = debouncedQuery.trim().length > 0;
 
   // The pills narrow the result groups: All keeps every group, Artists and
   // Albums keep their group and hide the rest.
@@ -121,49 +139,59 @@ export default function SearchScreen() {
 
   // Browse rows shown before typing: one row per library category, with the
   // number of items it holds.
-  const browseRows: {
-    key: string;
-    label: string;
-    icon: AppIcon;
-    count: number;
-    onPress: () => void;
-  }[] = [
+  const browseRows = useMemo<
     {
-      key: 'artists',
-      label: 'Artists',
-      icon: UserRoundedIcon,
-      count: artists.length,
-      onPress: () => router.push({ pathname: '/music', params: { section: 'artists' } }),
-    },
-    {
-      key: 'albums',
-      label: 'Albums',
-      icon: AlbumIcon,
-      count: albums.length,
-      onPress: () => router.push({ pathname: '/music', params: { section: 'albums' } }),
-    },
-    {
-      key: 'playlists',
-      label: 'Playlists',
-      icon: PlaylistIcon,
-      count: playlists.length,
-      onPress: () => router.push({ pathname: '/music', params: { section: 'playlists' } }),
-    },
-    {
-      key: 'tracks',
-      label: 'Tracks',
-      icon: MusicNoteIcon,
-      count: tracks.filter((track) => track.mediaType !== 'video').length,
-      onPress: () => router.push({ pathname: '/music', params: { section: 'songs' } }),
-    },
-    {
-      key: 'videos',
-      label: 'Videos',
-      icon: VideoLibraryIcon,
-      count: tracks.filter((track) => track.mediaType === 'video').length,
-      onPress: () => router.push('/videos'),
-    },
-  ].filter((row) => filter === 'all' || row.key === filter);
+      key: string;
+      label: string;
+      icon: AppIcon;
+      count: number;
+      onPress: () => void;
+    }[]
+  >(() => {
+    let trackCount = 0;
+    let videoCount = 0;
+    for (const track of tracks) {
+      if (track.mediaType === 'video') videoCount += 1;
+      else trackCount += 1;
+    }
+    return [
+      {
+        key: 'artists',
+        label: 'Artists',
+        icon: UserRoundedIcon,
+        count: artists.length,
+        onPress: () => router.push({ pathname: '/music', params: { section: 'artists' } }),
+      },
+      {
+        key: 'albums',
+        label: 'Albums',
+        icon: AlbumIcon,
+        count: albums.length,
+        onPress: () => router.push({ pathname: '/music', params: { section: 'albums' } }),
+      },
+      {
+        key: 'playlists',
+        label: 'Playlists',
+        icon: PlaylistIcon,
+        count: playlists.length,
+        onPress: () => router.push({ pathname: '/music', params: { section: 'playlists' } }),
+      },
+      {
+        key: 'tracks',
+        label: 'Tracks',
+        icon: MusicNoteIcon,
+        count: trackCount,
+        onPress: () => router.push({ pathname: '/music', params: { section: 'songs' } }),
+      },
+      {
+        key: 'videos',
+        label: 'Videos',
+        icon: VideoLibraryIcon,
+        count: videoCount,
+        onPress: () => router.push('/videos'),
+      },
+    ].filter((row) => filter === 'all' || row.key === filter);
+  }, [albums.length, artists.length, filter, playlists.length, tracks]);
 
   return (
     <Screen header={<TopBar title="Search" showBack showSearch={false} />}>

@@ -1,12 +1,11 @@
-import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef } from 'react';
 
 import { loadEqualizerSettings, saveEqualizerSettings } from '@/db/equalizer-preference';
+import { getDb } from '@/lib/db/schema';
 import { useEqualizerStore } from '@/stores/equalizer-store';
 
 /** Loads the saved equalizer curve once, then persists every change. */
 export function EqualizerPersistence() {
-  const db = useSQLiteContext();
   const enabled = useEqualizerStore((s) => s.enabled);
   const presetId = useEqualizerStore((s) => s.presetId);
   const bands = useEqualizerStore((s) => s.bands);
@@ -18,7 +17,7 @@ export function EqualizerPersistence() {
     let cancelled = false;
     (async () => {
       try {
-        const saved = await loadEqualizerSettings(db);
+        const saved = await loadEqualizerSettings(await getDb());
         if (!cancelled) hydrate(saved);
       } catch {
         // A broken settings row should never block playback.
@@ -29,7 +28,7 @@ export function EqualizerPersistence() {
     return () => {
       cancelled = true;
     };
-  }, [db, hydrate]);
+  }, [hydrate]);
 
   // Skip the render that hydration itself triggers.
   const savedRef = useRef<string | null>(null);
@@ -42,10 +41,12 @@ export function EqualizerPersistence() {
     }
     if (savedRef.current === snapshot) return;
     savedRef.current = snapshot;
-    saveEqualizerSettings(db, { enabled, presetId, bands, preamp }).catch(() => {
-      // Persistence failures should not break the equalizer UI.
-    });
-  }, [db, hydrated, enabled, presetId, bands, preamp]);
+    void getDb()
+      .then((db) => saveEqualizerSettings(db, { enabled, presetId, bands, preamp }))
+      .catch(() => {
+        // Persistence failures should not break the equalizer UI.
+      });
+  }, [hydrated, enabled, presetId, bands, preamp]);
 
   return null;
 }

@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { preload, type AudioPlayer, type AudioStatus } from 'expo-audio';
 
@@ -17,6 +16,9 @@ import {
 import { useAppAudio } from '@/lib/audio/player';
 import { useDbStore } from '@/lib/db/store';
 import type { Track } from '@/lib/db/schema';
+import { reportError, runTracked } from '@/lib/errors';
+import { registerAppStateHandler, AppStatePhase } from '@/lib/lifecycle/app-state';
+import { readPlayerSession, writePlayerSession } from '@/lib/storage/player-session';
 import { clamp } from '@/utils/number';
 
 export type RepeatMode = 'off' | 'one' | 'all';
@@ -123,13 +125,24 @@ function persistProgress(trackId: string | null | undefined, seconds: number, fo
     return;
   }
   lastPersisted = { trackId, seconds: value };
-  void useDbStore.getState().setPlaybackPosition(trackId, value);
+  runTracked('playback:persistPosition', useDbStore.getState().setPlaybackPosition(trackId, value));
 }
 
 function clearPersistedProgress(trackId: string | null | undefined) {
   if (!trackId) return;
   lastPersisted = { trackId, seconds: 0 };
-  void useDbStore.getState().setPlaybackPosition(trackId, 0);
+  runTracked('playback:clearPosition', useDbStore.getState().setPlaybackPosition(trackId, 0));
+}
+
+/**
+ * Pre-shuffle order, kept outside state so it is never rendered or persisted.
+ * Cleared as soon as the queue changes, so shuffle-off never resurrects a
+ * stale order (fix-list M3 / C4).
+ */
+let preShuffleQueue: { queue: Track[]; index: number } | null = null;
+
+function dropShuffleCopy(): void {
+  preShuffleQueue = null;
 }
 
 /** Fisher-Yates copy so callers keep their original array untouched. */
@@ -267,12 +280,14 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       (state.repeatMode === 'all' ? state.queue[0] : undefined);
     if (!upcoming) return;
     // The web implementation returns void; Promise.resolve covers both platforms.
-    void Promise.resolve(preload(upcoming.localUri ?? upcoming.uri)).catch(() => undefined);
+    void Promise.resolve(preload(upcoming.localUri ?? upcoming.uri)).catch((error: unknown) =>
+      reportError('playback:preload', error),
+    );
   };
 
   const recordHistory = (trackId: string) => {
     if (get().preferences.playbackHistory) {
-      void useDbStore.getState().recordPlayback(trackId);
+      runTracked('playback:recordHistory', useDbStore.getState().recordPlayback(trackId));
     }
   };
 
@@ -296,7 +311,14 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   finishSignal: 0,
   playbackError: null,
 
-  setAudioPlayer: (audioPlayer) => set({ audioPlayer }),
+  setAudioPlayer: (audioPlayer) => {
+    // Apply persisted controls to a freshly created engine (e.g. after restore).
+    const { volume, speed, isMuted } = get();
+    audioPlayer.volume = volume;
+    audioPlayer.muted = isMuted;
+    audioPlayer.setPlaybackRate(speed);
+    set({ audioPlayer });
+  },
 
   setSpeed: (rate) => {
     set({ speed: rate });
@@ -507,7 +529,10 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const prompt = resumePromptHandler ?? (async () => true);
       void prompt(track, saved)
         .then((resume) => get().confirmResume(resume))
-        .catch(() => get().confirmResume(true));
+        .catch((error: unknown) => {
+          reportError('playback:resumePrompt', error);
+          get().confirmResume(true);
+        });
       return;
     }
 
@@ -683,10 +708,13 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   setQueue: (tracks, index = 0) => {
     const { shuffleMode } = get();
     if (shuffleMode !== 'on' || tracks.length < 2) {
+      dropShuffleCopy();
       set({ queue: tracks, queueIndex: index });
       preloadUpcoming();
       return;
     }
+    // Remember the requested order so shuffle-off can restore it (fix-list M3).
+    preShuffleQueue = { queue: tracks, index };
     // Keep the requested track first, shuffle everything after it.
     const selected = tracks[index] ?? tracks[0];
     const rest = shuffled(tracks.filter((_, i) => i !== index));
@@ -695,6 +723,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   playNext: (track) => {
+    dropShuffleCopy();
     const { queue, queueIndex, track: current } = get();
     if (!current) {
       set({ queue: [track], queueIndex: 0 });
@@ -706,6 +735,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   addToQueue: (track) => {
+    dropShuffleCopy();
     const { queue, track: current } = get();
     if (!current) {
       set({ queue: [track], queueIndex: 0 });
@@ -716,6 +746,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   removeFromQueue: (index) => {
+    dropShuffleCopy();
     const { audioPlayer, queue, queueIndex, isPlaying, track, currentTime } = get();
     if (index < 0 || index >= queue.length) return;
     const wasCurrent = index === queueIndex;
@@ -759,6 +790,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   moveQueueItem: (fromIndex, toIndex) => {
+    dropShuffleCopy();
     const { queue, queueIndex } = get();
     if (
       fromIndex < 0 ||
@@ -782,6 +814,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   clearQueue: () => {
+    dropShuffleCopy();
     const { audioPlayer, track, currentTime } = get();
     persistProgress(track?.id, currentTime, true);
     resumeGuard = null;
@@ -802,6 +835,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   pruneVaultQueue: () => {
+    dropShuffleCopy();
     const state = get();
     if (state.queue.length === 0) return;
     const publicIds = new Set(useDbStore.getState().publicTracks.map((track) => track.id));
@@ -844,9 +878,30 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     const { shuffleMode, queue, queueIndex, track } = get();
     const next: ShuffleMode = shuffleMode === 'off' ? 'on' : 'off';
     if (next === 'off') {
-      set({ shuffleMode: next });
+      // Restore the exact pre-shuffle order and drop the saved copy. The index
+      // must follow the track that is playing now, not the one that was
+      // current when shuffle was turned on (the user may have skipped ahead).
+      const original = preShuffleQueue;
+      dropShuffleCopy();
+      if (!original) {
+        set({ shuffleMode: next });
+      } else {
+        const currentId = track?.id ?? queue[queueIndex]?.id;
+        const restoredIndex =
+          original.queue.findIndex((item) => item.id === currentId);
+        set({
+          shuffleMode: next,
+          queue: original.queue,
+          queueIndex:
+            restoredIndex >= 0
+              ? restoredIndex
+              : Math.min(Math.max(original.index, 0), Math.max(0, original.queue.length - 1)),
+        });
+      }
+      preloadUpcoming();
       return;
     }
+    preShuffleQueue = { queue: [...queue], index: queueIndex };
     const playing = track ?? queue[queueIndex] ?? null;
     const remaining = shuffled(
       queue.filter((item, i) => i !== queueIndex && (!playing || item.id !== playing.id)),
@@ -904,6 +959,19 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       // Remembered here so a foreground return can resume only this case.
       wasPlayingBeforeBackground = state.isPlaying;
       if (state.track) persistProgress(state.track.id, state.currentTime, true);
+      // The OS may kill the process next, before the debounced session write
+      // fires, so snapshot the session synchronously on the way out (fix-list M5).
+      writePlayerSession({
+        trackId: state.track?.id ?? null,
+        queueIds: state.queue.map((track) => track.id),
+        queueIndex: state.queueIndex,
+        volume: state.volume,
+        speed: state.speed,
+        repeatMode: state.repeatMode,
+        shuffleMode: state.shuffleMode,
+        sleepTimer: state.sleepTimer,
+        savedAt: Date.now(),
+      });
     }
   },
   };
@@ -924,10 +992,105 @@ export function usePlayer() {
     syncStatus(status);
   }, [status, syncStatus]);
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
-    return () => subscription.remove();
-  }, [handleAppStateChange]);
+  useEffect(
+    () => registerAppStateHandler(AppStatePhase.player, 'player', handleAppStateChange),
+    [handleAppStateChange],
+  );
 
   return usePlayerStore();
+}
+
+let sessionUnsubscribe: (() => void) | null = null;
+let sessionTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleSessionWrite(): void {
+  if (sessionTimer) clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(() => {
+    sessionTimer = null;
+    const state = usePlayerStore.getState();
+    writePlayerSession({
+      trackId: state.track?.id ?? null,
+      queueIds: state.queue.map((track) => track.id),
+      queueIndex: state.queueIndex,
+      volume: state.volume,
+      speed: state.speed,
+      repeatMode: state.repeatMode,
+      shuffleMode: state.shuffleMode,
+      sleepTimer: state.sleepTimer,
+      savedAt: Date.now(),
+    });
+  }, 500);
+}
+
+/** Starts persisting session changes. Mount once from the root layout. */
+export function startSessionPersistence(): () => void {
+  if (sessionUnsubscribe) return sessionUnsubscribe;
+  sessionUnsubscribe = usePlayerStore.subscribe((state, previous) => {
+    if (
+      state.track !== previous.track ||
+      state.queue !== previous.queue ||
+      state.queueIndex !== previous.queueIndex ||
+      state.volume !== previous.volume ||
+      state.speed !== previous.speed ||
+      state.repeatMode !== previous.repeatMode ||
+      state.shuffleMode !== previous.shuffleMode ||
+      state.sleepTimer !== previous.sleepTimer
+    ) {
+      scheduleSessionWrite();
+    }
+  });
+  return () => {
+    sessionUnsubscribe?.();
+    sessionUnsubscribe = null;
+  };
+}
+
+/**
+ * Rebuilds the session after a kill/relaunch. Playback always starts paused:
+ * the user resumes explicitly, and the duration sleep timer is not restarted
+ * so relaunching cannot immediately pause a fresh session.
+ */
+export async function restorePlayerSession(): Promise<void> {
+  const session = readPlayerSession();
+  if (!session) return;
+  const current = usePlayerStore.getState();
+  if (current.track || current.queue.length > 0) return;
+
+  if (!useDbStore.getState().isLoaded) await useDbStore.getState().load();
+  const byId = new Map(useDbStore.getState().tracks.map((track) => [track.id, track]));
+  const queue = session.queueIds
+    .map((id) => byId.get(id))
+    .filter((track): track is Track => track !== undefined);
+  const track = (session.trackId ? byId.get(session.trackId) : undefined) ?? queue[0] ?? null;
+  if (!track) return;
+
+  dropShuffleCopy();
+  const queueIndex = Math.min(Math.max(session.queueIndex, 0), Math.max(0, queue.length - 1));
+  const volume = clamp(session.volume, 0, 1);
+  const speed = clamp(session.speed, 0.25, 4);
+  usePlayerStore.setState({
+    track,
+    queue,
+    queueIndex,
+    volume,
+    isMuted: volume === 0,
+    speed,
+    repeatMode: session.repeatMode,
+    shuffleMode: session.shuffleMode,
+    // A duration timer would never fire after restore (no timeout is armed),
+    // so drop it instead of showing a timer that does nothing. A
+    // stop-after-this-track timer still works because it fires on track end.
+    sleepTimer: session.sleepTimer?.kind === 'duration' ? null : session.sleepTimer,
+    isPlaying: false,
+    currentTime: 0,
+    duration: track.durationMs / 1000,
+    playbackError: null,
+  });
+
+  const { audioPlayer, isMuted } = usePlayerStore.getState();
+  if (audioPlayer) {
+    audioPlayer.volume = volume;
+    audioPlayer.muted = isMuted;
+    audioPlayer.setPlaybackRate(speed);
+  }
 }

@@ -109,12 +109,9 @@ export const SETTING_CAPABILITY_MAP: Partial<Record<string, CapabilityKey>> = {
   'notifications.showControls': 'system.mediaNotifications',
   'notifications.showArtwork': 'system.mediaNotifications',
   'notifications.showProgress': 'system.mediaNotifications',
-  'playback.stopWhenTaskRemoved': 'system.foregroundService',
   'notifications.persistent': 'system.foregroundService',
   // interruptions: continueAfterInterruption is best-effort via status/app-state.
-  // Specific headset/call toggles remain gated until dedicated JS events exist.
-  'playback.pauseOnHeadphoneDisconnect': 'audio.interruptionHandling',
-  'playback.resumeOnHeadphoneConnect': 'audio.interruptionHandling',
+  // Specific call toggles remain gated until dedicated JS events exist.
   'playback.pauseOnCall': 'audio.interruptionHandling',
   'privacy.hidePrivateFolders': 'system.privateFolders',
   'accessibility.subtitleAccessibility': 'video.subtitleStyling',

@@ -1,4 +1,3 @@
-import { clearVideoCacheAsync, setVideoCacheSizeAsync } from 'expo-video';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -6,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { AppButton } from '@/components/ui';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
 import { Spacing } from '@/constants/theme';
-import { useSettingsStore } from '@/features/settings/store/settings.store';
+import { requestClearVideoCache } from '@/features/settings/runtime/settings-commands';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Cache preferences plus an explicit cache-only clear action. */
@@ -15,12 +14,10 @@ export default function CacheSettingsScreen() {
   const [busy, setBusy] = useState(false);
 
   const clearCache = async () => {
-    const maxMB = Math.max(1, useSettingsStore.getState().settings.storage.maxCacheSizeMB);
     setBusy(true);
     try {
-      // The native API clears the LRU cache; media files are untouched.
-      await clearVideoCacheAsync();
-      await setVideoCacheSizeAsync(maxMB * 1024 * 1024);
+      // SettingsRuntime owns the native call; media files are untouched.
+      await requestClearVideoCache();
       Alert.alert('Cache cleared', 'Cached video was removed. Your media files are untouched.');
     } catch {
       Alert.alert(

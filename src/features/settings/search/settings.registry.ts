@@ -98,13 +98,10 @@ export const SETTINGS_REGISTRY: SettingSearchEntry[] = [
 
   /* ---- 4.2 Interruptions and background ---- */
   e('playback.continueAfterInterruption', 'Continue after interruption', 'Best-effort resume after interruption/app foreground changes.', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['interruption', 'resume']),
-  e('playback.pauseOnHeadphoneDisconnect', 'Pause on headphone disconnect', 'Pause when headphones are removed (requires native event support).', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['headphones', 'disconnect', 'pause']),
-  e('playback.resumeOnHeadphoneConnect', 'Resume on headphone connect', 'Resume when headphones are connected (requires native event support).', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['headphones', 'connect', 'resume']),
   e('playback.pauseOnCall', 'Pause on call', 'Pause during phone calls (requires native event support).', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['call', 'pause']),
   e('playback.duckOnInterruption', 'Duck on interruption', 'Lower volume during interruptions.', PB, SETTINGS_ROUTES.playbackInterruptions, 'boolean', ['duck', 'volume', 'interruption']),
   e('playback.backgroundAudio', 'Background audio', 'Keep audio playing in the background.', PB, SETTINGS_ROUTES.playbackBackground, 'boolean', ['background', 'audio']),
   e('playback.backgroundVideoAudio', 'Background video audio', 'Play a video’s audio in the background.', PB, SETTINGS_ROUTES.playbackBackground, 'boolean', ['background', 'video', 'audio']),
-  e('playback.stopWhenTaskRemoved', 'Stop when task removed', 'Stop playback when app task is removed.', PB, SETTINGS_ROUTES.playbackBackground, 'boolean', ['stop', 'task']),
   e('playback.notificationControls', 'Notification controls', 'Show playback notification controls.', PB, SETTINGS_ROUTES.playbackBackground, 'boolean', ['notification', 'controls']),
 
   /* ---- 4.3 Video ---- */

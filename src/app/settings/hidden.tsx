@@ -31,7 +31,10 @@ export default function HiddenTracksScreen() {
   };
 
   return (
-    <Screen fullWidth header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
+    <Screen
+      fullWidth
+      scrollable={false}
+      header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}>
       <SettingsHeader title="Hidden tracks" subtitle="Review and restore blacklisted tracks." />
       <InfoRow
         label="Hidden tracks"
