@@ -1,6 +1,11 @@
+import {
+  BottomSheetBackdrop,
+  BottomSheetFlatList,
+  BottomSheetModal,
+  type BottomSheetBackdropProps,
+} from '@gorhom/bottom-sheet';
 import { AltArrowDownIcon } from '@solar-icons/react-native/linear/alt-arrow-down';
 import { AltArrowUpIcon } from '@solar-icons/react-native/linear/alt-arrow-up';
-import { CloseIcon } from '@solar-icons/react-native/linear/close';
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
@@ -17,7 +22,7 @@ import { VolumeCrossIcon } from '@solar-icons/react-native/linear/volume-cross';
 import { VolumeLoudIcon } from '@solar-icons/react-native/linear/volume-loud';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -42,6 +47,7 @@ import { useArtworkPalette } from '@/hooks/use-artwork-palette';
 import { useMediaShortcuts } from '@/hooks/use-media-shortcuts';
 import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
+import type { Track } from '@/lib/db/schema';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useFontScale } from '@/stores/font-size-store';
 import { PLAYBACK_SPEEDS, usePlayerStore } from '@/stores/player-store';
@@ -68,6 +74,7 @@ export default function AudioPlayerScreen() {
   const fontScale = useFontScale();
   const queueLines = fontScale === 'large' || fontScale === 'xlarge' ? 2 : 1;
   const [showQueue, setShowQueue] = useState(false);
+  const queueSheetRef = useRef<ComponentRef<typeof BottomSheetModal>>(null);
   const showArtwork = useSettingsStore((s) => s.settings.player.showArtwork);
 
   const track = usePlayerStore((s) => s.track);
@@ -130,6 +137,13 @@ export default function AudioPlayerScreen() {
   const artworkSize = Math.min(360, Math.round(width * 0.86));
   const playerTheme = artworkPalette ?? theme;
   const RepeatModeIcon = repeatMode === 'one' ? RepeatOneIcon : RepeatIcon;
+  const openQueueSheet = () => {
+    setShowQueue(true);
+    queueSheetRef.current?.present();
+  };
+  const closeQueueSheet = () => {
+    queueSheetRef.current?.dismiss();
+  };
 
   if (!track) {
     return (
@@ -162,335 +176,339 @@ export default function AudioPlayerScreen() {
           playerTheme.playerGradientBottom,
         ]}>
         <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.xl }]}
-        >
-          <View style={styles.header}>
-            <IconButton
-              icon={AltArrowDownIcon}
-              accessibilityLabel="Close player"
-              onPress={() => router.back()}
-            />
-            <View style={styles.headerCopy}>
-              <ThemedText type="eyebrow" themeColor="textSecondary">
-                NOW PLAYING
-              </ThemedText>
-              <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
-                {track.album || 'Deep Player'}
-              </ThemedText>
-            </View>
-            <IconButton
-              icon={PlaylistIcon}
-              accessibilityLabel={showQueue ? 'Hide queue' : 'Show queue'}
-              active={showQueue}
-              onPress={() => setShowQueue((visible) => !visible)}
-            />
-            <IconButton
-              icon={MenuDotsIcon}
-              accessibilityLabel="Track options"
-              onPress={() => openTrackSheet(track)}
-            />
-          </View>
-
-          <View style={styles.hero}>
-            <MediaArtwork
-              uri={showArtwork ? track.artworkUri : null}
-              size={artworkSize}
-              radius={Radius.cardLarge}
-              shape="player"
-              style={[
-                styles.artwork,
-                { boxShadow: `0 18px 45px ${withAlpha(playerTheme.text, 0.22)}` },
-              ]}
-            />
-            <View style={styles.trackInfo}>
-              <View style={styles.trackCopy}>
-                <ThemedText type="subtitle" numberOfLines={2} selectable style={styles.centeredText}>
-                  {track.title || track.uri}
+          contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.base }]}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.headerContent}>
+            <View style={styles.header}>
+              <IconButton
+                icon={AltArrowDownIcon}
+                accessibilityLabel="Close player"
+                onPress={() => router.back()}
+              />
+              <View style={styles.headerCopy}>
+                <ThemedText type="eyebrow" themeColor="textSecondary">
+                  NOW PLAYING
                 </ThemedText>
-                <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1} selectable style={styles.centeredText}>
-                  {track.artist || 'Unknown artist'}
+                <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
+                  {track.album || 'Deep Player'}
                 </ThemedText>
               </View>
               <IconButton
-                icon={HeartIcon}
-                accessibilityLabel={track.favorite ? 'Remove from favorites' : 'Add to favorites'}
-                active={track.favorite}
-                onPress={() => toggleFavorite(track.id)}
+                icon={PlaylistIcon}
+                accessibilityLabel={showQueue ? 'Hide queue' : 'Show queue'}
+                active={showQueue}
+                onPress={showQueue ? closeQueueSheet : openQueueSheet}
+              />
+              <IconButton
+                icon={MenuDotsIcon}
+                accessibilityLabel="Track options"
+                onPress={() => openTrackSheet(track)}
               />
             </View>
-          </View>
 
-          <PlayerScrubber />
-          {isBuffering ? (
-            <ThemedText
-              type="caption"
-              themeColor="textSecondary"
-              accessibilityLiveRegion="polite"
-              style={styles.bufferingLabel}>
-              Buffering…
-            </ThemedText>
-          ) : null}
-
-          {playbackError ? (
-            <View
-              style={[
-                styles.errorCard,
-                { backgroundColor: withAlpha(playerTheme.backgroundElement, 0.92), borderColor: playerTheme.border },
-              ]}>
-              <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorCopy}>
-                <ThemedText type="label">Playback issue</ThemedText>
-                <ThemedText type="bodySmall" themeColor="textSecondary">
-                  {playbackError}
-                </ThemedText>
-              </View>
-              <AppButton label="Dismiss" variant="secondary" onPress={clearPlaybackError} />
-              <AppButton
-                label="Try again"
-                onPress={() => {
-                  clearPlaybackError();
-                  if (track) usePlayerStore.getState().play(track);
-                }}
+            <View style={styles.hero}>
+              <MediaArtwork
+                uri={showArtwork ? track.artworkUri : null}
+                size={artworkSize}
+                radius={Radius.cardLarge}
+                shape="player"
+                style={[
+                  styles.artwork,
+                  { boxShadow: `0 18px 45px ${withAlpha(playerTheme.text, 0.22)}` },
+                ]}
               />
-            </View>
-          ) : null}
-
-          <View style={styles.transport}>
-            <IconButton
-              icon={ShuffleIcon}
-              accessibilityLabel="Shuffle"
-              iconSize={22}
-              active={shuffleMode === 'on'}
-              onPress={toggleShuffle}
-            />
-            <IconButton
-              icon={SkipPreviousIcon}
-              accessibilityLabel="Previous track"
-              size={54}
-              iconSize={IconSize.xl}
-              onPress={previous}
-            />
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
-              accessibilityState={{ busy: isBuffering }}
-              onPress={togglePlay}
-              style={styles.playButton}>
-              <LinearGradient
-                colors={[playerTheme.gradientPrimaryStart, playerTheme.gradientPrimaryEnd]}
-                start={{ x: 0, y: 0.25 }}
-                end={{ x: 1, y: 0.75 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <ThemedIcon
-                icon={isPlaying ? PauseIcon : PlayIcon}
-                size={30}
-                color="#FFFFFF"
-                fill="#FFFFFF"
-              />
-            </PressableScale>
-            <IconButton
-              icon={SkipNextIcon}
-              accessibilityLabel="Next track"
-              size={54}
-              iconSize={IconSize.xl}
-              onPress={next}
-            />
-            <IconButton
-              icon={RepeatModeIcon}
-              accessibilityLabel={
-                repeatMode === 'one'
-                  ? 'Repeat one'
-                  : repeatMode === 'all'
-                    ? 'Repeat all'
-                    : 'Repeat off'
-              }
-              iconSize={22}
-              active={repeatMode !== 'off'}
-              onPress={toggleRepeat}
-            />
-          </View>
-
-          <View style={styles.settingRow}>
-            <SegmentedControl
-              accessibilityLabel="Playback speed"
-              options={PLAYBACK_SPEEDS.map((value) => ({ value, label: `${value}×` }))}
-              value={speed}
-              onValueChange={setSpeed}
-              style={styles.speedControl}
-              segmentStyle={styles.speedSegment}
-            />
-          </View>
-
-          <View style={styles.settingRow}>
-            <IconButton
-              icon={isMuted || volume === 0 ? VolumeCrossIcon : VolumeLoudIcon}
-              accessibilityLabel={isMuted ? 'Unmute' : 'Mute'}
-              size={44}
-              iconSize={IconSize.action}
-              onPress={toggleMute}
-            />
-            <VolumeSlider volume={volume} muted={isMuted} onVolumeChange={setVolume} />
-            <ThemedText type="numeric" themeColor="textSecondary" style={styles.volumeValue}>
-              {isMuted ? 'Muted' : `${Math.round(volume * 100)}%`}
-            </ThemedText>
-          </View>
-
-          {!showQueue && queueIndex < queue.length - 1 ? (
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Show up next"
-              onPress={() => setShowQueue(true)}
-              style={[
-                styles.upNext,
-                { backgroundColor: playerTheme.backgroundElement, borderColor: playerTheme.border },
-              ]}>
-              <View style={styles.upNextHeader}>
-                <ThemedText type="label">Up Next</ThemedText>
-                <ThemedText type="bodySmall" themeColor="textSecondary">
-                  {queue.length - queueIndex - 1} tracks
-                </ThemedText>
-                <View style={styles.upNextChevron}>
-                  <ThemedIcon icon={AltArrowUpIcon} size={18} color="textSecondary" />
-                </View>
-              </View>
-              <View style={styles.upNextRow}>
-                <MediaArtwork
-                  uri={showArtwork ? queue[queueIndex + 1]?.artworkUri : null}
-                  size={44}
-                  radius={10}
-                />
-                <View style={styles.upNextCopy}>
-                  <ThemedText type="label" numberOfLines={1}>
-                    {queue[queueIndex + 1]?.title || queue[queueIndex + 1]?.uri}
+              <View style={styles.trackInfo}>
+                <View style={styles.trackCopy}>
+                  <ThemedText type="subtitle" numberOfLines={2} selectable style={styles.centeredText}>
+                    {track.title || track.uri}
                   </ThemedText>
-                  <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
-                    {queue[queueIndex + 1]?.artist || 'Unknown artist'}
+                  <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1} selectable style={styles.centeredText}>
+                    {track.artist || 'Unknown artist'}
                   </ThemedText>
                 </View>
                 <IconButton
-                  icon={PlayIcon}
-                  accessibilityLabel={`Play ${queue[queueIndex + 1]?.title || 'next track'}`}
-                  size={44}
-                  iconSize={IconSize.md}
-                  variant="plain"
-                  onPress={() => playAt(queueIndex + 1)}
+                  icon={HeartIcon}
+                  accessibilityLabel={track.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                  active={track.favorite}
+                  onPress={() => toggleFavorite(track.id)}
                 />
               </View>
-            </PressableScale>
-          ) : null}
-
-          {showQueue ? (
-            <View
-              style={[
-                styles.queue,
-                {
-                  backgroundColor: playerTheme.backgroundElement,
-                  borderColor: playerTheme.border,
-                },
-              ]}>
-              <View style={styles.queueHeader}>
-                <ThemedText type="label">Queue ({queue.length})</ThemedText>
-                <IconButton
-                  icon={CloseIcon}
-                  accessibilityLabel="Hide queue"
-                  iconSize={IconSize.smallAction}
-                  onPress={() => setShowQueue(false)}
-                />
-              </View>
-              {queue.length === 0 ? (
-                <ThemedText type="bodySmall" themeColor="textSecondary">
-                  The queue is empty. Add tracks from any library list.
-                </ThemedText>
-              ) : (
-                queue.map((item, index) => (
-                  <View
-                    key={`${item.id}-${index}`}
-                    style={[
-                      styles.queueRow,
-                      index === queueIndex && { backgroundColor: playerTheme.backgroundSelected },
-                    ]}
-                  >
-                    <PressableScale
-                      accessibilityRole="button"
-                      accessibilityLabel={`Play ${item.title}${index === queueIndex ? ', now playing' : ''}`}
-                      accessibilityState={{ selected: index === queueIndex }}
-                      accessibilityActions={[
-                        { name: 'moveUp' },
-                        { name: 'moveDown' },
-                        { name: 'remove' },
-                      ]}
-                      onAccessibilityAction={(event) => {
-                        switch (event.nativeEvent.actionName) {
-                          case 'moveUp':
-                            moveQueueItem(index, index - 1);
-                            break;
-                          case 'moveDown':
-                            moveQueueItem(index, index + 1);
-                            break;
-                          case 'remove':
-                            removeFromQueue(index);
-                            break;
-                        }
-                      }}
-                      onPress={() => playAt(index)}
-                      style={styles.queueInfo}
-                    >
-                      <MediaArtwork
-                        uri={showArtwork ? item.artworkUri : null}
-                        size={40}
-                        radius={10}
-                      />
-                      <View style={styles.queueCopy}>
-                        <ThemedText type="label" numberOfLines={queueLines}>
-                          {item.title || item.uri}
-                        </ThemedText>
-                        <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={queueLines}>
-                          {item.artist || 'Unknown artist'}
-                        </ThemedText>
-                      </View>
-                    </PressableScale>
-                    <IconButton
-                      icon={AltArrowUpIcon}
-                      accessibilityLabel={`Move ${item.title || item.uri} up`}
-                      iconSize={IconSize.smallAction}
-                      variant="plain"
-                      disabled={index === 0}
-                      onPress={() => moveQueueItem(index, index - 1)}
-                    />
-                    <IconButton
-                      icon={AltArrowDownIcon}
-                      accessibilityLabel={`Move ${item.title || item.uri} down`}
-                      iconSize={IconSize.smallAction}
-                      variant="plain"
-                      disabled={index === queue.length - 1}
-                      onPress={() => moveQueueItem(index, index + 1)}
-                    />
-                    <IconButton
-                      icon={TrashBin2Icon}
-                      accessibilityLabel={`Remove ${item.title || item.uri} from queue`}
-                      iconSize={IconSize.smallAction}
-                      variant="plain"
-                      onPress={() => removeFromQueue(index)}
-                    />
-                  </View>
-                ))
-              )}
             </View>
-          ) : null}
 
-          {Platform.OS === 'web' ? (
-            <ThemedText type="footnote" themeColor="textSecondary" selectable>
-              Shortcuts — Space/K play · ←/→ seek 10s · J/L seek · N/B tracks · 9/0 volume · M mute
-              · S speed · Esc close
-            </ThemedText>
-          ) : null}
+            <PlayerScrubber />
+            {isBuffering ? (
+              <ThemedText
+                type="caption"
+                themeColor="textSecondary"
+                accessibilityLiveRegion="polite"
+                style={styles.bufferingLabel}>
+                Buffering…
+              </ThemedText>
+            ) : null}
 
-          <View style={{ height: Spacing.sm }} />
+            {playbackError ? (
+              <View
+                style={[
+                  styles.errorCard,
+                  { backgroundColor: withAlpha(playerTheme.backgroundElement, 0.92), borderColor: playerTheme.border },
+                ]}>
+                <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorCopy}>
+                  <ThemedText type="label">Playback issue</ThemedText>
+                  <ThemedText type="bodySmall" themeColor="textSecondary">
+                    {playbackError}
+                  </ThemedText>
+                </View>
+                <AppButton label="Dismiss" variant="secondary" onPress={clearPlaybackError} />
+                <AppButton
+                  label="Try again"
+                  onPress={() => {
+                    clearPlaybackError();
+                    if (track) usePlayerStore.getState().play(track);
+                  }}
+                />
+              </View>
+            ) : null}
+
+            <View style={styles.transport}>
+              <IconButton
+                icon={ShuffleIcon}
+                accessibilityLabel="Shuffle"
+                iconSize={22}
+                active={shuffleMode === 'on'}
+                onPress={toggleShuffle}
+              />
+              <IconButton
+                icon={SkipPreviousIcon}
+                accessibilityLabel="Previous track"
+                size={54}
+                iconSize={IconSize.xl}
+                onPress={previous}
+              />
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+                accessibilityState={{ busy: isBuffering }}
+                onPress={togglePlay}
+                style={styles.playButton}>
+                <LinearGradient
+                  colors={[playerTheme.gradientPrimaryStart, playerTheme.gradientPrimaryEnd]}
+                  start={{ x: 0, y: 0.25 }}
+                  end={{ x: 1, y: 0.75 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <ThemedIcon
+                  icon={isPlaying ? PauseIcon : PlayIcon}
+                  size={30}
+                  color="#FFFFFF"
+                  fill="#FFFFFF"
+                />
+              </PressableScale>
+              <IconButton
+                icon={SkipNextIcon}
+                accessibilityLabel="Next track"
+                size={54}
+                iconSize={IconSize.xl}
+                onPress={next}
+              />
+              <IconButton
+                icon={RepeatModeIcon}
+                accessibilityLabel={
+                  repeatMode === 'one'
+                    ? 'Repeat one'
+                    : repeatMode === 'all'
+                      ? 'Repeat all'
+                      : 'Repeat off'
+                }
+                iconSize={22}
+                active={repeatMode !== 'off'}
+                onPress={toggleRepeat}
+              />
+            </View>
+
+            <View style={styles.settingRow}>
+              <SegmentedControl
+                accessibilityLabel="Playback speed"
+                options={PLAYBACK_SPEEDS.map((value) => ({ value, label: `${value}×` }))}
+                value={speed}
+                onValueChange={setSpeed}
+                style={styles.speedControl}
+                segmentStyle={styles.speedSegment}
+              />
+            </View>
+
+            <View style={styles.settingRow}>
+              <IconButton
+                icon={isMuted || volume === 0 ? VolumeCrossIcon : VolumeLoudIcon}
+                accessibilityLabel={isMuted ? 'Unmute' : 'Mute'}
+                size={44}
+                iconSize={IconSize.action}
+                onPress={toggleMute}
+              />
+              <VolumeSlider volume={volume} muted={isMuted} onVolumeChange={setVolume} />
+              <ThemedText type="numeric" themeColor="textSecondary" style={styles.volumeValue}>
+                {isMuted ? 'Muted' : `${Math.round(volume * 100)}%`}
+              </ThemedText>
+            </View>
+
+            {Platform.OS === 'web' ? (
+              <ThemedText type="footnote" themeColor="textSecondary" selectable>
+                Shortcuts — Space/K play · ←/→ seek 10s · J/L seek · N/B tracks · 9/0 volume · M mute
+                · S speed · Esc close
+              </ThemedText>
+            ) : null}
+          </View>
         </ScrollView>
       </ScreenBackground>
+
+      <BottomSheetModal
+        ref={queueSheetRef}
+        snapPoints={['60%']}
+        index={0}
+        enableDynamicSizing={false}
+        enablePanDownToClose
+        onDismiss={() => setShowQueue(false)}
+        backgroundStyle={{
+          backgroundColor: theme.surfaceSheet,
+          borderTopLeftRadius: Radius.sheet,
+          borderTopRightRadius: Radius.sheet,
+        }}
+        handleComponent={() => (
+          <View style={styles.sheetHandleTrack}>
+            <View style={[styles.sheetHandle, { backgroundColor: withAlpha(theme.text, 0.35) }]} />
+          </View>
+        )}
+        backdropComponent={(props: BottomSheetBackdropProps) => (
+          <BottomSheetBackdrop
+            {...props}
+            appearsOnIndex={0}
+            disappearsOnIndex={-1}
+            opacity={0.55}
+            pressBehavior="close"
+          />
+        )}>
+        <View style={styles.queueSheetHeader}>
+          <ThemedIcon icon={PlaylistIcon} size={18} color="tint" />
+          <ThemedText type="heading">Queue ({queue.length})</ThemedText>
+        </View>
+        <BottomSheetFlatList
+          data={queue}
+          keyExtractor={(item: Track, index: number) => `${item.id}-${index}`}
+          renderItem={({ item, index }: { item: Track; index: number }) => (
+            <QueueRow
+              item={item}
+              index={index}
+              queueLength={queue.length}
+              active={index === queueIndex}
+              queueLines={queueLines}
+              showArtwork={showArtwork}
+              theme={playerTheme}
+              onPlay={() => playAt(index)}
+              onMoveUp={() => moveQueueItem(index, index - 1)}
+              onMoveDown={() => moveQueueItem(index, index + 1)}
+              onRemove={() => removeFromQueue(index)}
+            />
+          )}
+          contentContainerStyle={styles.queueListContent}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <ThemedText type="bodySmall" themeColor="textSecondary" style={styles.queueEmpty}>
+              The queue is empty. Add tracks from any library list.
+            </ThemedText>
+          }
+        />
+      </BottomSheetModal>
+
       <TrackSheetHost owner="player" />
     </ThemeOverrideProvider>
+  );
+}
+
+/** One queue row, rendered by the player's queue sheet. */
+function QueueRow({
+  item,
+  index,
+  queueLength,
+  active,
+  queueLines,
+  showArtwork,
+  theme,
+  onPlay,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+}: {
+  item: Track;
+  index: number;
+  queueLength: number;
+  active: boolean;
+  queueLines: number;
+  showArtwork: boolean;
+  theme: ReturnType<typeof useTheme>;
+  onPlay: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <View
+      style={[
+        styles.queueRow,
+        active && { backgroundColor: theme.backgroundSelected },
+      ]}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`Play ${item.title}${active ? ', now playing' : ''}`}
+        accessibilityState={{ selected: active }}
+        accessibilityActions={[{ name: 'moveUp' }, { name: 'moveDown' }, { name: 'remove' }]}
+        onAccessibilityAction={(event) => {
+          switch (event.nativeEvent.actionName) {
+            case 'moveUp':
+              onMoveUp();
+              break;
+            case 'moveDown':
+              onMoveDown();
+              break;
+            case 'remove':
+              onRemove();
+              break;
+          }
+        }}
+        onPress={onPlay}
+        style={styles.queueInfo}>
+        <MediaArtwork uri={showArtwork ? item.artworkUri : null} size={40} radius={10} />
+        <View style={styles.queueCopy}>
+          <ThemedText type="label" numberOfLines={queueLines}>
+            {item.title || item.uri}
+          </ThemedText>
+          <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={queueLines}>
+            {item.artist || 'Unknown artist'}
+          </ThemedText>
+        </View>
+      </PressableScale>
+      <IconButton
+        icon={AltArrowUpIcon}
+        accessibilityLabel={`Move ${item.title || item.uri} up`}
+        iconSize={IconSize.smallAction}
+        variant="plain"
+        disabled={index === 0}
+        onPress={onMoveUp}
+      />
+      <IconButton
+        icon={AltArrowDownIcon}
+        accessibilityLabel={`Move ${item.title || item.uri} down`}
+        iconSize={IconSize.smallAction}
+        variant="plain"
+        disabled={index === queueLength - 1}
+        onPress={onMoveDown}
+      />
+      <IconButton
+        icon={TrashBin2Icon}
+        accessibilityLabel={`Remove ${item.title || item.uri} from queue`}
+        iconSize={IconSize.smallAction}
+        variant="plain"
+        onPress={onRemove}
+      />
+    </View>
   );
 }
 
@@ -501,6 +519,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.base,
+  },
+  headerContent: {
     gap: Spacing.base,
   },
   empty: {
@@ -580,46 +600,34 @@ const styles = StyleSheet.create({
   centeredText: {
     textAlign: 'center',
   },
-  upNext: {
-    gap: Spacing.sm,
-    padding: Spacing.sm,
-    borderRadius: Radius.xl,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-  },
-  upNextHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  upNextChevron: {
-    marginLeft: 'auto',
-  },
-  upNextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  upNextCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: Spacing.half,
-  },
   bufferingLabel: {
     textAlign: 'center',
     marginTop: -Spacing.sm,
   },
-  queue: {
-    gap: Spacing.sm,
-    padding: Spacing.sm,
-    borderRadius: Radius.xl,
-    borderCurve: 'continuous',
-    borderWidth: 1,
+  sheetHandleTrack: {
+    alignItems: 'center',
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs,
   },
-  queueHeader: {
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+  },
+  queueSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.sm,
+  },
+  queueListContent: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.four,
+  },
+  queueEmpty: {
+    paddingVertical: Spacing.lg,
   },
   queueRow: {
     flexDirection: 'row',
@@ -627,6 +635,7 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
     borderRadius: Radius.lg,
     borderCurve: 'continuous',
+    marginBottom: Spacing.sm,
   },
   queueInfo: {
     flex: 1,

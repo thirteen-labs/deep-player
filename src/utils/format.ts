@@ -20,25 +20,36 @@ export function msDuration(ms: number | null | undefined): number {
 
 const pad2 = (value: number): string => value.toString().padStart(2, '0');
 
-/** Formats seconds as h:mm:ss. Player positions are already in seconds. */
+/**
+ * Shared clock rendering: `m:ss` under an hour, `h:mm:ss` at an hour or more,
+ * `d:hh:mm:ss` at a day or more. Zero hours/days are never shown, so a
+ * minutes-long song or video reads `3:45`, not `0:03:45`.
+ */
+function formatClock(totalSeconds: number): string {
+  const total = Math.floor(Math.max(0, totalSeconds || 0));
+  const days = Math.floor(total / 86400);
+  const rest = total % 86400;
+  const hours = Math.floor(rest / 3600);
+  const minutes = Math.floor(rest / 60) % 60;
+  const seconds = total % 60;
+  if (days > 0) return `${days}:${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
+  if (hours > 0) return `${hours}:${pad2(minutes)}:${pad2(seconds)}`;
+  return `${minutes}:${pad2(seconds)}`;
+}
+
+/** Formats seconds as m:ss (or h:mm:ss over an hour). Player positions are already in seconds. */
 export function formatTime(seconds: number): string {
-  const total = Math.floor(Math.max(0, seconds || 0));
-  return `${Math.floor(total / 3600)}:${pad2(Math.floor(total / 60) % 60)}:${pad2(total % 60)}`;
+  return formatClock(seconds || 0);
 }
 
 /**
- * Formats milliseconds as h:mm:ss, or d:hh:mm:ss at one day or more.
+ * Formats milliseconds as m:ss (h:mm:ss over an hour, d:hh:mm:ss over a day).
  * `formatTime` (seconds) is for player positions; `formatDurationMs` is the
  * single helper for stored durationMs values, badges and folder totals.
  */
 export function formatDurationMs(ms: number | null | undefined): string {
   if (!ms || ms <= 0) return '';
-  const total = Math.floor(ms / 1000);
-  const days = Math.floor(total / 86400);
-  const rest = total % 86400;
-  const h = Math.floor(rest / 3600);
-  const time = `${days > 0 ? pad2(h) : h}:${pad2(Math.floor(rest / 60) % 60)}:${pad2(rest % 60)}`;
-  return days > 0 ? `${days}:${time}` : time;
+  return formatClock(Math.floor(ms / 1000));
 }
 
 /** Formats a byte size as B / KB / MB / GB with one decimal place. */

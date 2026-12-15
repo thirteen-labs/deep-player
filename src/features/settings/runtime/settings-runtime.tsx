@@ -22,6 +22,7 @@ import { scanMedia } from '@/lib/library/scan';
 import { useFontSizeStore } from '@/stores/font-size-store';
 import { registerResumePrompt, usePlayerStore } from '@/stores/player-store';
 import { useSortStore } from '@/stores/sort-store';
+import { formatTime } from '@/utils/format';
 import { clampFinite } from '@/utils/number';
 
 import { registerClearVideoCache } from './settings-commands';
@@ -64,10 +65,7 @@ export function SettingsRuntime() {
     registerResumePrompt(
       async (track, seconds) =>
         new Promise<boolean>((resolve) => {
-          const total = Math.round(seconds);
-          const minutes = Math.floor(total / 60);
-          const remainder = total % 60;
-          const position = `${minutes}m ${remainder}s`;
+          const position = formatTime(seconds);
           Alert.alert(
             'Resume playback?',
             `Continue “${track.title}” from ${position}, or start over?`,

@@ -33,7 +33,7 @@ function countLabel(list: SmartList, count: number): string {
   return `${count} ${noun}`;
 }
 
-/** Folder total as d:hh:mm:ss, or "" when nothing has a duration. */
+/** Folder total as m:ss (h:mm:ss over an hour), or "" when nothing has a duration. */
 function totalDurationLabel(items: MediaItem[]): string {
   const totalMs = items.reduce((sum, item) => sum + Math.max(0, item.durationMs), 0);
   if (totalMs <= 0) return '';

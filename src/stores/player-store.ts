@@ -301,7 +301,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   isMuted: false,
   speed: 1,
   repeatMode: 'off',
-  shuffleMode: 'off',
+  // New queues start randomized; the player shuffle toggle can turn this off.
+  shuffleMode: 'on',
   sleepTimer: null,
   preferences: { ...DEFAULT_PLAYBACK_PREFERENCES, notificationOptions: { ...DEFAULT_PLAYBACK_PREFERENCES.notificationOptions } },
   pendingResume: null,
