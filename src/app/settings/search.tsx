@@ -31,7 +31,10 @@ export default function SettingsSearchScreen() {
 
   const results = useMemo(() => searchSettings(query), [query]);
 
-  const openResult = (route: string, id: string, title: string) => {
+  // Search opens the setting's own page and highlights the row there. The
+  // landing page no longer renders controls inline, so a focus param on it
+  // would have nothing to highlight.
+  const openResult = (id: string, title: string, route: string) => {
     addRecentSearch(title);
     setRecent(getRecentSearches());
     router.push(`${route}?focus=${encodeURIComponent(id)}` as never);
@@ -84,7 +87,7 @@ export default function SettingsSearchScreen() {
                 key={entry.id}
                 entry={entry}
                 valueLabel={formatSettingValue(entry.id, getSettingById(settings, entry.id))}
-                onPress={() => openResult(entry.route, entry.id, entry.title)}
+                onPress={() => openResult(entry.id, entry.title, entry.route)}
               />
             ))}
           </SettingsSection>

@@ -22,6 +22,7 @@ export { SettingsPreview } from './SettingsPreview';
 export { SettingsResetAction } from './SettingsResetAction';
 export { SettingsResetDialog } from './SettingsResetDialog';
 export { SimpleSettingsScreen } from './SimpleSettingsScreen';
+export { UnifiedSettingsScreen } from './UnifiedSettingsScreen';
 export { SettingsSearchBar } from './SettingsSearchBar';
 export { SettingsSearchResult } from './SettingsSearchResult';
 export { SettingsSection } from './SettingsSection';
