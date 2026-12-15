@@ -28,8 +28,6 @@ import { ThemedIcon } from './themed-icon';
 export function NowPlayingCard() {
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
-  const currentTime = usePlayerStore((s) => s.currentTime);
-  const duration = usePlayerStore((s) => s.duration);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const next = usePlayerStore((s) => s.next);
   const theme = useTheme();
@@ -38,8 +36,6 @@ export function NowPlayingCard() {
   const cardTheme = artworkPalette ?? theme;
 
   if (!track) return null;
-
-  const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
 
   return (
     <ThemeOverrideProvider theme={cardTheme}>
@@ -83,26 +79,40 @@ export function NowPlayingCard() {
             onPress={next}
           />
         </View>
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Playback progress"
-          accessibilityValue={{
-            min: 0,
-            max: Math.round(duration),
-            now: Math.round(currentTime),
-            text: `${formatTime(currentTime)} of ${formatTime(duration)}`,
-          }}
-          style={[styles.progressTrack, { backgroundColor: cardTheme.backgroundSelected }]}>
-          <View
-            style={[
-              styles.progressFill,
-              { width: `${progress * 100}%`, backgroundColor: cardTheme.tint },
-            ]}
-          />
-        </View>
+        <NowPlayingProgress
+          trackColor={cardTheme.backgroundSelected}
+          fillColor={cardTheme.tint}
+        />
       </GlassView>
     </ThemeOverrideProvider>
+  );
+}
+
+/**
+ * Playback progress bar. It owns the currentTime/duration subscriptions so the
+ * 4-per-second ticks re-render this bar only, not the whole card.
+ */
+function NowPlayingProgress({ trackColor, fillColor }: { trackColor: string; fillColor: string }) {
+  const currentTime = usePlayerStore((s) => s.currentTime);
+  const duration = usePlayerStore((s) => s.duration);
+  const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Playback progress"
+      accessibilityValue={{
+        min: 0,
+        max: Math.round(duration),
+        now: Math.round(currentTime),
+        text: `${formatTime(currentTime)} of ${formatTime(duration)}`,
+      }}
+      style={[styles.progressTrack, { backgroundColor: trackColor }]}>
+      <View
+        style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: fillColor }]}
+      />
+    </View>
   );
 }
 

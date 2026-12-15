@@ -2,7 +2,7 @@ import { FlashList } from '@shopify/flash-list';
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { PlayIcon } from '@solar-icons/react-native/linear/play';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
-import { memo, useCallback } from 'react';
+import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -22,6 +22,11 @@ type VideoListProps = {
   onFavorite?: (track: Track) => void;
   /** Override the global Appearance layout with a per-list preference. */
   layout?: 'grid' | 'list';
+  /**
+   * Renders plain rows instead of a FlashList. Use this inside an outer
+   * ScrollView, where a nested virtualized list cannot virtualize.
+   */
+  embedded?: boolean;
 };
 
 /**
@@ -29,41 +34,60 @@ type VideoListProps = {
  * the cinematic 16:9 VideoCard (new-design.md §8.3); list mode keeps compact
  * rows with play and favorite actions.
  */
-export function VideoList({ videos, positions, onPress, onFavorite, layout }: VideoListProps) {
+export function VideoList({
+  videos,
+  positions,
+  onPress,
+  onFavorite,
+  layout,
+  embedded = false,
+}: VideoListProps) {
   const globalLayout = useLayoutStore((s) => s.listLayout);
   const isGrid = (layout ?? globalLayout) === 'grid';
   const columns = useAdaptiveColumns(2);
 
-  // Stable renderers keep row identity while the parent re-renders.
-  const renderGridItem = useCallback(
-    ({ item }: { item: Track }) => (
-      <View style={styles.gridItem}>
-        <VideoCard
-          title={item.title || item.uri}
-          thumbnailUri={item.artworkUri}
-          durationLabel={formatDurationMs(item.durationMs) || undefined}
-          metaLabel={videoSubtitle(item, positions[item.id] ?? 0, [], false)}
-          showPlayIndicator={(positions[item.id] ?? 0) > 0}
-          favorite={item.favorite}
-          onFavorite={onFavorite ? () => onFavorite(item) : undefined}
-          onPress={() => onPress(item)}
-        />
-      </View>
-    ),
-    [onFavorite, onPress, positions],
+  const renderGridCard = (item: Track) => (
+    <VideoCard
+      title={item.title || item.uri}
+      thumbnailUri={item.artworkUri}
+      durationLabel={formatDurationMs(item.durationMs) || undefined}
+      metaLabel={videoSubtitle(item, positions[item.id] ?? 0, [], false)}
+      showPlayIndicator={(positions[item.id] ?? 0) > 0}
+      favorite={item.favorite}
+      onFavorite={onFavorite ? () => onFavorite(item) : undefined}
+      onPress={() => onPress(item)}
+    />
   );
 
-  const renderListItem = useCallback(
-    ({ item }: { item: Track }) => (
-      <VideoRow
-        track={item}
-        position={positions[item.id] ?? 0}
-        onPress={() => onPress(item)}
-        onFavorite={onFavorite ? () => onFavorite(item) : undefined}
-      />
-    ),
-    [onFavorite, onPress, positions],
+  const renderListRow = (item: Track) => (
+    <VideoRow
+      track={item}
+      position={positions[item.id] ?? 0}
+      onPress={() => onPress(item)}
+      onFavorite={onFavorite ? () => onFavorite(item) : undefined}
+    />
   );
+
+  if (embedded) {
+    if (isGrid) {
+      return (
+        <View style={styles.gridRow}>
+          {videos.map((item) => (
+            <View key={item.id} style={[styles.gridItem, { width: `${100 / columns}%` }]}>
+              {renderGridCard(item)}
+            </View>
+          ))}
+        </View>
+      );
+    }
+    return (
+      <View>
+        {videos.map((item) => (
+          <View key={item.id}>{renderListRow(item)}</View>
+        ))}
+      </View>
+    );
+  }
 
   if (isGrid) {
     return (
@@ -72,13 +96,17 @@ export function VideoList({ videos, positions, onPress, onFavorite, layout }: Vi
         keyExtractor={(item) => item.id}
         numColumns={columns}
         contentContainerStyle={styles.gridContent}
-        renderItem={renderGridItem}
+        renderItem={({ item }) => <View style={styles.gridItem}>{renderGridCard(item)}</View>}
       />
     );
   }
 
   return (
-    <FlashList data={videos} keyExtractor={(item) => item.id} renderItem={renderListItem} />
+    <FlashList
+      data={videos}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => renderListRow(item)}
+    />
   );
 }
 
@@ -137,6 +165,10 @@ const VideoRow = memo(function VideoRow({
 });
 
 const styles = StyleSheet.create({
+  gridRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
   gridContent: {
     paddingHorizontal: Spacing.one,
     paddingBottom: Spacing.two,

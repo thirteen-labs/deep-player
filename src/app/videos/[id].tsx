@@ -184,8 +184,12 @@ export default function VideoPlayerScreen() {
   }, {
     seekBackwardIncrement: videoSettings.doubleTapSeek,
     seekForwardIncrement: videoSettings.doubleTapSeek,
-    videoChangeFrameRateStrategy:
-      videoSettings.frameRateMode === 'original' ? 'off' : 'onlyIfSeamless',
+    // Android only. Omitted until expo-video contains the fix for
+    // https://github.com/expo/expo/pull/52545: the option is applied to the
+    // player after build() on the JS thread, which throws a wrong-thread error
+    // and stops every video from opening. Without it ExoPlayer keeps its
+    // default 'onlyIfSeamless' behaviour. Settings > frameRateMode 'original'
+    // has no effect until expo-video 58 includes that fix.
   });
 
   // Native player properties are mutable; keep them in sync with live settings.

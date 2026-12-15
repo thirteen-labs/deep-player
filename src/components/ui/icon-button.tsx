@@ -40,7 +40,9 @@ export function IconButton({
 }: IconButtonProps) {
   const theme = useTheme();
   const largeControls = useLargeControls();
-  const effectiveSize = Math.max(size, 44, largeControls ? 56 : 0);
+  // Respect an explicit smaller size (e.g. compact top-bar actions); the large
+  // controls accessibility setting still raises the minimum to 56.
+  const effectiveSize = largeControls ? Math.max(size, 56) : size;
   const background =
     variant === 'primary'
       ? theme.tint

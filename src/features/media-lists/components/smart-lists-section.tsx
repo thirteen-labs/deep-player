@@ -4,7 +4,6 @@ import { AltArrowUpIcon } from '@solar-icons/react-native/linear/alt-arrow-up';
 import { EyeIcon } from '@solar-icons/react-native/linear/eye';
 import { PenIcon } from '@solar-icons/react-native/linear/pen';
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
-import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
@@ -152,12 +151,9 @@ export function SmartListsSection() {
         />
       ) : (
         <>
-          <FlashList
-            style={styles.list}
-            data={visibleLists}
-            keyExtractor={(list) => list.id}
-            renderItem={({ item }) => (
-              <View style={styles.listItem}>
+          <View>
+            {visibleLists.map((item) => (
+              <View key={item.id} style={styles.listItem}>
                 <SmartListCard
                   list={item}
                   items={evaluated.get(item.id) ?? []}
@@ -167,9 +163,8 @@ export function SmartListsSection() {
                   onMorePress={() => openActions(item)}
                 />
               </View>
-            )}
-            extraData={{ hiddenIds, pinnedIds }}
-          />
+            ))}
+          </View>
           <View style={styles.footer}>
             <AppButton
               label="New list"
@@ -261,10 +256,6 @@ const styles = {
   skeletonList: {
     paddingVertical: Spacing.one,
     gap: Spacing.one,
-  },
-  list: {
-    minHeight: 240,
-    flexGrow: 0,
   },
   listItem: {
     width: '100%',

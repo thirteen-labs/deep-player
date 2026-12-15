@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 import {
   THEME_CONFIG,
@@ -51,28 +52,59 @@ function withAccent(theme: ThemePalette, accentColor: unknown): ThemePalette {
   return { ...theme, primary: accentColor, secondary: accentColor, accent: accentColor, tint: accentColor };
 }
 
+// The resolved palette is shared by every themed component. Caching it by its
+// inputs keeps the object identity stable across renders, so memoized rows do
+// not re-render just because `useTheme()` returned a fresh copy.
+const themeCache = new Map<string, ThemePalette>();
+
+function resolveTheme(
+  preference: ThemePreference,
+  mode: SettingMode | undefined,
+  accentColor: unknown,
+  highContrast: boolean,
+): ThemePalette {
+  const name = resolveThemeName(preference, mode);
+  const accentKey = isHexColor(accentColor) ? accentColor : '';
+  const key = `${name}|${accentKey}|${highContrast ? 'hc' : ''}`;
+  const cached = themeCache.get(key);
+  if (cached) return cached;
+  const base = withAccent(Themes[name], accentColor);
+  const resolved = highContrast ? withHighContrast(base) : base;
+  themeCache.set(key, resolved);
+  return resolved;
+}
+
 export function useResolvedTheme(): {
   theme: ThemePalette;
   preference: ThemePreference;
   setPreference: (p: ThemePreference) => void;
   hydrated: boolean;
 } {
-  const legacyPreference = useThemeStore((s) => s.preference);
-  const legacyHydrated = useThemeStore((s) => s.hydrated);
-  const settingsHydrated = useSettingsStore((s) => s.hydrated);
-  const settingsThemeId = useSettingsStore((s) => s.settings.appearance.themeId);
-  const settingsMode = useSettingsStore((s) => s.settings.appearance.mode);
-  const accentColor = useSettingsStore((s) => s.settings.appearance.accentColor);
-  const highContrast = useSettingsStore((s) => s.settings.accessibility.highContrast);
+  // One shallow-compared subscription per store instead of one per field.
+  const legacy = useThemeStore(
+    useShallow((s) => ({ preference: s.preference, hydrated: s.hydrated })),
+  );
+  const appearance = useSettingsStore(
+    useShallow((s) => ({
+      hydrated: s.hydrated,
+      themeId: s.settings.appearance.themeId,
+      mode: s.settings.appearance.mode,
+      accentColor: s.settings.appearance.accentColor,
+      highContrast: s.settings.accessibility.highContrast,
+    })),
+  );
   const setLegacyPreference = useThemeStore((s) => s.setPreference);
   const setSetting = useSettingsStore((s) => s.setSetting);
 
-  const preference = settingsHydrated && isThemePreference(settingsThemeId) ? settingsThemeId : legacyPreference;
+  const preference =
+    appearance.hydrated && isThemePreference(appearance.themeId)
+      ? appearance.themeId
+      : legacy.preference;
 
-  const theme = useMemo(() => {
-    const base = withAccent(Themes[resolveThemeName(preference, settingsMode)], accentColor);
-    return highContrast ? withHighContrast(base) : base;
-  }, [accentColor, highContrast, preference, settingsMode]);
+  const theme = useMemo(
+    () => resolveTheme(preference, appearance.mode, appearance.accentColor, appearance.highContrast),
+    [appearance.accentColor, appearance.highContrast, appearance.mode, preference],
+  );
 
   /** Update both stores so every consumer (and SQLite persistence) sees the change. */
   const setPreference = useCallback(
@@ -89,7 +121,7 @@ export function useResolvedTheme(): {
     theme,
     preference,
     setPreference,
-    hydrated: legacyHydrated && settingsHydrated,
+    hydrated: legacy.hydrated && appearance.hydrated,
   };
 }
 

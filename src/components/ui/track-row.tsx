@@ -1,6 +1,7 @@
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
+import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -38,7 +39,7 @@ type TrackRowProps = {
  * Library song row (new-design.md §7.4): 52dp artwork (10dp radius), title,
  * artist + duration metadata, favorite and more-actions buttons.
  */
-export function TrackRow({
+export const TrackRow = memo(function TrackRow({
   track,
   index,
   active = false,
@@ -124,7 +125,7 @@ export function TrackRow({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

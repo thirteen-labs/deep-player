@@ -6,7 +6,7 @@ import { FilterIcon } from '@solar-icons/react-native/linear/filter';
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
-import { memo, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { TrackRow } from '@/components/track-row';
@@ -22,6 +22,7 @@ import {
   SelectionBadge,
   SongRowSkeleton,
 } from '@/components/ui';
+import { useListActionsStore } from '@/stores/list-actions-store';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { IconSize, Radius } from '@/constants/typography';
@@ -38,7 +39,7 @@ import {
 } from '@/features/media-lists/components';
 import {
   useAdaptiveColumns,
-  useLibraryMediaContext,
+  useLibraryQueryContext,
   useMediaFilter,
   useMediaLayout,
   useMediaListState,
@@ -69,6 +70,8 @@ type TrackBrowserProps = {
   onQueryChange?: (value: string) => void;
   /** Filters enforced by the enclosing list (for example Favorites). */
   lockedFilter?: MediaFilter;
+  /** Register Select/Filter with the universal top bar instead of showing them in the card. */
+  showTopBarActions?: boolean;
 };
 
 /** Compact Music list backed by the shared media-list query engine. */
@@ -86,6 +89,7 @@ export function TrackBrowser({
   query: controlledQuery,
   onQueryChange: onControlledQueryChange,
   lockedFilter,
+  showTopBarActions = false,
 }: TrackBrowserProps) {
   const resolvedListKey = listKey ?? `music:${title.toLowerCase().replace(/\s+/g, '-')}`;
   const { sort } = useMediaSort(resolvedListKey, 'music');
@@ -93,7 +97,7 @@ export function TrackBrowser({
   const layout = controlledLayout ?? listLayout;
   const columns = useAdaptiveColumns(preference.columns);
   const { filter, setFilter, clearFilter } = useMediaFilter(resolvedListKey);
-  const context = useLibraryMediaContext();
+  const queryContext = useLibraryQueryContext();
   const theme = useTheme();
 
   const [localQuery, setLocalQuery] = useState('');
@@ -113,7 +117,7 @@ export function TrackBrowser({
     search: query,
     filter: effectiveFilter,
     sort,
-    context,
+    context: queryContext,
   });
 
   const selection = useMediaSelection(visibleTracks);
@@ -133,6 +137,8 @@ export function TrackBrowser({
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const setQueue = usePlayerStore((s) => s.setQueue);
   const activeTrackId = usePlayerStore((s) => s.track?.id);
+  const registerListActions = useListActionsStore((s) => s.register);
+  const unregisterListActions = useListActionsStore((s) => s.unregister);
   // A stable object stops FlashList from re-rendering every row on each parent render.
   const extraData = useMemo(
     () => ({
@@ -140,8 +146,9 @@ export function TrackBrowser({
       selectionMode: selection.selectionMode,
       activeTrackId,
       layout,
+      missingIds,
     }),
-    [selection.selectedIds, selection.selectionMode, activeTrackId, layout],
+    [selection.selectedIds, selection.selectionMode, activeTrackId, layout, missingIds],
   );
   const deleteTracks = useDbStore((s) => s.deleteTracks);
   const toggleFavorite = useDbStore((s) => s.toggleFavorite);
@@ -164,10 +171,38 @@ export function TrackBrowser({
     selection.clear();
   });
 
-  const openFilters = () => {
+  const openFilters = useCallback(() => {
     setSheetVersion((value) => value + 1);
     filterSheetRef.current?.present();
-  };
+  }, []);
+
+  // The universal top bar owns the Select and Filter buttons. This list
+  // registers its handlers so the top bar can drive them.
+  useEffect(() => {
+    if (!showTopBarActions) return;
+    registerListActions({
+      listKey: resolvedListKey,
+      mediaType: 'music',
+      selectionMode: selection.selectionMode,
+      filterActive,
+      onToggleSelection: selection.selectionMode
+        ? selection.clear
+        : () => selection.enterSelection(),
+      onOpenFilters: openFilters,
+    });
+  }, [
+    filterActive,
+    openFilters,
+    registerListActions,
+    resolvedListKey,
+    selection,
+    showTopBarActions,
+  ]);
+
+  useEffect(() => {
+    if (!showTopBarActions) return;
+    return () => unregisterListActions(resolvedListKey);
+  }, [resolvedListKey, showTopBarActions, unregisterListActions]);
 
   return (
     <SectionCard
@@ -178,30 +213,32 @@ export function TrackBrowser({
       padding={Spacing.lg}
       gap={Spacing.half}
       action={
-        <View style={styles.headerActions}>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={filterActive ? 'Edit filters' : 'Filter this list'}
-            accessibilityState={{ selected: filterActive }}
-            onPress={openFilters}
-            style={[
-              styles.filterButton,
-              {
-                backgroundColor: filterActive ? theme.backgroundSelected : theme.backgroundElement,
-              },
-            ]}>
-            <ThemedText type="label" themeColor={filterActive ? 'tint' : 'textSecondary'}>
-              Filter
-            </ThemedText>
-          </PressableScale>
-          <AppButton
-            label={selection.selectionMode ? 'Cancel' : 'Select'}
-            icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
-            variant="ghost"
-            size="small"
-            onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
-          />
-        </View>
+        showTopBarActions ? undefined : (
+          <View style={styles.headerActions}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={filterActive ? 'Edit filters' : 'Filter this list'}
+              accessibilityState={{ selected: filterActive }}
+              onPress={openFilters}
+              style={[
+                styles.filterButton,
+                {
+                  backgroundColor: filterActive ? theme.backgroundSelected : theme.backgroundElement,
+                },
+              ]}>
+              <ThemedText type="label" themeColor={filterActive ? 'tint' : 'textSecondary'}>
+                Filter
+              </ThemedText>
+            </PressableScale>
+            <AppButton
+              label={selection.selectionMode ? 'Cancel' : 'Select'}
+              icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
+              variant="ghost"
+              size="small"
+              onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
+            />
+          </View>
+        )
       }>
       {showSearch ? (
         <MediaListToolbar

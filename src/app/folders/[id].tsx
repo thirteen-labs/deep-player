@@ -94,6 +94,7 @@ export default function FolderDetailScreen() {
             videos={sortedContents}
             positions={positions}
             layout={layout}
+            embedded
             onPress={(track) => router.push(`/videos/${encodeURIComponent(track.id)}`)}
           />
         </SectionCard>

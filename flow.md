@@ -163,7 +163,10 @@ actionable retry state instead of spinning forever.
 - **Manual:** settings music/video screens via `useLibraryScan` —
   `await scanMedia(kind)` then `await load()`, with success/failure alerts.
   Its `refresh()` only reloads from SQLite.
-- **From the Videos tab:** `scanMedia('video')` when the library looks empty.
+- **From the Music and Videos tabs:** `scanMedia('music')` and
+  `scanMedia('video')` once on first mount when `folders.autoScan` is on.
+  The scan throttle is stored per media kind, so the first scan of one kind
+  does not suppress the first scan of the other.
 
 All scans funnel through one module-level `scanQueue`, so only one scan ever
 runs at a time across the app (concurrent scans used to destabilize the DB),

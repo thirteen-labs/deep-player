@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
+import { useMemo, useState } from 'react';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
@@ -17,11 +17,15 @@ export function VolumeSlider({ volume, muted = false, onVolumeChange }: VolumeSl
   const [width, setWidth] = useState(0);
   const level = Math.min(1, Math.max(0, muted ? 0 : volume));
 
-  const tap = useTapGesture({
-    onFinalize: ({ x }) => {
-      if (width > 0) onVolumeChange(Math.max(0, Math.min(1, x / width)));
-    },
-  });
+  const tap = useMemo(
+    () =>
+      Gesture.Tap()
+        .runOnJS(true)
+        .onEnd(({ x }) => {
+          if (width > 0) onVolumeChange(Math.max(0, Math.min(1, x / width)));
+        }),
+    [onVolumeChange, width],
+  );
 
   const nudge = (delta: number) => {
     onVolumeChange(Math.max(0, Math.min(1, level + delta)));

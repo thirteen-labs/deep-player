@@ -44,6 +44,7 @@ export default function SmartListScreen() {
   return (
     <Screen
       fullWidth
+      scrollable={false}
       header={
         <TopBar
           title={list?.name ?? 'Smart list'}

@@ -27,8 +27,8 @@ export function ListLayoutButton({ layout, onToggle }: ListLayoutButtonProps) {
     <IconButton
       icon={isGrid ? ListIcon : Grid2x2Icon}
       accessibilityLabel={isGrid ? 'Show list' : 'Show grid'}
-      size={44}
-      iconSize={IconSize.action}
+      size={36}
+      iconSize={IconSize.smallAction}
       onPress={onToggle ?? (() => setListLayout(isGrid ? 'flex' : 'grid'))}
     />
   );

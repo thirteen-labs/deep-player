@@ -41,13 +41,64 @@ type CollectionListProps = {
   columns?: number;
   /** Per-list layout from the top-bar switch. Falls back to the shared setting. */
   layout?: 'grid' | 'list';
+  /**
+   * Renders plain rows instead of a FlashList. Use this inside an outer
+   * ScrollView, where a nested virtualized list cannot virtualize.
+   */
+  embedded?: boolean;
 };
 
+function renderCollectionItem(item: CollectionItem, isGrid: boolean) {
+  return isGrid ? (
+    <CollectionTile item={item} />
+  ) : (
+    <InfoRow
+      label={item.label}
+      subtitle={item.subtitle}
+      value={item.value}
+      valueColor="textSecondary"
+      icon={item.artworkUri ? undefined : item.icon}
+      leading={
+        item.artworkUri ? (
+          <MediaArtwork
+            uri={item.artworkUri}
+            size={44}
+            radius={10}
+            fallbackIcon={item.icon ?? MusicNoteIcon}
+          />
+        ) : undefined
+      }
+      onPress={item.onPress}
+    />
+  );
+}
+
 /** Library collection list that follows the Appearance → List layout setting. */
-export function CollectionList({ items, columns, layout }: CollectionListProps) {
+export function CollectionList({ items, columns, layout, embedded = false }: CollectionListProps) {
   const preferredLayout = useLayoutStore((s) => s.listLayout);
   const isGrid = columns != null || (layout ?? preferredLayout) === 'grid';
   const columnCount = columns ?? (isGrid ? 2 : 1);
+
+  if (embedded) {
+    if (!isGrid) {
+      return (
+        <View>
+          {items.map((item) => (
+            <View key={item.key}>{renderCollectionItem(item, false)}</View>
+          ))}
+        </View>
+      );
+    }
+    return (
+      <View style={styles.gridRow}>
+        {items.map((item) => (
+          <View key={item.key} style={[styles.gridCell, { width: `${100 / columnCount}%` }]}>
+            {renderCollectionItem(item, true)}
+          </View>
+        ))}
+      </View>
+    );
+  }
 
   return (
     <FlashList
@@ -55,30 +106,7 @@ export function CollectionList({ items, columns, layout }: CollectionListProps) 
       data={items}
       keyExtractor={(item) => item.key}
       numColumns={columnCount}
-      renderItem={({ item }) =>
-        isGrid ? (
-          <CollectionTile item={item} />
-        ) : (
-          <InfoRow
-            label={item.label}
-            subtitle={item.subtitle}
-            value={item.value}
-            valueColor="textSecondary"
-            icon={item.artworkUri ? undefined : item.icon}
-            leading={
-              item.artworkUri ? (
-                <MediaArtwork
-                  uri={item.artworkUri}
-                  size={44}
-                  radius={10}
-                  fallbackIcon={item.icon ?? MusicNoteIcon}
-                />
-              ) : undefined
-            }
-            onPress={item.onPress}
-          />
-        )
-      }
+      renderItem={({ item }) => renderCollectionItem(item, isGrid)}
     />
   );
 }
@@ -143,6 +171,13 @@ export function CollectionTile({ item }: { item: CollectionItem }) {
 }
 
 const styles = StyleSheet.create({
+  gridRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  gridCell: {
+    minWidth: 0,
+  },
   press: {
     flex: 1,
     minWidth: 0,

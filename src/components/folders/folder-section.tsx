@@ -72,7 +72,9 @@ export function FolderSection({
   return (
     <SectionCard title={title} subtitle={subtitle} flush padding={Spacing.half} gap={Spacing.half}>
       {isLoading ? <LoadingState message={`Loading ${title.toLowerCase()}…`} /> : null}
-      {!isLoading && folders.length > 0 ? <CollectionList items={items} columns={columns} /> : null}
+      {!isLoading && folders.length > 0 ? (
+        <CollectionList items={items} columns={columns} embedded />
+      ) : null}
       {!isLoading && folders.length === 0 ? (
         <EmptyState message={emptyMessage} description={emptyDescription} />
       ) : null}

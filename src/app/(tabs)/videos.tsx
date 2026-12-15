@@ -112,6 +112,7 @@ export default function VideosScreen() {
         onRetry={retryScan}
         listKey="video:all"
         showSearch={false}
+        showTopBarActions
         scope={scope}
         query={query}
         onQueryChange={setQuery}

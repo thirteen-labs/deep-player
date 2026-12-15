@@ -46,6 +46,7 @@ export function VideoLibraryList({ title, videos, emptyMessage }: VideoLibraryLi
           <VideoList
             videos={videos}
             positions={positions}
+            embedded
             onPress={(track) => router.push(`/videos/${encodeURIComponent(track.id)}`)}
           />
         )}

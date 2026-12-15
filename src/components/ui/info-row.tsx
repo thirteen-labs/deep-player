@@ -45,7 +45,7 @@ export function InfoRow({
       <View style={styles.copy}>
         <View style={styles.labelLine}>
           {icon ? <ThemedIcon icon={icon} size={iconSize} color="textSecondary" /> : null}
-          <ThemedText type="body" numberOfLines={lines}>
+          <ThemedText type="body" numberOfLines={lines} style={styles.labelText}>
             {label}
           </ThemedText>
         </View>
@@ -113,6 +113,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+  },
+  labelText: {
+    // Long titles without spaces must truncate inside the row, not overflow
+    // under the value on the right.
+    flexShrink: 1,
   },
   value: {
     flexShrink: 0,

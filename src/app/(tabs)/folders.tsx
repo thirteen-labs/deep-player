@@ -103,6 +103,7 @@ export default function FoldersScreen() {
         <LibraryTopBar
           title="Folders"
           showLayoutToggle
+          showListActions={false}
           sort={<SortMenuButton accessibilityLabel="Smart lists" icon={StarsIcon} kind="smart" />}
         />
       }>

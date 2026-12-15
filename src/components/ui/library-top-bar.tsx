@@ -16,6 +16,8 @@ type LibraryTopBarProps = {
   onLayoutToggle?: () => void;
   /** Sort action shown at the end of the top row. */
   sort?: ReactNode;
+  /** Show the active list's Select and Filter buttons. Defaults to true. */
+  showListActions?: boolean;
   onSearchPress?: () => void;
   /** Optional second row, for example section tabs. */
   children?: ReactNode;
@@ -32,6 +34,7 @@ export function LibraryTopBar({
   layout,
   onLayoutToggle,
   sort,
+  showListActions = true,
   onSearchPress,
   children,
 }: LibraryTopBarProps) {
@@ -44,6 +47,7 @@ export function LibraryTopBar({
         layout={layout}
         onLayoutToggle={onLayoutToggle}
         sort={sort}
+        showListActions={showListActions}
         onSearchPress={onSearchPress}
       />
       {children ? <View style={styles.row}>{children}</View> : null}

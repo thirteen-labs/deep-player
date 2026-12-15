@@ -13,6 +13,7 @@ import { IconSize } from '@/constants/typography';
 
 import { AppLogo } from './app-logo';
 import { IconButton } from './icon-button';
+import { LibraryListActionButtons } from './list-action-buttons';
 import { ListLayoutButton } from './list-layout-button';
 import { SortMenuButton } from './sort-menu-button';
 
@@ -26,6 +27,8 @@ type TopBarProps = {
   onSearchPress?: () => void;
   /** Extra action rendered first, for example a sort trigger. */
   sort?: ReactNode;
+  /** Show the active list's Select and Filter buttons. */
+  showListActions?: boolean;
   /** Text style for the title. Defaults to the screen heading. */
   titleVariant?: 'heading' | 'title';
   /**
@@ -57,6 +60,7 @@ export function TopBar({
   showSearch = true,
   onSearchPress,
   sort,
+  showListActions = false,
   titleVariant = 'title',
   titleLayout = 'stacked',
   showNotifications = false,
@@ -78,8 +82,8 @@ export function TopBar({
           <IconButton
             icon={AltArrowLeftIcon}
             accessibilityLabel="Back"
-            size={44}
-            iconSize={IconSize.action}
+            size={36}
+            iconSize={IconSize.smallAction}
             onPress={() => router.back()}
           />
         ) : showLogo ? (
@@ -88,6 +92,7 @@ export function TopBar({
 
         <View style={styles.actions}>
           {sort}
+          {showListActions ? <LibraryListActionButtons /> : null}
           {showLayoutToggle ? <ListLayoutButton layout={layout} onToggle={onLayoutToggle} /> : null}
           {showUniversalSort ? (
             <SortMenuButton accessibilityLabel="Sort by" icon={SortIcon} kind="universal" />
@@ -99,8 +104,8 @@ export function TopBar({
             <IconButton
               icon={MagnifierIcon}
               accessibilityLabel="Search"
-              size={44}
-              iconSize={IconSize.action}
+              size={36}
+              iconSize={IconSize.smallAction}
               onPress={onSearchPress ?? (() => router.push('/search'))}
             />
           ) : null}
@@ -108,8 +113,8 @@ export function TopBar({
             <IconButton
               icon={BellIcon}
               accessibilityLabel="Notifications"
-              size={44}
-              iconSize={IconSize.action}
+              size={36}
+              iconSize={IconSize.smallAction}
               onPress={() => router.push('/user')}
             />
           ) : null}
@@ -137,7 +142,7 @@ const styles = StyleSheet.create({
   },
   bar: {
     width: '100%',
-    height: 56,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.base,
@@ -154,7 +159,7 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.xs,
     flexShrink: 0,
   },
 });

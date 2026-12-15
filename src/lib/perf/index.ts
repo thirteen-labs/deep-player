@@ -34,7 +34,11 @@ function record(name: string, ms: number | null, unit: PerfRecord['unit'] = 'ms'
   const value = ms === null ? null : Math.round(ms * 10) / 10;
   records.push({ name, ms: value, unit, at: Date.now() });
   if (records.length > MAX_RECORDS) records.splice(0, records.length - MAX_RECORDS);
-  console.log(value === null ? `[perf] ${name}: n/a` : `[perf] ${name}: ${value}${unit}`);
+  // Keep the ring in every build for the debug overlay, but only pay for the
+  // bridge log call in development.
+  if (__DEV__) {
+    console.log(value === null ? `[perf] ${name}: n/a` : `[perf] ${name}: ${value}${unit}`);
+  }
 }
 
 /** Records a named point in time. Marks are process-local, not persisted. */

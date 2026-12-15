@@ -1,3 +1,4 @@
+import { FlashList } from '@shopify/flash-list';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlbumIcon } from '@solar-icons/react-native/linear/album';
 import { AltArrowRightIcon } from '@solar-icons/react-native/linear/alt-arrow-right';
@@ -10,8 +11,8 @@ import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { UserRoundedIcon } from '@solar-icons/react-native/linear/user-rounded';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
-import { type PropsWithChildren, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TrackRow } from '@/components/track-row';
@@ -33,6 +34,8 @@ import { Spacing } from '@/constants/theme';
 import { useDebouncedValue } from '@/features/media-lists/hooks';
 import { getSystemSmartLists, videoSubtitle } from '@/features/media-lists/services';
 import { useMediaListStore } from '@/features/media-lists/store';
+import type { SmartList } from '@/features/media-lists/types';
+import type { AlbumRow, Folder, Playlist, Track } from '@/lib/db/schema';
 import { useDbStore } from '@/lib/db/store';
 import { perfTimedSync } from '@/lib/perf';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
@@ -52,6 +55,18 @@ const FILTERS: readonly CategoryPillOption<SearchFilter>[] = [
   { value: 'artists', label: 'Artists', icon: UserRoundedIcon },
   { value: 'albums', label: 'Albums', icon: AlbumIcon },
 ];
+
+/** One flat row in the virtualized results list. */
+type SearchRow =
+  | { kind: 'section'; key: string; title: string; icon: AppIcon; count: number }
+  | { kind: 'song'; key: string; track: Track }
+  | { kind: 'video'; key: string; track: Track }
+  | { kind: 'artist'; key: string; artist: string }
+  | { kind: 'album'; key: string; album: AlbumRow }
+  | { kind: 'playlist'; key: string; playlist: Playlist }
+  | { kind: 'folder'; key: string; folder: Folder }
+  | { kind: 'smart'; key: string; list: SmartList }
+  | { kind: 'note'; key: string };
 
 /** Universal search across songs, videos, artists, albums, playlists and folders. */
 export default function SearchScreen() {
@@ -137,6 +152,59 @@ export default function SearchScreen() {
     (shows.folders ? results.folders.length : 0) +
     (shows.smartLists ? results.smartLists.length : 0);
 
+  // Flat row list for the virtualized results, built once per result change.
+  const resultRows = useMemo<SearchRow[]>(() => {
+    if (!hasQuery || visibleCount === 0) return [];
+    const rows: SearchRow[] = [];
+    const section = (kind: string, title: string, icon: AppIcon, count: number) =>
+      rows.push({ kind: 'section', key: `section:${kind}`, title, icon, count });
+
+    if (shows.songs && results.songs.length > 0) {
+      section('songs', 'Songs', MusicNoteIcon, results.songs.length);
+      for (const track of results.songs) {
+        rows.push({ kind: 'song', key: `song:${track.id}`, track });
+      }
+    }
+    if (shows.videos && results.videos.length > 0) {
+      section('videos', 'Videos', VideoLibraryIcon, results.videos.length);
+      for (const track of results.videos) {
+        rows.push({ kind: 'video', key: `video:${track.id}`, track });
+      }
+    }
+    if (shows.artists && results.artists.length > 0) {
+      section('artists', 'Artists', UserRoundedIcon, results.artists.length);
+      for (const artist of results.artists) {
+        rows.push({ kind: 'artist', key: `artist:${artist}`, artist });
+      }
+    }
+    if (shows.albums && results.albums.length > 0) {
+      section('albums', 'Albums', AlbumIcon, results.albums.length);
+      for (const album of results.albums) {
+        rows.push({ kind: 'album', key: `album:${album.artist}/${album.title}`, album });
+      }
+    }
+    if (shows.playlists && results.playlists.length > 0) {
+      section('playlists', 'Playlists', PlaylistIcon, results.playlists.length);
+      for (const playlist of results.playlists) {
+        rows.push({ kind: 'playlist', key: `playlist:${playlist.id}`, playlist });
+      }
+    }
+    if (shows.folders && results.folders.length > 0) {
+      section('folders', 'Folders', FolderIcon, results.folders.length);
+      for (const folder of results.folders) {
+        rows.push({ kind: 'folder', key: `folder:${folder.id}`, folder });
+      }
+    }
+    if (shows.smartLists && results.smartLists.length > 0) {
+      section('smartLists', 'Smart Lists', StarsIcon, results.smartLists.length);
+      for (const list of results.smartLists) {
+        rows.push({ kind: 'smart', key: `smart:${list.id}`, list });
+      }
+    }
+    rows.push({ kind: 'note', key: 'note' });
+    return rows;
+  }, [hasQuery, results, shows.albums, shows.artists, shows.folders, shows.playlists, shows.smartLists, shows.songs, shows.videos, visibleCount]);
+
   // Browse rows shown before typing: one row per library category, with the
   // number of items it holds.
   const browseRows = useMemo<
@@ -193,8 +261,101 @@ export default function SearchScreen() {
     ].filter((row) => filter === 'all' || row.key === filter);
   }, [albums.length, artists.length, filter, playlists.length, tracks]);
 
+  const renderResultRow = (item: SearchRow) => {
+    switch (item.kind) {
+      case 'section':
+        return (
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIcon}>
+              <ThemedIcon icon={item.icon} size={16} color="tint" />
+            </View>
+            <ThemedText type="label">{item.title}</ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {item.count} result{item.count === 1 ? '' : 's'}
+            </ThemedText>
+          </View>
+        );
+      case 'song':
+        return (
+          <TrackRow
+            track={item.track}
+            active={activeTrackId === item.track.id}
+            onPress={() => play(item.track)}
+            onLongPress={() => openTrackSheet(item.track)}
+          />
+        );
+      case 'video':
+        return (
+          <InfoRow
+            label={item.track.title || item.track.uri}
+            subtitle={videoSubtitle(item.track, positions[item.track.id] ?? 0)}
+            icon={VideoLibraryIcon}
+            value="Play"
+            valueColor="textSecondary"
+            onPress={() => router.push(`/videos/${encodeURIComponent(item.track.id)}`)}
+            onLongPress={() => openTrackSheet(item.track)}
+          />
+        );
+      case 'artist':
+        return (
+          <InfoRow
+            label={item.artist}
+            icon={UserRoundedIcon}
+            onPress={() => router.push(`/artists/${encodeURIComponent(item.artist)}`)}
+          />
+        );
+      case 'album':
+        return (
+          <InfoRow
+            label={item.album.title || 'Untitled album'}
+            subtitle={item.album.artist || undefined}
+            icon={AlbumIcon}
+            onPress={() =>
+              router.push(
+                `/albums/${encodeURIComponent(item.album.artist || '_')}/${encodeURIComponent(item.album.title)}`,
+              )
+            }
+          />
+        );
+      case 'playlist':
+        return (
+          <InfoRow
+            label={item.playlist.name}
+            icon={PlaylistIcon}
+            onPress={() => router.push(`/playlists/${item.playlist.id}`)}
+          />
+        );
+      case 'folder':
+        return (
+          <InfoRow
+            label={item.folder.name}
+            subtitle={item.folder.mediaType === 'video' ? 'Videos' : 'Music'}
+            icon={FolderIcon}
+            onPress={() => router.push(`/folders/${encodeURIComponent(item.folder.id)}`)}
+          />
+        );
+      case 'smart':
+        return (
+          <InfoRow
+            label={item.list.name}
+            subtitle={item.list.description || 'Saved search'}
+            icon={StarsIcon}
+            onPress={() => router.push(`/smart-lists/${encodeURIComponent(item.list.id)}`)}
+          />
+        );
+      case 'note':
+        return (
+          <ThemedText type="caption" themeColor="textSecondary" style={styles.note}>
+            Showing up to {SEARCH_RESULT_LIMIT} results per category.
+          </ThemedText>
+        );
+    }
+  };
+
   return (
-    <Screen header={<TopBar title="Search" showBack showSearch={false} />}>
+    <Screen
+      scrollable={false}
+      header={<TopBar title="Search" showBack showSearch={false} />}>
       <SearchBar
         value={query}
         onChangeText={setQuery}
@@ -220,7 +381,9 @@ export default function SearchScreen() {
       ) : !isLoaded ? (
         <LoadingState message="Loading library…" />
       ) : !hasQuery ? (
-        <>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.browseContent}>
           {historyTerms.length > 0 ? (
             <SectionCard
               title="Recent searches"
@@ -265,7 +428,7 @@ export default function SearchScreen() {
               description="Add media to your library, then search it here."
             />
           )}
-        </>
+        </ScrollView>
       ) : visibleCount === 0 ? (
         <EmptyState
           icon={MagnifierIcon}
@@ -273,114 +436,14 @@ export default function SearchScreen() {
           description="Try a different title, artist, album, list or folder name."
         />
       ) : (
-        <>
-          {shows.songs && results.songs.length > 0 ? (
-            <ResultSection title="Songs" icon={MusicNoteIcon} count={results.songs.length}>
-              {results.songs.map((track) => (
-                <TrackRow
-                  key={track.id}
-                  track={track}
-                  active={activeTrackId === track.id}
-                  onPress={() => play(track)}
-                  onLongPress={() => openTrackSheet(track)}
-                />
-              ))}
-            </ResultSection>
-          ) : null}
-
-          {shows.videos && results.videos.length > 0 ? (
-            <ResultSection title="Videos" icon={VideoLibraryIcon} count={results.videos.length}>
-              {results.videos.map((track) => (
-                <InfoRow
-                  key={track.id}
-                  label={track.title || track.uri}
-                  subtitle={videoSubtitle(track, positions[track.id] ?? 0)}
-                  icon={VideoLibraryIcon}
-                  value="Play"
-                  valueColor="textSecondary"
-                  onPress={() => router.push(`/videos/${encodeURIComponent(track.id)}`)}
-                  onLongPress={() => openTrackSheet(track)}
-                />
-              ))}
-            </ResultSection>
-          ) : null}
-
-          {shows.artists && results.artists.length > 0 ? (
-            <ResultSection title="Artists" icon={UserRoundedIcon} count={results.artists.length}>
-              {results.artists.map((artist) => (
-                <InfoRow
-                  key={artist}
-                  label={artist}
-                  icon={UserRoundedIcon}
-                  onPress={() => router.push(`/artists/${encodeURIComponent(artist)}`)}
-                />
-              ))}
-            </ResultSection>
-          ) : null}
-
-          {shows.albums && results.albums.length > 0 ? (
-            <ResultSection title="Albums" icon={AlbumIcon} count={results.albums.length}>
-              {results.albums.map((album) => (
-                <InfoRow
-                  key={`${album.artist}/${album.title}`}
-                  label={album.title || 'Untitled album'}
-                  subtitle={album.artist || undefined}
-                  icon={AlbumIcon}
-                  onPress={() =>
-                    router.push(
-                      `/albums/${encodeURIComponent(album.artist || '_')}/${encodeURIComponent(album.title)}`,
-                    )
-                  }
-                />
-              ))}
-            </ResultSection>
-          ) : null}
-
-          {shows.playlists && results.playlists.length > 0 ? (
-            <ResultSection title="Playlists" icon={PlaylistIcon} count={results.playlists.length}>
-              {results.playlists.map((playlist) => (
-                <InfoRow
-                  key={playlist.id}
-                  label={playlist.name}
-                  icon={PlaylistIcon}
-                  onPress={() => router.push(`/playlists/${playlist.id}`)}
-                />
-              ))}
-            </ResultSection>
-          ) : null}
-
-          {shows.folders && results.folders.length > 0 ? (
-            <ResultSection title="Folders" icon={FolderIcon} count={results.folders.length}>
-              {results.folders.map((folder) => (
-                <InfoRow
-                  key={folder.id}
-                  label={folder.name}
-                  subtitle={folder.mediaType === 'video' ? 'Videos' : 'Music'}
-                  icon={FolderIcon}
-                  onPress={() => router.push(`/folders/${encodeURIComponent(folder.id)}`)}
-                />
-              ))}
-            </ResultSection>
-          ) : null}
-
-          {shows.smartLists && results.smartLists.length > 0 ? (
-            <ResultSection title="Smart Lists" icon={StarsIcon} count={results.smartLists.length}>
-              {results.smartLists.map((list) => (
-                <InfoRow
-                  key={list.id}
-                  label={list.name}
-                  subtitle={list.description || 'Saved search'}
-                  icon={StarsIcon}
-                  onPress={() => router.push(`/smart-lists/${encodeURIComponent(list.id)}`)}
-                />
-              ))}
-            </ResultSection>
-          ) : null}
-
-          <ThemedText type="caption" themeColor="textSecondary">
-            Showing up to {SEARCH_RESULT_LIMIT} results per category.
-          </ThemedText>
-        </>
+        <FlashList
+          style={styles.resultsList}
+          data={resultRows}
+          keyExtractor={(item) => item.key}
+          renderItem={({ item }) => renderResultRow(item)}
+          contentContainerStyle={styles.resultsContent}
+          showsVerticalScrollIndicator={false}
+        />
       )}
     </Screen>
   );
@@ -415,25 +478,35 @@ function CategoryRow({
   );
 }
 
-function ResultSection({
-  title,
-  icon,
-  count,
-  children,
-}: PropsWithChildren<{ title: string; icon: AppIcon; count: number }>) {
-  return (
-    <SectionCard
-      title={title}
-      subtitle={`${count} result${count === 1 ? '' : 's'}`}
-      icon={icon}
-      iconSize={18}
-      gap={Spacing.xs}>
-      {children}
-    </SectionCard>
-  );
-}
-
 const styles = StyleSheet.create({
+  browseContent: {
+    gap: Spacing.four,
+    paddingBottom: Spacing.xl,
+  },
+  resultsList: {
+    flex: 1,
+    minHeight: 0,
+  },
+  resultsContent: {
+    paddingBottom: Spacing.xl,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xs,
+  },
+  sectionIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  note: {
+    paddingTop: Spacing.md,
+  },
   badge: {
     width: 40,
     height: 40,

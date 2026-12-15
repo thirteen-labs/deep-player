@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
+import { useMemo, useState } from 'react';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -31,13 +31,17 @@ export function Scrubber({
   const [width, setWidth] = useState(0);
   const percent = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
 
-  const tap = useTapGesture({
-    onFinalize: ({ x }) => {
-      if (width > 0 && duration > 0) {
-        onSeek((Math.max(0, x) / width) * duration);
-      }
-    },
-  });
+  const tap = useMemo(
+    () =>
+      Gesture.Tap()
+        .runOnJS(true)
+        .onEnd(({ x }) => {
+          if (width > 0 && duration > 0) {
+            onSeek((Math.max(0, x) / width) * duration);
+          }
+        }),
+    [duration, onSeek, width],
+  );
 
   const seekBy = (seconds: number) => {
     if (duration > 0) {

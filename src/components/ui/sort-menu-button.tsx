@@ -1,5 +1,6 @@
 import type { AppIcon } from './themed-icon';
 
+import { IconSize } from '@/constants/typography';
 import { useSortSheetStore, type SortSheetKind } from '@/stores/sort-sheet-store';
 
 import { IconButton } from './icon-button';
@@ -18,8 +19,8 @@ export function SortMenuButton({ accessibilityLabel, icon, kind }: SortMenuButto
     <IconButton
       icon={icon}
       accessibilityLabel={accessibilityLabel}
-      size={44}
-      iconSize={21}
+      size={36}
+      iconSize={IconSize.smallAction}
       onPress={() => openSheet(kind)}
     />
   );

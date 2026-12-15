@@ -80,6 +80,7 @@ export type AlbumRow = {
 
 const SCHEMA_SQL = `
   PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
 
   CREATE TABLE IF NOT EXISTS folders (
     id TEXT PRIMARY KEY NOT NULL,
@@ -190,13 +191,17 @@ export function getDb(): Promise<SQLiteDatabase> {
       'PRAGMA user_version',
     );
     if (!versionRow || versionRow.user_version < 3) {
-      await db.execAsync(
-        'UPDATE tracks SET durationMs = durationMs / 1000 WHERE durationMs > 180000000',
-      );
-      await db.execAsync(
-        'UPDATE tracks SET durationMs = durationMs / 1000 WHERE durationMs > 180000000',
-      );
-      await db.execAsync('PRAGMA user_version = 3');
+      // One transaction: a kill mid-repair cannot leave half the rows fixed
+      // with the version already bumped.
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          'UPDATE tracks SET durationMs = durationMs / 1000 WHERE durationMs > 180000000',
+        );
+        await db.runAsync(
+          'UPDATE tracks SET durationMs = durationMs / 1000 WHERE durationMs > 180000000',
+        );
+        await db.runAsync('PRAGMA user_version = 3');
+      });
     }
     return db;
   })().catch((error: unknown) => {

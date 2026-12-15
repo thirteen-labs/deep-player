@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AlbumList, ArtistList, PlaylistList } from '@/components/music/library-lists';
 import { MusicSortButton } from '@/components/music/music-sort-button';
@@ -8,7 +8,9 @@ import { TrackBrowser } from '@/components/music/track-browser';
 import { LibraryTopBar, NowPlayingCard, Screen, SearchBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useMediaLayout } from '@/features/media-lists/hooks';
+import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useDbStore } from '@/lib/db/store';
+import { scanMedia } from '@/lib/library/scan';
 
 const MUSIC_SECTIONS: MusicSection[] = [
   'songs',
@@ -17,6 +19,10 @@ const MUSIC_SECTIONS: MusicSection[] = [
   'artists',
   'favorites',
 ];
+
+// Custom tabs can remount a screen when it is revisited. Keep the automatic
+// scan at module scope so tab switches never start another media scan.
+let didScanMusic = false;
 
 function isMusicSection(value: string): value is MusicSection {
   return MUSIC_SECTIONS.some((section) => section === value);
@@ -69,10 +75,43 @@ export default function MusicScreen() {
   const isLoaded = useDbStore((s) => s.isLoaded);
   const error = useDbStore((s) => s.error);
   const load = useDbStore((s) => s.load);
+  const autoScan = useSettingsStore((s) => s.settings.folders.autoScan);
+  const settingsHydrated = useSettingsStore((s) => s.hydrated);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoaded) void load();
   }, [isLoaded, load]);
+
+  const runScan = useCallback(
+    async (force = false) => {
+      setScanError(null);
+      try {
+        await scanMedia('music', { force });
+        await load();
+      } catch (scanError) {
+        setScanError(String(scanError));
+        console.warn('Music scan failed', scanError);
+      }
+    },
+    [load],
+  );
+
+  const retryScan = useCallback(
+    (force = false) => {
+      didScanMusic = false;
+      return runScan(force);
+    },
+    [runScan],
+  );
+
+  useEffect(() => {
+    if (!settingsHydrated || !autoScan || didScanMusic) return;
+    didScanMusic = true;
+    void (async () => {
+      await runScan();
+    })();
+  }, [autoScan, runScan, settingsHydrated]);
 
   const libraryTracks = useMemo(() => tracks.filter((t) => t.mediaType !== 'video'), [tracks]);
 
@@ -118,11 +157,12 @@ export default function MusicScreen() {
           title="Songs"
           tracks={libraryTracks}
           isLoading={!isLoaded}
-          error={error}
-          permissionDenied={/permission|denied/i.test(error ?? '')}
-          onRetry={() => void load()}
+          error={error ?? scanError}
+          permissionDenied={/permission|denied/i.test(scanError ?? '')}
+          onRetry={() => void (scanError ? retryScan(true) : load())}
           listKey="music:songs"
           showSearch={false}
+          showTopBarActions
           query={queries.songs}
           onQueryChange={(value) => setQueries((current) => ({ ...current, songs: value }))}
           layout={songs.layout}
@@ -134,11 +174,12 @@ export default function MusicScreen() {
           title="Favorites"
           tracks={libraryTracks}
           isLoading={!isLoaded}
-          error={error}
-          permissionDenied={/permission|denied/i.test(error ?? '')}
-          onRetry={() => void load()}
+          error={error ?? scanError}
+          permissionDenied={/permission|denied/i.test(scanError ?? '')}
+          onRetry={() => void (scanError ? retryScan(true) : load())}
           listKey="music:favorites"
           showSearch={false}
+          showTopBarActions
           query={queries.favorites}
           onQueryChange={(value) =>
             setQueries((current) => ({ ...current, favorites: value }))

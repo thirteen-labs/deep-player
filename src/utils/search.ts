@@ -34,9 +34,34 @@ const EMPTY_RESULTS: LibrarySearchResults = {
   smartLists: [],
 };
 
-/** Case-insensitive substring match across any of the supplied fields. */
-function matches(query: string, values: (string | null | undefined)[]): boolean {
-  return values.some((value) => value?.toLocaleLowerCase().includes(query));
+// Normalized names are cached by entity identity (albums, playlists, folders,
+// smart lists) and by string (artists), so each keystroke does not trim and
+// lower-case the same names again. Library entries are replaced, not mutated.
+const normalizedByEntity = new WeakMap<object, string[]>();
+const normalizedByString = new Map<string, string>();
+
+function normalize(value: string | null | undefined): string {
+  const text = value ?? '';
+  let cached = normalizedByString.get(text);
+  if (cached === undefined) {
+    cached = text.toLocaleLowerCase();
+    normalizedByString.set(text, cached);
+  }
+  return cached;
+}
+
+function normalizedFields(entity: object, values: (string | null | undefined)[]): string[] {
+  let cached = normalizedByEntity.get(entity);
+  if (!cached) {
+    cached = values.map(normalize);
+    normalizedByEntity.set(entity, cached);
+  }
+  return cached;
+}
+
+/** Case-insensitive substring match against already-normalized fields. */
+function matchesNormalized(fields: string[], query: string): boolean {
+  return fields.some((value) => value.includes(query));
 }
 
 /**
@@ -64,14 +89,26 @@ export function searchLibrary(query: string, library: LibrarySearchInput): Libra
   return {
     songs,
     videos,
-    artists: library.artists.filter((artist) => matches(normalized, [artist])).slice(0, SEARCH_RESULT_LIMIT),
-    albums: library.albums
-      .filter((album) => matches(normalized, [album.title, album.artist]))
+    artists: library.artists
+      .filter((artist) => normalize(artist).includes(normalized))
       .slice(0, SEARCH_RESULT_LIMIT),
-    playlists: library.playlists.filter((playlist) => matches(normalized, [playlist.name])).slice(0, SEARCH_RESULT_LIMIT),
-    folders: library.folders.filter((folder) => matches(normalized, [folder.name])).slice(0, SEARCH_RESULT_LIMIT),
+    albums: library.albums
+      .filter((album) =>
+        matchesNormalized(normalizedFields(album, [album.title, album.artist]), normalized),
+      )
+      .slice(0, SEARCH_RESULT_LIMIT),
+    playlists: library.playlists
+      .filter((playlist) =>
+        matchesNormalized(normalizedFields(playlist, [playlist.name]), normalized),
+      )
+      .slice(0, SEARCH_RESULT_LIMIT),
+    folders: library.folders
+      .filter((folder) => matchesNormalized(normalizedFields(folder, [folder.name]), normalized))
+      .slice(0, SEARCH_RESULT_LIMIT),
     smartLists: (library.smartLists ?? [])
-      .filter((list) => matches(normalized, [list.name, list.description]))
+      .filter((list) =>
+        matchesNormalized(normalizedFields(list, [list.name, list.description]), normalized),
+      )
       .slice(0, SEARCH_RESULT_LIMIT),
   };
 }

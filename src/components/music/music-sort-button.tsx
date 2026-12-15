@@ -20,8 +20,8 @@ export function MusicSortButton({ listKey = 'music:songs' }: MusicSortButtonProp
     <IconButton
       icon={SortIcon}
       accessibilityLabel="Sort music"
-      size={44}
-      iconSize={IconSize.action}
+      size={36}
+      iconSize={IconSize.smallAction}
       onPress={() => openSheet('music', listKey)}
     />
   );

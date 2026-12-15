@@ -8,9 +8,13 @@ import {
   Query,
 } from 'expo-media-library';
 
-import { clearMediaFileCache } from '@/features/media-lists/services/media-file.service';
+import {
+  clearMediaFileCache,
+  markMediaFilesPresent,
+} from '@/features/media-lists/services/media-file.service';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { enqueueDbTask } from '@/lib/db/queue';
+import { useDbStore } from '@/lib/db/store';
 import { readMediaMetadataBatch } from '@/lib/metadata';
 import { generateVideoThumbnails } from '@/lib/library/thumbnails';
 import type { FolderMediaType, Track } from '@/lib/db/schema';
@@ -26,7 +30,8 @@ const SCAN_PAGE_SIZE = 500;
 /** Automatic (foreground/startup) rescans within this window are skipped. */
 const SCAN_THROTTLE_MS = 30_000;
 const SCAN_META_ID = 'deep-player-scans';
-const LAST_SCAN_KEY = 'lastScanAt';
+const LAST_SCAN_KEY_PREFIX = 'lastScanAt:';
+const MEDIA_KINDS: readonly FolderMediaType[] = ['music', 'video'];
 /** URI + size resolution is cheap native calls, so batches can be wide. */
 const URI_BATCH_SIZE = 64;
 /** Rows per multi-row upsert statement (250 × 15 params stays well below SQLite limits). */
@@ -37,9 +42,9 @@ export type ScanKind = 'all' | 'music' | 'video';
 /** Options for `scanMedia`. Manual rescans force past the automatic throttle. */
 export type ScanOptions = { force?: boolean };
 
-function readLastScanAt(): number {
+function readLastScanAt(kind: FolderMediaType): number {
   try {
-    const raw = getKeyValueStorage(SCAN_META_ID).getString(LAST_SCAN_KEY);
+    const raw = getKeyValueStorage(SCAN_META_ID).getString(`${LAST_SCAN_KEY_PREFIX}${kind}`);
     const value = raw ? Number(raw) : 0;
     return Number.isFinite(value) ? value : 0;
   } catch {
@@ -47,12 +52,17 @@ function readLastScanAt(): number {
   }
 }
 
-function writeLastScanAt(at: number): void {
+function writeLastScanAt(kind: FolderMediaType, at: number): void {
   try {
-    getKeyValueStorage(SCAN_META_ID).set(LAST_SCAN_KEY, String(at));
+    getKeyValueStorage(SCAN_META_ID).set(`${LAST_SCAN_KEY_PREFIX}${kind}`, String(at));
   } catch {
     // A failed throttle write only means the next automatic scan will run.
   }
+}
+
+/** Kinds a scan request covers; `all` covers both music and video. */
+function coveredKinds(kind: ScanKind): readonly FolderMediaType[] {
+  return kind === 'all' ? MEDIA_KINDS : [kind];
 }
 
 /** True once the user has dismissed the progress modal. */
@@ -462,6 +472,8 @@ async function scan(
     report({ phase: 'saving' });
     await upsertTracks(pageTracks);
     scanned.push(...pageTracks);
+    // Publish the finished page so open lists fill while the scan still runs.
+    await useDbStore.getState().load();
 
     if (page.length < SCAN_PAGE_SIZE) break;
   }
@@ -513,7 +525,12 @@ async function runScan(kind: ScanKind): Promise<Track[]> {
     }
     // Files may have appeared or disappeared; invalidate cached existence checks.
     clearMediaFileCache();
-    writeLastScanAt(Date.now());
+    // Files this scan just returned exist; seed the cache so the missing-file
+    // sweep skips a native check for each of them.
+    markMediaFilesPresent(tracks);
+    // Only the kinds this run covered count as scanned, so a music scan never
+    // throttles the first video scan (and the reverse).
+    for (const mediaType of coveredKinds(kind)) writeLastScanAt(mediaType, Date.now());
     useScanProgressStore.getState().finish();
     return tracks;
   } catch (error) {
@@ -544,7 +561,11 @@ let activeScanKind: ScanKind | null = null;
  * that matches the in-flight scan joins it instead of queueing a second run.
  */
 export function scanMedia(kind: ScanKind, options: ScanOptions = {}): Promise<Track[]> {
-  if (!options.force && Date.now() - readLastScanAt() < SCAN_THROTTLE_MS) {
+  const now = Date.now();
+  if (
+    !options.force &&
+    coveredKinds(kind).every((covered) => now - readLastScanAt(covered) < SCAN_THROTTLE_MS)
+  ) {
     perfEvent('scan:throttled');
     return Promise.resolve([]);
   }
@@ -554,7 +575,10 @@ export function scanMedia(kind: ScanKind, options: ScanOptions = {}): Promise<Tr
     return activeScan;
   }
 
-  writeLastScanAt(Date.now());
+  const claimed = coveredKinds(kind).map(
+    (covered) => [covered, readLastScanAt(covered)] as const,
+  );
+  for (const [covered] of claimed) writeLastScanAt(covered, now);
   const task = scanQueue.then(() => runScan(kind));
   activeScan = task;
   activeScanKind = kind;
@@ -564,7 +588,12 @@ export function scanMedia(kind: ScanKind, options: ScanOptions = {}): Promise<Tr
       activeScanKind = null;
     }
   };
-  void task.then(clearActive, clearActive);
+  // A failed scan gives its throttle slot back, so a retry runs at once.
+  const rollbackClaim = () => {
+    clearActive();
+    for (const [covered, previous] of claimed) writeLastScanAt(covered, previous);
+  };
+  void task.then(clearActive, rollbackClaim);
   // Keep the queue alive after failures so a bad scan cannot block later ones.
   scanQueue = task.then(
     () => undefined,

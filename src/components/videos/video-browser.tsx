@@ -5,11 +5,12 @@ import { CloseIcon } from '@solar-icons/react-native/linear/close';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { PlayCircleIcon } from '@solar-icons/react-native/linear/play-circle';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { AppBottomSheet, AppButton, ContinueCard, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SectionCard, SelectionBadge, ThemedIcon, VideoCardSkeleton } from '@/components/ui';
+import { useListActionsStore } from '@/stores/list-actions-store';
 import { Spacing } from '@/constants/theme';
 import { IconSize, Radius } from '@/constants/typography';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
@@ -30,6 +31,7 @@ import {
   useAdaptiveColumns,
   useLegacySortBridge,
   useLibraryMediaContext,
+  useLibraryQueryContext,
   useMediaFilter,
   useMediaLayout,
   useMediaListState,
@@ -64,6 +66,8 @@ type VideoBrowserProps = {
   scope?: VideoScope;
   /** Shows the dedicated Continue Watching rail (new-design.md §8.4). */
   showContinueWatching?: boolean;
+  /** Register Select/Filter with the universal top bar instead of showing them in the card. */
+  showTopBarActions?: boolean;
 };
 
 /** Responsive video grid/list backed by the shared media-list engine. */
@@ -82,6 +86,7 @@ export function VideoBrowser({
   onQueryChange: onControlledQueryChange,
   scope = 'all',
   showContinueWatching = false,
+  showTopBarActions = false,
 }: VideoBrowserProps) {
   const resolvedKey = `video:${listKey.replace(/^video:/, '')}`;
   useLegacySortBridge(resolvedKey, 'video');
@@ -90,6 +95,7 @@ export function VideoBrowser({
   const { layout: listLayout, preference } = useMediaLayout(resolvedKey, 'video');
   const layout = controlledLayout ?? listLayout;
   const context = useLibraryMediaContext();
+  const queryContext = useLibraryQueryContext();
   const theme = useTheme();
   const hideRecentMedia = useSettingsStore((s) => s.settings.privacy.hideRecentMedia);
   const columns = useAdaptiveColumns(preference.columns);
@@ -106,10 +112,12 @@ export function VideoBrowser({
   const scopedVideos = useMemo(() => {
     if (scope === 'favorites') return videos.filter((track) => track.favorite);
     if (scope === 'folders') {
-      return videos.filter((track) => (context.folderIdsByTrack?.[track.id]?.length ?? 0) > 0);
+      return videos.filter(
+        (track) => (queryContext.folderIdsByTrack?.[track.id]?.length ?? 0) > 0,
+      );
     }
     return videos;
-  }, [context, scope, videos]);
+  }, [queryContext, scope, videos]);
 
   const effectiveFilter = useMemo<MediaFilter>(
     () => ({ ...filter, mediaTypes: ['video'] }),
@@ -119,7 +127,7 @@ export function VideoBrowser({
     search: query,
     filter: effectiveFilter,
     sort,
-    context,
+    context: queryContext,
   });
 
   const selection = useMediaSelection(visibleVideos);
@@ -134,6 +142,16 @@ export function VideoBrowser({
   });
   const filterActive = Object.keys(filter).length > 0;
   const deleteTracks = useDbStore((s) => s.deleteTracks);
+  // A stable object stops FlashList from re-rendering every row on each parent render.
+  const extraData = useMemo(
+    () => ({
+      selectedIds: selection.selectedIds,
+      selectionMode: selection.selectionMode,
+      layout,
+      missingIds,
+    }),
+    [layout, missingIds, selection.selectedIds, selection.selectionMode],
+  );
 
   const openVideo = (track: Track) => router.push(`/videos/${encodeURIComponent(track.id)}`);
 
@@ -149,10 +167,34 @@ export function VideoBrowser({
     selection.clear();
   });
 
-  const openFilters = () => {
+  const openFilters = useCallback(() => {
     setSheetVersion((value) => value + 1);
     filterSheetRef.current?.present();
-  };
+  }, []);
+
+  const registerListActions = useListActionsStore((s) => s.register);
+  const unregisterListActions = useListActionsStore((s) => s.unregister);
+
+  // The universal top bar owns the Select and Filter buttons. This list
+  // registers its handlers so the top bar can drive them.
+  useEffect(() => {
+    if (!showTopBarActions) return;
+    registerListActions({
+      listKey: resolvedKey,
+      mediaType: 'video',
+      selectionMode: selection.selectionMode,
+      filterActive,
+      onToggleSelection: selection.selectionMode
+        ? selection.clear
+        : () => selection.enterSelection(),
+      onOpenFilters: openFilters,
+    });
+  }, [filterActive, openFilters, registerListActions, resolvedKey, selection, showTopBarActions]);
+
+  useEffect(() => {
+    if (!showTopBarActions) return;
+    return () => unregisterListActions(resolvedKey);
+  }, [resolvedKey, showTopBarActions, unregisterListActions]);
 
   // Dedicated Continue Watching rail (new-design.md §8.4): resumable videos
   // from the detached library context, newest playback first. Hidden while
@@ -204,30 +246,32 @@ export function VideoBrowser({
       padding={Spacing.lg}
       gap={Spacing.half}
       action={
-        <View style={styles.headerActions}>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={filterActive ? 'Edit filters' : 'Filter this list'}
-            accessibilityState={{ selected: filterActive }}
-            onPress={openFilters}
-            style={[
-              styles.filterButton,
-              {
-                backgroundColor: filterActive ? theme.backgroundSelected : theme.backgroundElement,
-              },
-            ]}>
-            <ThemedText type="label" themeColor={filterActive ? 'tint' : 'textSecondary'}>
-              Filter
-            </ThemedText>
-          </PressableScale>
-          <AppButton
-            label={selection.selectionMode ? 'Cancel' : 'Select'}
-            icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
-            variant="ghost"
-            size="small"
-            onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
-          />
-        </View>
+        showTopBarActions ? undefined : (
+          <View style={styles.headerActions}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={filterActive ? 'Edit filters' : 'Filter this list'}
+              accessibilityState={{ selected: filterActive }}
+              onPress={openFilters}
+              style={[
+                styles.filterButton,
+                {
+                  backgroundColor: filterActive ? theme.backgroundSelected : theme.backgroundElement,
+                },
+              ]}>
+              <ThemedText type="label" themeColor={filterActive ? 'tint' : 'textSecondary'}>
+                Filter
+              </ThemedText>
+            </PressableScale>
+            <AppButton
+              label={selection.selectionMode ? 'Cancel' : 'Select'}
+              icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
+              variant="ghost"
+              size="small"
+              onPress={selection.selectionMode ? selection.clear : () => selection.enterSelection()}
+            />
+          </View>
+        )
       }>
       {showSearch ? (
         <MediaListToolbar
@@ -307,11 +351,7 @@ export function VideoBrowser({
                 />
               )
             }
-            extraData={{
-              selectedIds: selection.selectedIds,
-              selectionMode: selection.selectionMode,
-              layout,
-            }}
+            extraData={extraData}
           />
         </View>
       )}
@@ -341,7 +381,7 @@ export function VideoBrowser({
   );
 }
 
-function VideoTile({
+const VideoTile = memo(function VideoTile({
   track,
   position,
   selected,
@@ -427,9 +467,9 @@ function VideoTile({
       </View>
     </View>
   );
-}
+});
 
-function VideoRow({
+const VideoRow = memo(function VideoRow({
   track,
   position,
   selected,
@@ -507,7 +547,7 @@ function VideoRow({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fill: {
