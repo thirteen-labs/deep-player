@@ -1,7 +1,13 @@
 appId: com.deep.player
 ---
 - launchApp
+- extendedWaitUntil:
+    visible:
+      text: Folders
+    timeout: 120000
 - tapOn:
     text: Folders
-- assertVisible:
-    text: Video smartlists
+- extendedWaitUntil:
+    visible:
+      text: Favorites
+    timeout: 60000

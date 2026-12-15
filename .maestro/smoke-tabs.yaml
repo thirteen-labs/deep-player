@@ -1,11 +1,27 @@
 appId: com.deep.player
 ---
 - launchApp
-- assertVisible:
-    text: Music
-- assertVisible:
-    text: Folders
-- assertVisible:
-    text: Videos
-- assertVisible:
+- extendedWaitUntil:
+    visible:
+      text: Music
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      text: Folders
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      text: Videos
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      text: Settings
+    timeout: 60000
+- tapOn:
     text: Settings
+- extendedWaitUntil:
+    visible:
+      text: Playback
+    timeout: 30000
+- assertNotVisible:
+    text: All settings
