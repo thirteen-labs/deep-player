@@ -19,6 +19,7 @@ export default function HiddenTracksScreen() {
   const load = useDbStore((s) => s.load);
   const setTrackHidden = useDbStore((s) => s.setTrackHidden);
   const play = usePlayerStore((s) => s.play);
+  const setQueue = usePlayerStore((s) => s.setQueue);
 
   useEffect(() => {
     if (!isLoaded) void load();
@@ -56,7 +57,10 @@ export default function HiddenTracksScreen() {
       <TrackList
         tracks={hiddenTracks}
         isLoading={!isLoaded}
-        onSelect={(track) => play(track)}
+        onSelect={(track, index) => {
+          setQueue(hiddenTracks, index);
+          play(track);
+        }}
         onMorePress={(track) => openTrackSheet(track)}
         emptyMessage="No hidden tracks."
         emptyDescription="Hide a track from its options sheet to blacklist it here."

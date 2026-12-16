@@ -39,6 +39,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useDbStore } from '@/lib/db/store';
 import { runTracked } from '@/lib/errors';
 import { usePlayerStore } from '@/stores/player-store';
+import { usePlaytimeStore } from '@/stores/playtime-store';
 import { withAlpha } from '@/utils/color';
 import { END_GUARD_SECONDS } from '@/utils/continue';
 import { clampFinite } from '@/utils/number';
@@ -324,6 +325,7 @@ export default function VideoPlayerScreen() {
 
   useEventListener(player, 'timeUpdate', ({ currentTime: time }) => {
     latestTime.current = time;
+    usePlaytimeStore.getState().recordSample('video', time, player.playing);
     if (time - lastSaved.current >= SAVE_INTERVAL_SECONDS) {
       lastSaved.current = time;
       runTracked('video:persistPosition', () => setPlaybackPosition(trackId, time));

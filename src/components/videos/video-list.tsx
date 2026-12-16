@@ -123,6 +123,7 @@ const VideoRow = memo(function VideoRow({
   onFavorite?: () => void;
 }) {
   const subtitle = videoSubtitle(track, position);
+  const displayTitle = track.title?.trim() || track.uri.split('/').pop() || track.uri;
 
   return (
     <View style={styles.row}>
@@ -130,11 +131,11 @@ const VideoRow = memo(function VideoRow({
         style={styles.content}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Play ${track.title || track.uri}`}>
+        accessibilityLabel={`Play ${displayTitle}`}>
         <MediaArtwork uri={track.artworkUri} size={44} radius={10} fallbackIcon={VideoLibraryIcon} />
         <View style={styles.copy}>
           <ThemedText type="label" numberOfLines={1}>
-            {track.title || track.uri}
+            {displayTitle}
           </ThemedText>
           <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
             {subtitle}
@@ -143,7 +144,7 @@ const VideoRow = memo(function VideoRow({
       </Pressable>
       <IconButton
         icon={PlayIcon}
-        accessibilityLabel={`Play ${track.title || track.uri}`}
+        accessibilityLabel={`Play ${displayTitle}`}
         size={44}
         iconSize={IconSize.md}
         variant="plain"
@@ -152,7 +153,7 @@ const VideoRow = memo(function VideoRow({
       {onFavorite ? (
         <IconButton
           icon={HeartIcon}
-          accessibilityLabel={`Favorite ${track.title || track.uri}`}
+          accessibilityLabel={`Favorite ${displayTitle}`}
           size={44}
           iconSize={IconSize.action}
           variant="plain"
@@ -182,9 +183,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.one,
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.half,
-    marginBottom: Spacing.one,
+    marginBottom: Spacing.two,
   },
   content: {
     flex: 1,

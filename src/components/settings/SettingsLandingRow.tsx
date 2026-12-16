@@ -4,9 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { PressableScale, ThemedIcon, type AppIcon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { IconSize, Radius } from '@/constants/typography';
-import { useTheme } from '@/hooks/use-theme';
-import { withAlpha } from '@/utils/color';
+import { IconSize } from '@/constants/typography';
 
 type SettingsLandingRowProps = {
   title: string;
@@ -17,12 +15,10 @@ type SettingsLandingRowProps = {
 };
 
 /**
- * Borderless, full-width settings row: outlined icon · label · trailing value ·
- * chevron. Deliberately card-free so the wallpaper stays visible behind it.
+ * Borderless, full-width settings row: outlined icon · label + description ·
+ * chevron. Description sits below the title; chevron stays on the right.
  */
 export function SettingsLandingRow({ title, value, icon, onPress }: SettingsLandingRowProps) {
-  const theme = useTheme();
-
   return (
     <PressableScale
       accessibilityRole="button"
@@ -31,19 +27,20 @@ export function SettingsLandingRow({ title, value, icon, onPress }: SettingsLand
       onPress={onPress}
       style={styles.row}>
       {icon ? (
-        <View style={[styles.iconRing, { borderColor: withAlpha(theme.text, 0.28) }]}>
+        <View style={styles.iconRing}>
           <ThemedIcon icon={icon} size={IconSize.lg} color="text" strokeWidth={1.5} />
         </View>
       ) : null}
-      <ThemedText type="body" style={styles.title} numberOfLines={1}>
-        {title}
-      </ThemedText>
-      <View style={styles.spacer} />
-      {value ? (
-        <ThemedText type="metadata" themeColor="textSecondary" style={styles.value} numberOfLines={1}>
-          {value}
+      <View style={styles.labels}>
+        <ThemedText type="bodySmall" style={styles.title} numberOfLines={1}>
+          {title}
         </ThemedText>
-      ) : null}
+        {value ? (
+          <ThemedText type="caption" themeColor="textSecondary" style={styles.description} numberOfLines={2}>
+            {value}
+          </ThemedText>
+        ) : null}
+      </View>
       <ThemedIcon icon={AltArrowRightIcon} size={IconSize.md} color="textMuted" />
     </PressableScale>
   );
@@ -57,22 +54,19 @@ const styles = StyleSheet.create({
     gap: Spacing.base,
   },
   iconRing: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  labels: {
+    flex: 1,
+    gap: 2,
   },
   title: {
     flexShrink: 1,
   },
-  spacer: {
-    flex: 1,
-  },
-  value: {
+  description: {
     flexShrink: 1,
-    maxWidth: '45%',
-    textAlign: 'right',
   },
 });

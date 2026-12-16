@@ -80,13 +80,13 @@ const styles = StyleSheet.create({
   option: {
     alignItems: 'center',
     gap: Spacing.two,
-    width: 88,
+    width: '30%',
   },
   pressed: {
     opacity: 0.75,
   },
   swatch: {
-    width: 88,
+    width: '100%',
     height: 44,
     borderRadius: 14,
     alignItems: 'center',

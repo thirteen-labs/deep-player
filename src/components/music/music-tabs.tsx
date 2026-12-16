@@ -29,6 +29,7 @@ export function MusicTabs({ value, onValueChange }: MusicTabsProps) {
       value={value}
       onValueChange={onValueChange}
       accessibilityLabel="Music categories"
+      scrollable
     />
   );
 }

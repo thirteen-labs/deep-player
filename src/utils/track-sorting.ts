@@ -14,17 +14,13 @@ export type TrackSortKey =
   | 'favorites-first';
 
 export const TRACK_SORT_OPTIONS: { key: TrackSortKey; label: string }[] = [
-  { key: 'title-asc', label: 'Title A-Z' },
-  { key: 'title-desc', label: 'Title Z-A' },
-  { key: 'artist-asc', label: 'Artist A-Z' },
-  { key: 'artist-desc', label: 'Artist Z-A' },
-  { key: 'album-asc', label: 'Album A-Z' },
-  { key: 'recently-added', label: 'Newest first' },
-  { key: 'oldest', label: 'Oldest first' },
-  { key: 'duration-desc', label: 'Longest duration' },
-  { key: 'duration-asc', label: 'Shortest duration' },
-  { key: 'size-desc', label: 'Largest size' },
-  { key: 'favorites-first', label: 'Favorites first' },
+  { key: 'title-asc', label: 'Title' },
+  { key: 'artist-asc', label: 'Artist' },
+  { key: 'album-asc', label: 'Album' },
+  { key: 'recently-added', label: 'Date added' },
+  { key: 'duration-desc', label: 'Duration' },
+  { key: 'size-desc', label: 'Size' },
+  { key: 'favorites-first', label: 'Favorites' },
 ];
 
 export function sortTracks(tracks: Track[], sortKey: TrackSortKey): Track[] {

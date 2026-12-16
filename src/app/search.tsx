@@ -87,6 +87,7 @@ export default function SearchScreen() {
   const error = useDbStore((s) => s.error);
   const load = useDbStore((s) => s.load);
   const play = usePlayerStore((s) => s.play);
+  const setQueue = usePlayerStore((s) => s.setQueue);
   const activeTrackId = usePlayerStore((s) => s.track?.id);
   const historyTerms = useSearchHistoryStore((s) => s.terms);
   const addSearchTerm = useSearchHistoryStore((s) => s.add);
@@ -275,15 +276,20 @@ export default function SearchScreen() {
             </ThemedText>
           </View>
         );
-      case 'song':
+      case 'song': {
+        const songIndex = results.songs.findIndex((track) => track.id === item.track.id);
         return (
           <TrackRow
             track={item.track}
             active={activeTrackId === item.track.id}
-            onPress={() => play(item.track)}
+            onPress={() => {
+              if (songIndex >= 0) setQueue(results.songs, songIndex);
+              play(item.track);
+            }}
             onLongPress={() => openTrackSheet(item.track)}
           />
         );
+      }
       case 'video':
         return (
           <InfoRow

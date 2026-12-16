@@ -6,7 +6,7 @@ import { FolderIcon } from '@solar-icons/react-native/linear/folder';
 import { InfoCircleIcon } from '@solar-icons/react-native/linear/info-circle';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
 import { PaletteIcon } from '@solar-icons/react-native/linear/palette';
-import { PlayIcon } from '@solar-icons/react-native/linear/play';
+import { PlaybackSpeedIcon } from '@solar-icons/react-native/linear/playback-speed';
 import { ServerSquareIcon } from '@solar-icons/react-native/linear/server-square';
 import { ShieldKeyholeIcon } from '@solar-icons/react-native/linear/shield-keyhole';
 import { SpeedometerMiddleIcon } from '@solar-icons/react-native/linear/speedometer-middle';
@@ -43,7 +43,7 @@ export const SETTINGS_CATEGORIES: SettingsCategoryDefinition[] = [
     description: 'Playback behavior and interruptions',
     route: '/settings/playback',
     section: 'playback',
-    icon: PlayIcon,
+    icon: PlaybackSpeedIcon,
     cards: [
       card('General', 'Speed, resume and history', '/settings/playback/general'),
       card('Interruptions', 'Calls, headphones and focus', '/settings/playback/interruptions'),

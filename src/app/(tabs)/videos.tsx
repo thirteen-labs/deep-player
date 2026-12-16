@@ -1,7 +1,7 @@
 import { FolderIcon } from '@solar-icons/react-native/linear/folder';
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { PlayCircleIcon } from '@solar-icons/react-native/linear/play-circle';
-import { SortIcon } from '@solar-icons/react-native/linear/sort';
+import { SortVerticalIcon as SortIcon } from '@solar-icons/react-native/linear/sort-vertical';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -40,6 +40,10 @@ export default function VideosScreen() {
   const autoScan = useSettingsStore((s) => s.settings.folders.autoScan);
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
   const [scanError, setScanError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isLoaded) void load();
+  }, [isLoaded, load]);
   // The filter pills and the search field live in the header, so their state
   // is owned here and passed down to the browser.
   const [scope, setScope] = useState<VideoScope>('all');
@@ -52,14 +56,13 @@ export default function VideosScreen() {
 
   const runScan = useCallback(async (force = false) => {
     setScanError(null);
-    try {
+          try {
       await scanMedia('video', { force });
-      await load();
     } catch (scanError) {
       setScanError(String(scanError));
       console.warn('Video scan failed', scanError);
     }
-  }, [load]);
+  }, []);
 
   const retryScan = useCallback(() => {
     didScanVideos = false;
@@ -103,7 +106,6 @@ export default function VideosScreen() {
           </View>
         </LibraryTopBar>
       }>
-      <NowPlayingCard />
       <VideoBrowser
         videos={videos}
         isLoading={!isLoaded}
@@ -112,6 +114,7 @@ export default function VideosScreen() {
         onRetry={retryScan}
         listKey="video:all"
         showSearch={false}
+        showTitle={false}
         showTopBarActions
         scope={scope}
         query={query}
@@ -120,6 +123,8 @@ export default function VideosScreen() {
         onLayoutChange={(next) => setLayout(next, preference.columns)}
         showContinueWatching
       />
+
+      <NowPlayingCard />
     </Screen>
   );
 }

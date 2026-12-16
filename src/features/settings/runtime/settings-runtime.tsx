@@ -235,11 +235,9 @@ export function SettingsRuntime() {
   // Automated scans funnel through the same queue as manual rescans.
   useEffect(() => {
     if (!hydrated || !folders.autoScan || !folders.scanOnStartup) return;
-    void scanMedia('all')
-      .then(() => useDbStore.getState().load())
-      .catch((error: unknown) => {
-        settingsWarn('Startup library scan failed', error);
-      });
+    void scanMedia('all').catch((error: unknown) => {
+      settingsWarn('Startup library scan failed', error);
+    });
   }, [hydrated, folders.autoScan, folders.scanOnStartup]);
 
   useEffect(
@@ -248,11 +246,9 @@ export function SettingsRuntime() {
         if (state !== 'active') return;
         const settings = useSettingsStore.getState().settings.folders;
         if (!settings.autoScan || !settings.backgroundScan) return;
-        void scanMedia('all')
-          .then(() => useDbStore.getState().load())
-          .catch((error: unknown) => {
-            settingsWarn('Background library scan failed', error);
-          });
+        void scanMedia('all').catch((error: unknown) => {
+          settingsWarn('Background library scan failed', error);
+        });
       }),
     [],
   );

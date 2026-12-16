@@ -39,6 +39,7 @@ export function TrackCollection({
   );
   const activeTrackId = usePlayerStore((s) => s.track?.id);
   const play = usePlayerStore((s) => s.play);
+  const setQueue = usePlayerStore((s) => s.setQueue);
 
   return (
     <Screen fullWidth scrollable={false} header={<TopBar title={title} showBack showUniversalSort />}>
@@ -46,7 +47,10 @@ export function TrackCollection({
       <TrackList
         tracks={sortedTracks}
         activeTrackId={activeTrackId}
-        onSelect={(track) => play(track)}
+        onSelect={(track, index) => {
+          setQueue(sortedTracks, index);
+          play(track);
+        }}
         onMorePress={(track) => openTrackSheet(track)}
         isLoading={isLoading}
         emptyMessage={emptyMessage}

@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   },
   thumbWrap: {
     width: '100%',
-    aspectRatio: 16 / 9,
+    aspectRatio: 16 / 9.5,
     borderRadius: Radius.lg,
     borderCurve: 'continuous',
     overflow: 'hidden',
@@ -159,8 +159,8 @@ const styles = StyleSheet.create({
   },
   durationBadge: {
     position: 'absolute',
-    right: Spacing.sm,
-    bottom: Spacing.sm,
+    right: Spacing.md,
+    bottom: Spacing.md,
     paddingHorizontal: Spacing.one,
     paddingVertical: Spacing.half,
     borderRadius: Radius.sm,
@@ -179,15 +179,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
   more: {
-    top: Spacing.xs,
-    right: Spacing.xs,
+    top: Spacing.sm,
+    right: Spacing.sm,
   },
   morePressed: {
     opacity: 0.65,
   },
   favorite: {
-    top: Spacing.xs,
-    left: Spacing.xs,
+    top: Spacing.sm,
+    left: Spacing.sm,
   },
     copy: {
     paddingTop: Spacing.sm,

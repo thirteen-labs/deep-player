@@ -102,6 +102,7 @@ export default function AudioPlayerScreen() {
   const cycleSpeed = usePlayerStore((s) => s.cycleSpeed);
   const toggleRepeat = usePlayerStore((s) => s.toggleRepeat);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
+  const shuffleQueue = usePlayerStore((s) => s.shuffleQueue);
   const moveQueueItem = usePlayerStore((s) => s.moveQueueItem);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
 
@@ -387,8 +388,18 @@ export default function AudioPlayerScreen() {
           />
         )}>
         <View style={styles.queueSheetHeader}>
-          <ThemedIcon icon={PlaylistIcon} size={18} color="tint" />
-          <ThemedText type="heading">Queue ({queue.length})</ThemedText>
+          <View style={styles.queueSheetTitle}>
+            <ThemedIcon icon={PlaylistIcon} size={18} color="tint" />
+            <ThemedText type="heading">Queue ({queue.length})</ThemedText>
+          </View>
+          <IconButton
+            icon={ShuffleIcon}
+            accessibilityLabel="Shuffle queue"
+            active={shuffleMode === 'on'}
+            size={36}
+            iconSize={IconSize.smallAction}
+            onPress={shuffleQueue}
+          />
         </View>
         <BottomSheetFlatList
           data={queue}
@@ -621,6 +632,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.two,
     paddingBottom: Spacing.sm,
+  },
+  queueSheetTitle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
   queueListContent: {
     paddingHorizontal: Spacing.lg,

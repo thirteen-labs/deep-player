@@ -25,20 +25,20 @@ export function SettingsCategoryCard({ title, description, value, icon, onPress 
         styles.card,
         pressed && styles.pressed,
       ]}>
-      {icon ? <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>{icon}</View> : null}
+      {icon ? <View style={styles.icon}>{icon}</View> : null}
       <View style={styles.labels}>
         <View style={styles.titleRow}>
-          <ThemedText type="callout" style={styles.title}>
+          <ThemedText type="body" style={styles.title}>
             {title}
           </ThemedText>
           {value ? (
-            <ThemedText type="footnote" themeColor="textSecondary" style={styles.value}>
+            <ThemedText type="caption" themeColor="textSecondary" style={styles.value}>
               {value}
             </ThemedText>
           ) : null}
         </View>
         {description ? (
-          <ThemedText type="footnote" themeColor="textSecondary">
+          <ThemedText type="caption" themeColor="textSecondary">
             {description}
           </ThemedText>
         ) : null}
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   pressed: { opacity: 0.7 },
-  icon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   labels: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
   title: { flexShrink: 1 },

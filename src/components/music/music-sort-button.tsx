@@ -1,4 +1,4 @@
-import { SortIcon } from '@solar-icons/react-native/linear/sort';
+import { SortVerticalIcon as SortIcon } from '@solar-icons/react-native/linear/sort-vertical';
 
 import { IconButton } from '@/components/ui/icon-button';
 import { IconSize } from '@/constants/typography';

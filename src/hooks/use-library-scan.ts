@@ -15,7 +15,6 @@ export function useLibraryScan() {
     setIsScanning(true);
     try {
       await scanMedia(kind, { force: true });
-      await load();
       const label = kind === 'video' ? 'Videos' : kind === 'music' ? 'Music' : 'Music and videos';
       Alert.alert('Library updated', `${label} have been rescanned.`);
     } catch (error) {

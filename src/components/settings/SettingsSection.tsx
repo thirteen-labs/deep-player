@@ -7,7 +7,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedIcon } from '@/components/ui/themed-icon';
 import { Spacing } from '@/constants/theme';
 import { IconSize } from '@/constants/typography';
-import { useTheme } from '@/hooks/use-theme';
 
 export interface SettingsSectionProps {
   title?: string;
@@ -32,7 +31,6 @@ export function SettingsSection({
   badge,
   children,
 }: PropsWithChildren<SettingsSectionProps>) {
-  const theme = useTheme();
   const expandable = collapsible && Boolean(onToggle);
   const hideChildren = expandable && collapsed;
 
@@ -79,7 +77,7 @@ export function SettingsSection({
         </ThemedText>
       ) : null}
       {hideChildren ? null : (
-        <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+        <View style={styles.card}>
           {children}
         </View>
       )}
@@ -101,6 +99,6 @@ const styles = StyleSheet.create({
   badge: { marginLeft: Spacing.xs },
   spacer: { flex: 1 },
   description: { paddingHorizontal: Spacing.base },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, overflow: 'hidden' },
+  card: { overflow: 'hidden' },
   footer: { paddingHorizontal: Spacing.base },
 });

@@ -51,18 +51,38 @@ export function SortSheetHost() {
       : smartListSort;
 
   useEffect(() => {
-    if (open) {
-      sheetRef.current?.present();
-    } else {
+    if (!open) {
       sheetRef.current?.dismiss();
+      return;
     }
+    const id = requestAnimationFrame(() => {
+      sheetRef.current?.present();
+    });
+    return () => cancelAnimationFrame(id);
   }, [open]);
+
+  if (!open) return null;
+
+  const resolveNextKey = (selected: string): UniversalSort => {
+    const selectedConfig = trackSortKeyToConfig(selected as UniversalSort);
+    const currentConfig = trackSortKeyToConfig(value as UniversalSort);
+    if (selectedConfig.field === currentConfig.field) {
+      const toggled = sortConfigToTrackSortKey({
+        field: selectedConfig.field,
+        direction: currentConfig.direction === 'asc' ? 'desc' : 'asc',
+      });
+      if (trackSortKeyToConfig(toggled).field === selectedConfig.field) {
+        return toggled;
+      }
+    }
+    return selected as UniversalSort;
+  };
 
   const handleSelect = (selected: string) => {
     if (isUniversal) {
-      setUniversalSort(selected as UniversalSort);
+      setUniversalSort(resolveNextKey(selected));
     } else if (isMusic) {
-      const key = selected as UniversalSort;
+      const key = resolveNextKey(selected);
       // Keep the legacy sort store in sync for any remaining consumers.
       setMusicSort(key);
       setSortConfig(trackSortKeyToConfig(key));
@@ -76,20 +96,35 @@ export function SortSheetHost() {
     <AppBottomSheet
       ref={sheetRef}
       title={isUniversal || isMusic ? 'Sort by' : 'Sort smart lists'}
-      index={-1}
+      snapPoints={['70%']}
+      index={0}
       onClose={closeSheet}>
-      {options.map((option) => (
-        <InfoRow
-          key={option.value}
-          label={option.label}
-          value={
-            option.value === value ? (
-              <ThemedIcon icon={CheckCircleIcon} size={20} color={theme.success} />
-            ) : undefined
-          }
-          onPress={() => handleSelect(option.value)}
-        />
-      ))}
+      {options.map((option) => {
+        const trackOption = isUniversal || isMusic;
+        const optionField = trackOption
+          ? trackSortKeyToConfig(option.value as UniversalSort).field
+          : option.value;
+        const valueField = trackOption
+          ? trackSortKeyToConfig(value as UniversalSort).field
+          : value;
+        const isActive = optionField === valueField;
+        const label =
+          trackOption && isActive
+            ? `${option.label} ${trackSortKeyToConfig(value as UniversalSort).direction === 'asc' ? '\u2191' : '\u2193'}`
+            : option.label;
+        return (
+          <InfoRow
+            key={option.value}
+            label={label}
+            value={
+              isActive ? (
+                <ThemedIcon icon={CheckCircleIcon} size={20} color={theme.success} />
+              ) : undefined
+            }
+            onPress={() => handleSelect(option.value)}
+          />
+        );
+      })}
     </AppBottomSheet>
   );
 }

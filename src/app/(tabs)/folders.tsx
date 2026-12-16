@@ -3,7 +3,7 @@ import { ServerSquareIcon } from '@solar-icons/react-native/linear/server-square
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { FolderSection } from '@/components/folders/folder-section';
 import { ThemedText } from '@/components/themed-text';
@@ -53,10 +53,9 @@ export default function FoldersScreen() {
   const listLayout = useLayoutStore((s) => s.listLayout);
 
   const [segment, setSegment] = useState<FoldersSegment>('smart');
-  const { width } = useWindowDimensions();
   // Physical folders use a two-column grid on wide phones (§5). A list layout
   // leaves the column count undefined so the rows follow the top-bar switch.
-  const folderColumns = listLayout === 'grid' ? (width >= 600 ? 2 : 1) : undefined;
+  const folderColumns = listLayout === 'grid' ? 2 : undefined;
 
   useEffect(() => {
     if (!isLoaded) void load();
@@ -107,8 +106,6 @@ export default function FoldersScreen() {
           sort={<SortMenuButton accessibilityLabel="Smart lists" icon={StarsIcon} kind="smart" />}
         />
       }>
-      <NowPlayingCard />
-
       <SegmentedControl
         variant="gradient"
         options={SEGMENTS}
@@ -157,6 +154,8 @@ export default function FoldersScreen() {
       ) : null}
 
       {segment === 'storage' ? <StorageOverview tracks={tracks} isLoaded={isLoaded} /> : null}
+
+      <NowPlayingCard />
     </Screen>
   );
 }

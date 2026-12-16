@@ -31,7 +31,7 @@ speed control, and controls that auto-hide while watching.
 
 | Piece | Location | Responsibility |
 | --- | --- | --- |
-| Engine | `src/lib/audio/player.ts`, `src/components/player-engine.tsx` | One `expo-audio` player for the app lifetime; status ticks at 250 ms. |
+| Engine | `src/lib/audio/player.ts`, `src/components/player-engine.tsx` | One `expo-audio` playlist player for the app lifetime; the queue lives in the native playlist so the notification has next/previous buttons and auto-advance runs in native code; status ticks at 250 ms. |
 | State | `src/stores/player-store.ts` | Track, queue, repeat, shuffle, speed, volume, progress persistence. |
 | Mini bar | `src/components/ui/now-playing-card.tsx` | Compact now-playing row on the Music tab; taps open the full player. |
 | Full player | `src/app/player.tsx` | Artwork, transport, scrubber, speed/volume, queue, favorites. |
@@ -43,9 +43,13 @@ Key behaviors:
   switch and unmount. Resuming more than 5 seconds in (and more than 10 seconds
   before the end) restores the saved position.
 - `repeat: one` replays the current track; `repeat: all` wraps the queue.
+- The queue always holds the playing track. Tapping a row in a list queues that
+  list, so autoplay next has a track to play.
 - Shuffle reorders the upcoming queue while keeping the current track first.
+  The queue sheet header has a shuffle button for the current queue.
 - The lock screen / notification is updated with title, artist, album and
-  artwork for the active track, and background playback stays active.
+  artwork for the active track, shows previous/next buttons, and background
+  playback stays active.
 - The full player and mini bar derive their tint, accents, text and blurred
   backdrop from the active artwork. Extraction uses `react-native-image-colors`
   and is scoped with a theme override, so the rest of the app keeps the user's

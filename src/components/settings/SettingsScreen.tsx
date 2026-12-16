@@ -4,6 +4,7 @@ import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
 import { TopBar } from '@/components/ui';
 import { Screen } from '@/components/ui/screen';
+import { Spacing } from '@/constants/theme';
 import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
 import { settingsForRoute } from '@/features/settings/search/settings.search';
 import { openSettingsSearch } from '@/features/settings/ui/navigation';
@@ -59,12 +60,12 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
 
   // The heading lives in SettingsHeader, so the bar only carries the actions.
   const header = (
-    <TopBar showBack showSearch onSearchPress={openSettingsSearch} />
+    <TopBar showBack showSearch onSearchPress={openSettingsSearch} compactEdges />
   );
 
   if (!hydrated) {
     return (
-      <Screen header={header} scrollRef={scrollRef}>
+      <Screen header={header} scrollRef={scrollRef} contentContainerStyle={{ paddingTop: Spacing.five + Spacing.base }}>
         <SettingsLoading />
       </Screen>
     );
@@ -73,7 +74,7 @@ export function SettingsScreen({ title, subtitle, route, section, children }: Se
   const focusedEntry = focus ? entries.find((entry) => entry.id === focus) : undefined;
 
   return (
-    <Screen header={header} scrollRef={scrollRef}>
+          <Screen header={header} scrollRef={scrollRef} contentContainerStyle={{ paddingTop: Spacing.five + Spacing.base }}>
       <SettingsHeader
         title={title}
         subtitle={subtitle}

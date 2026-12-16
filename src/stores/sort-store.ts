@@ -20,16 +20,13 @@ export const SMART_LIST_SORT_OPTIONS: SortOption<SmartListSort>[] = [
 
 /** Options shown in the bottom sheet for the Music tab's per-section sort. */
 export const MUSIC_SORT_OPTIONS: SortOption<UniversalSort>[] = [
-  { value: 'title-asc', label: 'Title A-Z' },
-  { value: 'title-desc', label: 'Title Z-A' },
-  { value: 'artist-asc', label: 'Artist A-Z' },
-  { value: 'album-asc', label: 'Album A-Z' },
-  { value: 'recently-added', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'duration-desc', label: 'Longest duration' },
-  { value: 'duration-asc', label: 'Shortest duration' },
-  { value: 'size-desc', label: 'Largest size' },
-  { value: 'favorites-first', label: 'Favorites first' },
+  { value: 'title-asc', label: 'Title' },
+  { value: 'artist-asc', label: 'Artist' },
+  { value: 'album-asc', label: 'Album' },
+  { value: 'recently-added', label: 'Date added' },
+  { value: 'duration-desc', label: 'Duration' },
+  { value: 'size-desc', label: 'Size' },
+  { value: 'favorites-first', label: 'Favorites' },
 ];
 
 type SortStore = {

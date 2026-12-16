@@ -5,11 +5,11 @@ import { CloseIcon } from '@solar-icons/react-native/linear/close';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { PlayCircleIcon } from '@solar-icons/react-native/linear/play-circle';
 import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { AppBottomSheet, AppButton, ContinueCard, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SectionCard, SelectionBadge, ThemedIcon, VideoCardSkeleton } from '@/components/ui';
+import { AppButton, ContinueCard, IconButton, MediaArtwork, MediaItemNotice, PressableScale, SectionCard, SelectionBadge, ThemedIcon, VideoCardSkeleton } from '@/components/ui';
 import { useListActionsStore } from '@/stores/list-actions-store';
 import { Spacing } from '@/constants/theme';
 import { IconSize, Radius } from '@/constants/typography';
@@ -22,7 +22,6 @@ import { formatDurationMs } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
 
 import {
-  MediaFilterSheet,
   MediaListStatePanel,
   MediaListToolbar,
   MediaSelectionBar,
@@ -32,7 +31,6 @@ import {
   useLegacySortBridge,
   useLibraryMediaContext,
   useLibraryQueryContext,
-  useMediaFilter,
   useMediaLayout,
   useMediaListState,
   useMediaQuery,
@@ -59,6 +57,8 @@ type VideoBrowserProps = {
   layout?: 'grid' | 'list';
   onLayoutChange?: (layout: 'grid' | 'list') => void;
   showSearch?: boolean;
+  /** Hide the section title below an external search bar. */
+  showTitle?: boolean;
   /** Controlled search term, for a search field outside this list. */
   query?: string;
   onQueryChange?: (value: string) => void;
@@ -82,6 +82,7 @@ export function VideoBrowser({
   layout: controlledLayout,
   onLayoutChange,
   showSearch = true,
+  showTitle = true,
   query: controlledQuery,
   onQueryChange: onControlledQueryChange,
   scope = 'all',
@@ -91,12 +92,10 @@ export function VideoBrowser({
   const resolvedKey = `video:${listKey.replace(/^video:/, '')}`;
   useLegacySortBridge(resolvedKey, 'video');
   const { sort } = useMediaSort(resolvedKey, 'video');
-  const { filter, setFilter, clearFilter } = useMediaFilter(resolvedKey);
   const { layout: listLayout, preference } = useMediaLayout(resolvedKey, 'video');
   const layout = controlledLayout ?? listLayout;
   const context = useLibraryMediaContext();
   const queryContext = useLibraryQueryContext();
-  const theme = useTheme();
   const hideRecentMedia = useSettingsStore((s) => s.settings.privacy.hideRecentMedia);
   const columns = useAdaptiveColumns(preference.columns);
 
@@ -105,8 +104,6 @@ export function VideoBrowser({
   // list; such callers pass `showSearch={false}` so this row has no field.
   const query = controlledQuery ?? localQuery;
   const setQuery = onControlledQueryChange ?? setLocalQuery;
-  const [sheetVersion, setSheetVersion] = useState(0);
-  const filterSheetRef = useRef<ComponentRef<typeof AppBottomSheet>>(null);
 
   // The filter pills narrow the list before the query engine runs.
   const scopedVideos = useMemo(() => {
@@ -120,8 +117,8 @@ export function VideoBrowser({
   }, [queryContext, scope, videos]);
 
   const effectiveFilter = useMemo<MediaFilter>(
-    () => ({ ...filter, mediaTypes: ['video'] }),
-    [filter],
+    () => ({ mediaTypes: ['video'] }),
+    [],
   );
   const { items: visibleVideos, total } = useMediaQuery(scopedVideos, {
     search: query,
@@ -140,7 +137,7 @@ export function VideoBrowser({
     search: query,
     missingCount: missingIds.size,
   });
-  const filterActive = Object.keys(filter).length > 0;
+  const filterActive = false;
   const deleteTracks = useDbStore((s) => s.deleteTracks);
   // A stable object stops FlashList from re-rendering every row on each parent render.
   const extraData = useMemo(
@@ -167,11 +164,6 @@ export function VideoBrowser({
     selection.clear();
   });
 
-  const openFilters = useCallback(() => {
-    setSheetVersion((value) => value + 1);
-    filterSheetRef.current?.present();
-  }, []);
-
   const registerListActions = useListActionsStore((s) => s.register);
   const unregisterListActions = useListActionsStore((s) => s.unregister);
 
@@ -183,13 +175,11 @@ export function VideoBrowser({
       listKey: resolvedKey,
       mediaType: 'video',
       selectionMode: selection.selectionMode,
-      filterActive,
       onToggleSelection: selection.selectionMode
         ? selection.clear
         : () => selection.enterSelection(),
-      onOpenFilters: openFilters,
     });
-  }, [filterActive, openFilters, registerListActions, resolvedKey, selection, showTopBarActions]);
+  }, [filterActive, registerListActions, resolvedKey, selection, showTopBarActions]);
 
   useEffect(() => {
     if (!showTopBarActions) return;
@@ -239,7 +229,7 @@ export function VideoBrowser({
 
   return (
     <SectionCard
-      title={title}
+      title={showTitle ? title : undefined}
       flush
       style={styles.fill}
       contentStyle={styles.fill}
@@ -248,21 +238,6 @@ export function VideoBrowser({
       action={
         showTopBarActions ? undefined : (
           <View style={styles.headerActions}>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={filterActive ? 'Edit filters' : 'Filter this list'}
-              accessibilityState={{ selected: filterActive }}
-              onPress={openFilters}
-              style={[
-                styles.filterButton,
-                {
-                  backgroundColor: filterActive ? theme.backgroundSelected : theme.backgroundElement,
-                },
-              ]}>
-              <ThemedText type="label" themeColor={filterActive ? 'tint' : 'textSecondary'}>
-                Filter
-              </ThemedText>
-            </PressableScale>
             <AppButton
               label={selection.selectionMode ? 'Cancel' : 'Select'}
               icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
@@ -315,7 +290,6 @@ export function VideoBrowser({
           onRetry={onRetry}
           onClearFilters={() => {
             setQuery('');
-            clearFilter();
           }}
         />
       ) : (
@@ -356,27 +330,6 @@ export function VideoBrowser({
         </View>
       )}
 
-      <AppBottomSheet
-        ref={filterSheetRef}
-        title={`Filter ${title.toLowerCase()}`}
-        icon={VideoLibraryIcon}
-        scrollable
-        snapPoints={['85%']}>
-        <MediaFilterSheet
-          key={sheetVersion}
-          initialFilter={filter}
-          mediaType="video"
-          availableMediaTypes={['video']}
-          onApply={(next) => {
-            setFilter(next);
-            filterSheetRef.current?.dismiss();
-          }}
-          onReset={() => {
-            clearFilter();
-            filterSheetRef.current?.dismiss();
-          }}
-        />
-      </AppBottomSheet>
     </SectionCard>
   );
 }
@@ -488,8 +441,9 @@ const VideoRow = memo(function VideoRow({
   onMorePress: () => void;
   notice?: string;
 }) {
-  const theme = useTheme();
+    const theme = useTheme();
   const ratio = track.durationMs > 0 ? Math.min(1, position / (track.durationMs / 1000)) : 0;
+  const displayTitle = track.title?.trim() || track.uri.split('/').pop() || track.uri;
 
   return (
     <View
@@ -510,8 +464,8 @@ const VideoRow = memo(function VideoRow({
         style={styles.rowMain}>
         {selectionMode ? (
           <SelectionBadge selected={selected} />
-        ) : (
-          <View style={styles.artworkWrap}>
+                ) : (
+          <View style={styles.rowArtwork}>
             <MediaArtwork
               uri={track.artworkUri}
               size={48}
@@ -525,11 +479,11 @@ const VideoRow = memo(function VideoRow({
             ) : null}
           </View>
         )}
-        <View style={styles.rowCopy}>
+                <View style={styles.rowCopy}>
           <ThemedText type="label" numberOfLines={1}>
-            {track.title || track.uri}
+            {displayTitle}
           </ThemedText>
-          <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
+                    <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
             {videoSubtitle(track, position, [resolutionLabel(track)])}
           </ThemedText>
           {notice ? <MediaItemNotice label={notice} /> : null}
@@ -538,7 +492,7 @@ const VideoRow = memo(function VideoRow({
       {!selectionMode ? (
         <IconButton
           icon={MenuDotsIcon}
-          accessibilityLabel={`More options for ${track.title || track.uri}`}
+          accessibilityLabel={`More options for ${displayTitle}`}
           size={44}
           iconSize={IconSize.md}
           variant="plain"
@@ -605,14 +559,20 @@ const styles = StyleSheet.create({
   tileTitle: {
     marginTop: Spacing.half,
   },
-  artworkWrap: {
+    artworkWrap: {
     position: 'relative',
     width: '100%',
+  },
+  rowArtwork: {
+    position: 'relative',
+    width: 48,
+    height: 48,
+    flexShrink: 0,
   },
   tileArtwork: {
     width: '100%',
     height: undefined,
-    aspectRatio: 16 / 9,
+    aspectRatio: 16 / 9.5,
     alignSelf: 'stretch',
   },
   playIndicator: {
@@ -625,10 +585,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.25)',
   },
-  durationBadge: {
+    durationBadge: {
     position: 'absolute',
-    right: Spacing.sm,
-    bottom: Spacing.sm,
+    right: Spacing.md,
+    bottom: Spacing.md,
     paddingHorizontal: Spacing.xs,
     paddingVertical: Spacing.half,
     borderRadius: Radius.sm,
@@ -649,14 +609,14 @@ const styles = StyleSheet.create({
   },
   tileMore: {
     position: 'absolute',
-    top: Spacing.xs,
-    right: Spacing.xs,
+    top: Spacing.sm,
+    right: Spacing.sm,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.half,
   },
   rowMain: {

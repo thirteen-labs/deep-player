@@ -4,6 +4,7 @@ import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
 import { TopBar } from '@/components/ui';
 import { Screen } from '@/components/ui/screen';
+import { Spacing } from '@/constants/theme';
 import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
 import { useMotionEnabled } from '@/features/settings/hooks/use-motion';
 import { settingsForRoute } from '@/features/settings/search/settings.search';
@@ -74,9 +75,10 @@ export function SettingsCategoryScreen({
       );
 
   return (
-    <Screen
-      header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} />}
-      scrollRef={scrollRef}>
+          <Screen
+      header={<TopBar showBack showSearch onSearchPress={openSettingsSearch} compactEdges />}
+      scrollRef={scrollRef}
+      contentContainerStyle={{ paddingTop: Spacing.five + Spacing.base }}>
       <SettingsHeader
         title={title}
         subtitle={description}

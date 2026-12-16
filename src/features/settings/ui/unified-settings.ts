@@ -3,17 +3,11 @@
  * for every ordinary setting; this file only adds navigation grouping and the
  * dedicated screens that need their own interaction model.
  */
-import { FolderIcon } from '@solar-icons/react-native/linear/folder';
+import { ClockCircleIcon } from '@solar-icons/react-native/linear/clock-circle';
 import { HistoryIcon } from '@solar-icons/react-native/linear/history';
 import { InfoCircleIcon } from '@solar-icons/react-native/linear/info-circle';
-import { LockKeyholeIcon } from '@solar-icons/react-native/linear/lock-keyhole';
-import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
-import { PaletteIcon } from '@solar-icons/react-native/linear/palette';
 import { PlayIcon } from '@solar-icons/react-native/linear/play';
 import { PlaylistIcon } from '@solar-icons/react-native/linear/playlist';
-import { ServerSquareIcon } from '@solar-icons/react-native/linear/server-square';
-import { ShieldKeyholeIcon } from '@solar-icons/react-native/linear/shield-keyhole';
-import { VideoLibraryIcon } from '@solar-icons/react-native/linear/video-library';
 
 import type { AppIcon } from '@/components/ui/themed-icon';
 
@@ -73,55 +67,6 @@ export interface SettingsShortcut {
 /** Dedicated tools and library screens that sit outside the category pages. */
 export const SETTINGS_SHORTCUTS: SettingsShortcut[] = [
   {
-    title: 'Themes & app icon',
-    description: 'Theme catalog and launcher icon',
-    route: '/settings/appearance/themes',
-    icon: PaletteIcon,
-  },
-  {
-    title: 'Equalizer',
-    description: '10-band presets and gains',
-    route: '/settings/audio/equalizer',
-    icon: MusicNoteIcon,
-  },
-  {
-    title: 'Backup & restore',
-    description: 'Export or import settings',
-    route: '/settings/storage/backup',
-    icon: ServerSquareIcon,
-  },
-  {
-    title: 'Database tools',
-    description: 'SQLite media database',
-    route: '/settings/storage/database',
-    icon: ServerSquareIcon,
-  },
-  {
-    title: 'Private vault',
-    description: 'Hidden folders behind device lock',
-    route: '/settings/private-vault',
-    icon: LockKeyholeIcon,
-    requiresPrivateFolders: true,
-  },
-  {
-    title: 'App lock details',
-    description: 'PIN and biometric preferences',
-    route: '/settings/privacy/app-lock',
-    icon: ShieldKeyholeIcon,
-  },
-  {
-    title: 'Library & permissions',
-    description: 'Scan music and manage file access',
-    route: '/settings/legacy/music',
-    icon: FolderIcon,
-  },
-  {
-    title: 'Video library',
-    description: 'Scan videos and smart lists',
-    route: '/settings/legacy/video',
-    icon: VideoLibraryIcon,
-  },
-  {
     title: 'Video playlist',
     description: 'Saved videos',
     route: '/settings/video-playlist',
@@ -132,6 +77,12 @@ export const SETTINGS_SHORTCUTS: SettingsShortcut[] = [
     description: 'Recently played videos',
     route: '/settings/video-history',
     icon: HistoryIcon,
+  },
+  {
+    title: 'Playtime',
+    description: 'Playback statistics',
+    route: '/settings/playtime',
+    icon: ClockCircleIcon,
   },
   {
     title: 'About & more',

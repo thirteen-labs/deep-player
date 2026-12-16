@@ -1,7 +1,7 @@
 import { AltArrowLeftIcon } from '@solar-icons/react-native/linear/alt-arrow-left';
 import { BellIcon } from '@solar-icons/react-native/linear/bell';
 import { MagnifierIcon } from '@solar-icons/react-native/linear/magnifier';
-import { SortIcon } from '@solar-icons/react-native/linear/sort';
+import { SortVerticalIcon as SortIcon } from '@solar-icons/react-native/linear/sort-vertical';
 import { StarsIcon } from '@solar-icons/react-native/linear/stars';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -45,6 +45,8 @@ type TopBarProps = {
   onLayoutToggle?: () => void;
   /** Show a back button instead of relying on the navigator header. */
   showBack?: boolean;
+  /** Use smaller left/right padding (8-10px) and full width for the bar. */
+  compactEdges?: boolean;
   /** Show the app logo at the start. Tab headers use their own title instead. */
   showLogo?: boolean;
 };
@@ -69,6 +71,7 @@ export function TopBar({
   onLayoutToggle,
   showBack = false,
   showLogo = true,
+  compactEdges = false,
 }: TopBarProps) {
   const { width } = useWindowDimensions();
   const compact = width < 560;
@@ -77,7 +80,7 @@ export function TopBar({
 
   return (
     <View style={styles.container}>
-      <View style={styles.bar}>
+      <View style={[styles.bar, compactEdges && styles.barCompact]}>
         {showBack ? (
           <IconButton
             icon={AltArrowLeftIcon}
@@ -148,6 +151,9 @@ const styles = StyleSheet.create({
     gap: Spacing.base,
     paddingHorizontal: Spacing.lg,
     backgroundColor: 'transparent',
+  },
+  barCompact: {
+    paddingHorizontal: Spacing.sm,
   },
   inlineTitle: {
     flexShrink: 1,

@@ -88,13 +88,12 @@ export default function MusicScreen() {
       setScanError(null);
       try {
         await scanMedia('music', { force });
-        await load();
       } catch (scanError) {
         setScanError(String(scanError));
         console.warn('Music scan failed', scanError);
       }
     },
-    [load],
+    [],
   );
 
   const retryScan = useCallback(
@@ -150,8 +149,6 @@ export default function MusicScreen() {
           </View>
         </LibraryTopBar>
       }>
-      <NowPlayingCard />
-
       {section === 'songs' ? (
         <TrackBrowser
           title="Songs"
@@ -162,6 +159,7 @@ export default function MusicScreen() {
           onRetry={() => void (scanError ? retryScan(true) : load())}
           listKey="music:songs"
           showSearch={false}
+          showTitle={false}
           showTopBarActions
           query={queries.songs}
           onQueryChange={(value) => setQueries((current) => ({ ...current, songs: value }))}
@@ -179,6 +177,7 @@ export default function MusicScreen() {
           onRetry={() => void (scanError ? retryScan(true) : load())}
           listKey="music:favorites"
           showSearch={false}
+          showTitle={false}
           showTopBarActions
           query={queries.favorites}
           onQueryChange={(value) =>
@@ -192,6 +191,8 @@ export default function MusicScreen() {
       {section === 'playlists' ? <PlaylistList /> : null}
       {section === 'albums' ? <AlbumList /> : null}
       {section === 'artists' ? <ArtistList /> : null}
+
+      <NowPlayingCard />
     </Screen>
   );
 }

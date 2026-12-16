@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { preload, type AudioPlayer, type AudioStatus } from 'expo-audio';
+import type { AudioPlaylist, AudioPlaylistLoopMode, AudioPlaylistStatus } from 'expo-audio';
 
 import {
   createInterruptionLedger,
@@ -15,6 +15,7 @@ import {
 } from '@/lib/audio/interruption';
 import { useAppAudio } from '@/lib/audio/player';
 import { useDbStore } from '@/lib/db/store';
+import { usePlaytimeStore } from '@/stores/playtime-store';
 import type { Track } from '@/lib/db/schema';
 import { reportError, runTracked } from '@/lib/errors';
 import { registerAppStateHandler, AppStatePhase } from '@/lib/lifecycle/app-state';
@@ -89,7 +90,6 @@ function clearSleepTimeout() {
 let lastTrackId: string | null = null;
 let interruptionPausedBySystem = false;
 let wasPlayingBeforeBackground = false;
-let lastHandledInterruptionReason = '';
 
 /** expo-audio emits no interruption event, so this ledger infers system stops. */
 const interruption = createInterruptionLedger();
@@ -105,7 +105,6 @@ function clearInterruptionTimer() {
 function clearInterruptionResumeFlags() {
   interruptionPausedBySystem = false;
   wasPlayingBeforeBackground = false;
-  lastHandledInterruptionReason = '';
 }
 
 /** Only write progress to SQLite every few seconds (plus explicit stop/switch events). */
@@ -145,6 +144,36 @@ function dropShuffleCopy(): void {
   preShuffleQueue = null;
 }
 
+/** The playlist engine only gets the tracks up to the current one when playback must stop at its end. */
+function stopAtEndActive(state: {
+  sleepTimer: SleepTimer | null;
+  preferences: PlaybackPreferences;
+}): boolean {
+  return (
+    state.sleepTimer?.kind === 'track' ||
+    state.preferences.autoStopAfterCurrent ||
+    !state.preferences.autoPlayNext
+  );
+}
+
+function loopModeFor(repeatMode: RepeatMode, stopAtEnd: boolean): AudioPlaylistLoopMode {
+  if (stopAtEnd) return 'none';
+  if (repeatMode === 'one') return 'single';
+  if (repeatMode === 'all') return 'all';
+  return 'none';
+}
+
+function sourceOf(track: Track): string {
+  return track.localUri ?? track.uri;
+}
+
+/** Native playlist content last sent to the engine, to skip needless rebuilds. */
+let playlistIds: string[] = [];
+let playlistStopAtEnd = false;
+let playlistLoop: AudioPlaylistLoopMode = 'none';
+/** Status ticks during a programmatic rebuild are stale; ignore them briefly. */
+let statusSuspendUntil = 0;
+
 /** Fisher-Yates copy so callers keep their original array untouched. */
 function shuffled<T>(items: readonly T[]): T[] {
   const result = [...items];
@@ -179,12 +208,12 @@ export type PlayerStore = {
   /** Queue of tracks for auto-advance; empty until a queue is set. */
   queue: Track[];
   queueIndex: number;
-  audioPlayer: AudioPlayer | null;
+  audioPlayer: AudioPlaylist | null;
   /** Bumped when a `didJustFinish` auto-advance has been scheduled (guards double-fires). */
   finishSignal: number;
   /** Last user-facing playback error, or null when playback is healthy. */
   playbackError: string | null;
-  setAudioPlayer: (player: AudioPlayer) => void;
+  setAudioPlayer: (player: AudioPlaylist) => void;
   setSpeed: (rate: number) => void;
   cycleSpeed: () => void;
   setVolume: (volume: number) => void;
@@ -208,6 +237,10 @@ export type PlayerStore = {
   pruneVaultQueue: () => void;
   toggleRepeat: () => void;
   toggleShuffle: () => void;
+  /** Shuffles the current queue, keeping the playing track first. */
+  shuffleQueue: () => void;
+  /** Re-sends the current queue to the native playlist (used after a session restore). */
+  refreshPlaylist: () => void;
   /** Starts, replaces or clears the sleep timer. */
   setSleepTimer: (timer: SleepTimer | null) => void;
   /** Clears the current playback error state. */
@@ -216,7 +249,7 @@ export type PlayerStore = {
   setPlaybackPreferences: (preferences: Partial<PlaybackPreferences>) => void;
   /** Resolves a pending resume prompt. */
   confirmResume: (resume: boolean) => void;
-  syncStatus: (status: AudioStatus) => void;
+  syncStatus: (status: AudioPlaylistStatus) => void;
   handleAppStateChange: (state: string) => void;
 }
 
@@ -237,8 +270,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       {
         showNextTrack: showControls,
         showPreviousTrack: showControls,
-        showSeekBackward: showControls,
-        showSeekForward: showControls,
+        showSeekBackward: false,
+        showSeekForward: false,
         isLiveStream: !showProgress,
       },
     );
@@ -272,17 +305,57 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     }
   };
 
-  const preloadUpcoming = () => {
-    const state = get();
-    if (!state.preferences.preloadNextMedia) return;
-    const upcoming =
-      state.queue[state.queueIndex + 1] ??
-      (state.repeatMode === 'all' ? state.queue[0] : undefined);
-    if (!upcoming) return;
-    // The web implementation returns void; Promise.resolve covers both platforms.
-    void Promise.resolve(preload(upcoming.localUri ?? upcoming.uri)).catch((error: unknown) =>
-      reportError('playback:preload', error),
-    );
+  /**
+   * Makes the native playlist match the queue (or only the prefix up to the
+   * current track when playback must stop at the end of it). A content change
+   * rebuilds the playlist; an index-only change just skips. The playing track
+   * always stays inside the playlist, so lock-screen next/previous work.
+   */
+  const syncPlaylistToQueue = (options: {
+    queue: Track[];
+    queueIndex: number;
+    stopAtEnd: boolean;
+    repeatMode: RepeatMode;
+    position?: number;
+    autoplay?: boolean;
+  }): void => {
+    const { audioPlayer } = get();
+    if (!audioPlayer) return;
+    const { queue, queueIndex, stopAtEnd, repeatMode } = options;
+    if (queue.length === 0 || queueIndex < 0 || queueIndex >= queue.length) return;
+    const sources = stopAtEnd ? queue.slice(0, queueIndex + 1) : queue;
+    const ids = sources.map((track) => track.id);
+    const loop = loopModeFor(repeatMode, stopAtEnd);
+    const changed =
+      ids.length !== playlistIds.length ||
+      ids.some((id, i) => id !== playlistIds[i]) ||
+      playlistStopAtEnd !== stopAtEnd;
+    const position = options.position ?? 0;
+    statusSuspendUntil = Date.now() + 200;
+    try {
+      let skipped = false;
+      if (changed) {
+        audioPlayer.clear();
+        for (const track of sources) audioPlayer.add(sourceOf(track));
+        playlistIds = ids;
+        playlistStopAtEnd = stopAtEnd;
+        audioPlayer.skipTo(queueIndex);
+        skipped = true;
+      } else if (audioPlayer.currentIndex !== queueIndex) {
+        audioPlayer.skipTo(queueIndex);
+        skipped = true;
+      }
+      if (options.position !== undefined && (position > 0 || !skipped)) {
+        void audioPlayer.seekTo(position);
+      }
+      if (audioPlayer.loop !== loop || playlistLoop !== loop) {
+        audioPlayer.loop = loop;
+        playlistLoop = loop;
+      }
+      if (options.autoplay) audioPlayer.play();
+    } catch (error) {
+      console.warn('Playlist sync failed', error);
+    }
   };
 
   const recordHistory = (trackId: string) => {
@@ -317,14 +390,19 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     const { volume, speed, isMuted } = get();
     audioPlayer.volume = volume;
     audioPlayer.muted = isMuted;
-    audioPlayer.setPlaybackRate(speed);
+    audioPlayer.playbackRate = speed;
+    playlistIds = [];
+    playlistStopAtEnd = false;
+    playlistLoop = 'none';
     set({ audioPlayer });
+    // A restored session may already hold a queue before the engine exists.
+    get().refreshPlaylist();
   },
 
   setSpeed: (rate) => {
     set({ speed: rate });
     const player = get().audioPlayer;
-    if (player) player.setPlaybackRate(rate);
+    if (player) player.playbackRate = rate;
   },
 
   cycleSpeed: () => {
@@ -366,47 +444,50 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   syncStatus: (status) => {
+    // Status ticks emitted while a playlist rebuild runs describe a half-built
+    // playlist; skip them and let the next real tick update the store.
+    if (Date.now() < statusSuspendUntil) return;
     const state = get();
     const update: Partial<PlayerStore> = {};
     if (state.isPlaying !== status.playing) update.isPlaying = status.playing;
     if (state.isBuffering !== status.isBuffering) update.isBuffering = status.isBuffering;
-    if (state.speed !== status.playbackRate) update.speed = status.playbackRate;
-    if (status.duration > 0 && state.duration !== status.duration) update.duration = status.duration;
-    if (status.playbackState === 'failed') {
-      if (state.playbackError !== 'Playback failed. Please try again.') {
-        update.playbackError = 'Playback failed. Please try again.';
-      }
-      if (state.isPlaying) update.isPlaying = false;
-      clearInterruptionResumeFlags();
-      deactivateLockScreenOnStop();
-    } else if (state.playbackError && status.playbackState === 'ready') {
-      update.playbackError = null;
+    if (Math.abs(state.speed - status.playbackRate) > 0.001) update.speed = status.playbackRate;
+    if (status.duration > 0 && Math.abs(state.duration - status.duration) > 0.05) {
+      update.duration = status.duration;
     }
-    const playbackPrefs = state.preferences;
+    if (state.playbackError && status.playing) update.playbackError = null;
+
+    // The native playlist moved to another item: a lock-screen next/previous
+    // press or native auto-advance. Adopt that track so the UI follows it.
+    let adopted: Track | null = null;
+    if (
+      state.track !== null &&
+      state.queue.length > 0 &&
+      status.currentIndex >= 0 &&
+      status.currentIndex < state.queue.length &&
+      status.currentIndex !== state.queueIndex
+    ) {
+      const candidate = state.queue[status.currentIndex];
+      if (candidate && candidate.id !== state.track.id) {
+        adopted = candidate;
+        const atEnd = state.duration > 0 && state.currentTime >= state.duration - 1.5;
+        if (atEnd) clearPersistedProgress(state.track.id);
+        else persistProgress(state.track.id, state.currentTime, true);
+        lastPersisted = null;
+        resumeGuard = null;
+        update.track = candidate;
+        update.queueIndex = status.currentIndex;
+        update.currentTime = 0;
+        update.duration = candidate.durationMs / 1000;
+        update.playbackError = null;
+      }
+    }
+
     if (status.didJustFinish) {
       interruptionPausedBySystem = false;
-      lastHandledInterruptionReason = '';
-    } else if (
-      status.isBuffering &&
-      status.reasonForWaitingToPlay &&
-      /interruption/i.test(status.reasonForWaitingToPlay)
-    ) {
-      const reason = status.reasonForWaitingToPlay;
-      if (reason !== lastHandledInterruptionReason) {
-        lastHandledInterruptionReason = reason;
-        interruptionPausedBySystem = true;
-        if (!playbackPrefs.continueAfterInterruption && state.isPlaying) {
-          get().pause();
-        } else if (playbackPrefs.continueAfterInterruption) {
-          wasPlayingBeforeBackground = true;
-        }
-      }
     } else if (interruptionPausedBySystem && status.playing) {
       interruptionPausedBySystem = false;
       wasPlayingBeforeBackground = false;
-      lastHandledInterruptionReason = '';
-    } else if (!status.isBuffering) {
-      lastHandledInterruptionReason = '';
     }
 
     // A stop we never asked for means the system took the audio session.
@@ -425,61 +506,58 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       ) &&
       noteSystemStop(interruption)
     ) {
-      set({ isPlaying: false });
+      update.isPlaying = false;
       clearInterruptionTimer();
       interruptionTimer = setTimeout(resumeAfterInterruption, RESUME_DELAY_MS);
     }
 
-    const trackId = state.track?.id ?? null;
+    const trackId = (adopted ?? state.track)?.id ?? null;
     if (status.didJustFinish) resumeGuard = null;
     const waitingForResume =
       !status.didJustFinish &&
       trackId != null &&
       resumeGuard?.trackId === trackId &&
       status.currentTime < resumeGuard.target - 2;
-    if (!waitingForResume && state.currentTime !== status.currentTime) {
+    if (!adopted && !waitingForResume && state.currentTime !== status.currentTime) {
       update.currentTime = status.currentTime;
     }
+
+    // The playlist reached its end (last track, or a stop-at-end prefix).
+    if (status.didJustFinish && state.track && state.finishSignal === 0) {
+      update.finishSignal = 1;
+      update.isPlaying = false;
+      if (state.sleepTimer?.kind === 'track') update.sleepTimer = null;
+    } else if (!status.didJustFinish && state.finishSignal !== 0) {
+      update.finishSignal = 0;
+    }
+
     if (Object.keys(update).length > 0) set(update);
 
+    // Track real playback time for the Playtime page.
+    if (trackId) {
+      usePlaytimeStore.getState().recordSample('music', status.currentTime, status.playing);
+    }
+
     // Keep a resumable position without hammering SQLite on every status tick.
-    if (!waitingForResume) {
-      if (resumeGuard?.trackId === trackId) resumeGuard = null;
-      if (status.didJustFinish && state.track) {
-        clearPersistedProgress(state.track.id);
-      } else if (status.playing && state.track && status.duration > 0) {
-        persistProgress(state.track.id, status.currentTime);
-      }
-    }
-
-    // Refresh the lock-screen metadata when the playing track changes.
-    if (trackId && trackId !== lastTrackId) {
-      lastTrackId = trackId;
-      state.setLockScreenMetadata(state.track);
-    }
-
-    // Advance when a track finishes; "repeat one" replays it instead of skipping.
-    if (status.didJustFinish && state.track && state.finishSignal === 0) {
-      if (
-        state.sleepTimer?.kind === 'track' ||
-        state.preferences.autoStopAfterCurrent ||
-        !state.preferences.autoPlayNext
-      ) {
-        // Sleep timer / auto-stop / "autoplay next" off: stop at track end.
-        set({ finishSignal: 1, isPlaying: false });
-        if (state.sleepTimer?.kind === 'track') set({ sleepTimer: null });
+    if (status.didJustFinish && state.track) {
+      clearPersistedProgress(state.track.id);
+      if (state.finishSignal === 0) {
         state.audioPlayer?.pause();
         deactivateLockScreenOnStop();
-      } else if (state.repeatMode === 'one') {
-        void state.audioPlayer?.seekTo(0);
-        state.audioPlayer?.play();
-        set({ currentTime: 0, isPlaying: true, finishSignal: 1 });
-      } else {
-        set({ finishSignal: 1 });
-        get().next();
       }
-    } else if (!status.didJustFinish && state.finishSignal !== 0) {
-      set({ finishSignal: 0 });
+    } else if (!waitingForResume && !adopted && status.playing && state.track && status.duration > 0) {
+      if (resumeGuard?.trackId === trackId) resumeGuard = null;
+      persistProgress(state.track.id, status.currentTime);
+    }
+
+    // Refresh the lock-screen metadata and history when the track changes.
+    if (adopted) {
+      lastTrackId = adopted.id;
+      activateLockScreen(adopted);
+      if (status.playing) recordHistory(adopted.id);
+    } else if (trackId && trackId !== lastTrackId) {
+      lastTrackId = trackId;
+      state.setLockScreenMetadata(state.track);
     }
   },
 
@@ -490,6 +568,19 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     notePlayIntent(interruption);
     if (current && current.id !== track.id) {
       persistProgress(current.id, currentTime, true);
+    }
+
+    // The playing track must always be in the queue. A track that is not in
+    // the queue yet goes right after the current one (or becomes the queue).
+    let { queue, queueIndex } = get();
+    let index = queue.findIndex((item) => item.id === track.id);
+    if (queue.length === 0) {
+      queue = [track];
+      index = 0;
+    } else if (index === -1) {
+      const insertAt = Math.min(Math.max(queueIndex + 1, 0), queue.length);
+      queue = [...queue.slice(0, insertAt), track, ...queue.slice(insertAt)];
+      index = insertAt;
     }
 
     const durationSeconds = track.durationMs / 1000;
@@ -506,23 +597,25 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
 
     set({
       track,
+      queue,
+      queueIndex: index,
       isPlaying: !askResume,
       currentTime: resumeAt,
       duration: durationSeconds,
       pendingResume: askResume ? { track, seconds: saved } : null,
       playbackError: null,
+      finishSignal: 0,
     });
     activateLockScreen(track);
-    preloadUpcoming();
-    try {
-      audioPlayer?.replace(track.localUri ?? track.uri);
-      if (resumeAt > 0) void audioPlayer?.seekTo(resumeAt);
-    } catch (error) {
-      console.warn('Audio replace failed', error);
-      set({ isPlaying: false, playbackError: 'This track could not be loaded.' });
-      deactivateLockScreenOnStop();
-      return;
-    }
+    lastTrackId = track.id;
+    syncPlaylistToQueue({
+      queue,
+      queueIndex: index,
+      stopAtEnd: stopAtEndActive(get()),
+      repeatMode: get().repeatMode,
+      position: resumeAt,
+      autoplay: !askResume,
+    });
 
     if (askResume) {
       // Wait for the registered prompt before starting playback.
@@ -537,19 +630,13 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       return;
     }
 
-    try {
-      audioPlayer?.play();
-    } catch (error) {
-      console.warn('Audio play failed', error);
-      set({ isPlaying: false, playbackError: 'Playback could not be started.' });
-      return;
-    }
     recordHistory(track.id);
   },
 
   confirmResume: (resume) => {
     const pending = get().pendingResume;
-    if (!pending) return;
+    const player = get().audioPlayer;
+    if (!pending || !player) return;
     notePlayIntent(interruption);
     const target = resume ? pending.seconds : 0;
     lastPersisted = { trackId: pending.track.id, seconds: target };
@@ -557,10 +644,10 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     else {
       resumeGuard = null;
       set({ currentTime: 0 });
-      void get().audioPlayer?.seekTo(0);
+      void player.seekTo(0);
     }
-    set({ pendingResume: null, isPlaying: true });
-    get().audioPlayer?.play();
+    set({ pendingResume: null, isPlaying: true, finishSignal: 0 });
+    player.play();
     recordHistory(pending.track.id);
   },
 
@@ -586,7 +673,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   clearPlaybackError: () => set({ playbackError: null }),
 
   togglePlay: () => {
-    const { audioPlayer, isPlaying, track, currentTime } = get();
+    const { audioPlayer, isPlaying, track, currentTime, queue, queueIndex, finishSignal } = get();
     if (isPlaying) {
       persistProgress(track?.id, currentTime, true);
       clearInterruptionResumeFlags();
@@ -599,13 +686,26 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     }
     clearInterruptionResumeFlags();
     notePlayIntent(interruption);
-    set({ isPlaying: true, playbackError: null });
+    // After a finish the playlist sits at the end, so resume restarts the track.
+    const startAt = finishSignal !== 0 ? 0 : currentTime;
+    set({ isPlaying: true, playbackError: null, finishSignal: 0, currentTime: startAt });
     activateLockScreen(track);
-    try {
-      audioPlayer?.play();
-    } catch (error) {
-      console.warn('Audio play failed', error);
-      set({ isPlaying: false, playbackError: 'Playback could not be started.' });
+    if (track && queue.length > 0 && queueIndex >= 0) {
+      syncPlaylistToQueue({
+        queue,
+        queueIndex,
+        stopAtEnd: stopAtEndActive(get()),
+        repeatMode: get().repeatMode,
+        position: startAt,
+        autoplay: true,
+      });
+    } else {
+      try {
+        audioPlayer?.play();
+      } catch (error) {
+        console.warn('Audio play failed', error);
+        set({ isPlaying: false, playbackError: 'Playback could not be started.' });
+      }
     }
   },
 
@@ -615,16 +715,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     if (finishSignal === 0) persistProgress(current?.id, currentTime, true);
     lastPersisted = null;
     resumeGuard = null;
-    const nextIndex = queueIndex + 1;
-    let target: Track | null = null;
-    let targetIndex = nextIndex;
-    if (nextIndex < queue.length) {
-      target = queue[nextIndex];
-    } else if (repeatMode === 'all' && queue.length > 0) {
-      target = queue[0];
-      targetIndex = 0;
+    let targetIndex = queueIndex + 1;
+    if (targetIndex >= queue.length) {
+      targetIndex = repeatMode === 'all' && queue.length > 0 ? 0 : -1;
     }
-    if (target) {
+    const target = targetIndex >= 0 ? queue[targetIndex] : undefined;
+    if (target && targetIndex >= 0) {
       set({
         track: target,
         queueIndex: targetIndex,
@@ -632,24 +728,24 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         currentTime: 0,
         duration: target.durationMs / 1000,
         playbackError: null,
+        finishSignal: 0,
       });
       activateLockScreen(target);
-      preloadUpcoming();
       notePlayIntent(interruption);
-      try {
-        audioPlayer?.replace(target.localUri ?? target.uri);
-        audioPlayer?.play();
-      } catch (error) {
-        console.warn('Audio next failed', error);
-        set({ isPlaying: false, playbackError: 'This track could not be loaded.' });
-        deactivateLockScreenOnStop();
-        return;
-      }
+      lastTrackId = target.id;
+      syncPlaylistToQueue({
+        queue,
+        queueIndex: targetIndex,
+        stopAtEnd: stopAtEndActive(get()),
+        repeatMode,
+        position: 0,
+        autoplay: true,
+      });
       recordHistory(target.id);
     } else if (repeatMode === 'one') {
       audioPlayer?.seekTo(0);
       audioPlayer?.play();
-      set({ isPlaying: true, currentTime: 0 });
+      set({ isPlaying: true, currentTime: 0, finishSignal: 0 });
     } else {
       set({ isPlaying: false });
       audioPlayer?.pause();
@@ -657,7 +753,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   },
 
   previous: () => {
-    const { audioPlayer, queue, queueIndex, currentTime, track: current } = get();
+    const { audioPlayer, queue, queueIndex, repeatMode, currentTime, track: current } = get();
     if (currentTime > 3) {
       persistProgress(current?.id, 0, true);
       audioPlayer?.seekTo(0);
@@ -668,27 +764,28 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     lastPersisted = null;
     resumeGuard = null;
     if (queueIndex > 0) {
-      const target = queue[queueIndex - 1];
+      const targetIndex = queueIndex - 1;
+      const target = queue[targetIndex];
       set({
         track: target,
-        queueIndex: queueIndex - 1,
+        queueIndex: targetIndex,
         isPlaying: true,
         currentTime: 0,
         duration: target.durationMs / 1000,
         playbackError: null,
+        finishSignal: 0,
       });
       activateLockScreen(target);
-      preloadUpcoming();
       notePlayIntent(interruption);
-      try {
-        audioPlayer?.replace(target.localUri ?? target.uri);
-        audioPlayer?.play();
-      } catch (error) {
-        console.warn('Audio previous failed', error);
-        set({ isPlaying: false, playbackError: 'This track could not be loaded.' });
-        deactivateLockScreenOnStop();
-        return;
-      }
+      lastTrackId = target.id;
+      syncPlaylistToQueue({
+        queue,
+        queueIndex: targetIndex,
+        stopAtEnd: stopAtEndActive(get()),
+        repeatMode,
+        position: 0,
+        autoplay: true,
+      });
       recordHistory(target.id);
     } else {
       audioPlayer?.seekTo(0);
@@ -701,38 +798,85 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     const target = Math.max(0, seconds);
     resumeGuard = track ? { trackId: track.id, target } : null;
     set({ currentTime: target });
-    audioPlayer?.seekTo(target);
+    void audioPlayer?.seekTo(target);
   },
 
   seekBy: (seconds) => get().seekTo(get().currentTime + seconds),
 
   setQueue: (tracks, index = 0) => {
-    const { shuffleMode } = get();
+    const { shuffleMode, audioPlayer, track: current } = get();
+    if (tracks.length === 0) {
+      dropShuffleCopy();
+      // The playing track always stays in the queue, so an empty list never
+      // leaves playback without a queue.
+      if (current) {
+        set({ queue: [current], queueIndex: 0 });
+        syncPlaylistToQueue({
+          queue: [current],
+          queueIndex: 0,
+          stopAtEnd: stopAtEndActive(get()),
+          repeatMode: get().repeatMode,
+          position: get().currentTime,
+          autoplay: get().isPlaying,
+        });
+        return;
+      }
+      audioPlayer?.clear();
+      playlistIds = [];
+      playlistStopAtEnd = false;
+      set({ queue: [], queueIndex: -1 });
+      return;
+    }
+    const safeIndex = Math.min(Math.max(index, 0), tracks.length - 1);
     if (shuffleMode !== 'on' || tracks.length < 2) {
       dropShuffleCopy();
-      set({ queue: tracks, queueIndex: index });
-      preloadUpcoming();
+      set({ queue: tracks, queueIndex: safeIndex });
+      syncPlaylistToQueue({
+        queue: tracks,
+        queueIndex: safeIndex,
+        stopAtEnd: stopAtEndActive(get()),
+        repeatMode: get().repeatMode,
+        position: 0,
+        autoplay: false,
+      });
       return;
     }
     // Remember the requested order so shuffle-off can restore it (fix-list M3).
-    preShuffleQueue = { queue: tracks, index };
+    preShuffleQueue = { queue: tracks, index: safeIndex };
     // Keep the requested track first, shuffle everything after it.
-    const selected = tracks[index] ?? tracks[0];
-    const rest = shuffled(tracks.filter((_, i) => i !== index));
-    set({ queue: [selected, ...rest], queueIndex: 0 });
-    preloadUpcoming();
+    const selected = tracks[safeIndex] ?? tracks[0];
+    const rest = shuffled(tracks.filter((_, i) => i !== safeIndex));
+    const nextQueue = [selected, ...rest];
+    set({ queue: nextQueue, queueIndex: 0 });
+    syncPlaylistToQueue({
+      queue: nextQueue,
+      queueIndex: 0,
+      stopAtEnd: stopAtEndActive(get()),
+      repeatMode: get().repeatMode,
+      position: 0,
+      autoplay: false,
+    });
   },
 
   playNext: (track) => {
     dropShuffleCopy();
-    const { queue, queueIndex, track: current } = get();
+    const { audioPlayer, queue, queueIndex, track: current } = get();
     if (!current) {
       set({ queue: [track], queueIndex: 0 });
       get().play(track);
       return;
     }
     const insertAt = Math.max(0, queueIndex + 1);
-    set({ queue: [...queue.slice(0, insertAt), track, ...queue.slice(insertAt)] });
+    const nextQueue = [...queue.slice(0, insertAt), track, ...queue.slice(insertAt)];
+    set({ queue: nextQueue });
+    syncPlaylistToQueue({
+      queue: nextQueue,
+      queueIndex,
+      stopAtEnd: stopAtEndActive(get()),
+      repeatMode: get().repeatMode,
+      position: get().currentTime,
+      autoplay: get().isPlaying && Boolean(audioPlayer),
+    });
   },
 
   addToQueue: (track) => {
@@ -743,56 +887,90 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       get().play(track);
       return;
     }
-    set({ queue: [...queue, track] });
+    const nextQueue = [...queue, track];
+    set({ queue: nextQueue });
+    syncPlaylistToQueue({
+      queue: nextQueue,
+      queueIndex: get().queueIndex,
+      stopAtEnd: stopAtEndActive(get()),
+      repeatMode: get().repeatMode,
+      position: get().currentTime,
+      autoplay: get().isPlaying,
+    });
   },
 
   removeFromQueue: (index) => {
     dropShuffleCopy();
-    const { audioPlayer, queue, queueIndex, isPlaying, track, currentTime } = get();
+    const { audioPlayer, queue, queueIndex, isPlaying, track, currentTime, repeatMode } = get();
     if (index < 0 || index >= queue.length) return;
     const wasCurrent = index === queueIndex;
-    const nextTrack = queue[index + 1];
     if (wasCurrent) persistProgress(track?.id, currentTime, true);
-    set((s) => ({
-      queue: s.queue.filter((_, i) => i !== index),
-      queueIndex: s.queueIndex > index ? s.queueIndex - 1 : s.queueIndex,
-    }));
+    const nextQueue = queue.filter((_, i) => i !== index);
     if (wasCurrent) {
       resumeGuard = null;
+      const nextTrack = index < nextQueue.length ? nextQueue[index] : undefined;
       if (nextTrack) {
+        lastPersisted = null;
         set({
+          queue: nextQueue,
           track: nextTrack,
           queueIndex: index,
           isPlaying,
           currentTime: 0,
           duration: nextTrack.durationMs / 1000,
           playbackError: null,
+          finishSignal: 0,
         });
-        try {
-          audioPlayer?.replace(nextTrack.localUri ?? nextTrack.uri);
-          if (isPlaying) audioPlayer?.play();
-        } catch (error) {
-          console.warn('Audio queue replace failed', error);
-          set({ isPlaying: false, playbackError: 'This track could not be loaded.' });
-        }
+        activateLockScreen(nextTrack);
+        lastTrackId = nextTrack.id;
+        if (isPlaying) notePlayIntent(interruption);
+        syncPlaylistToQueue({
+          queue: nextQueue,
+          queueIndex: index,
+          stopAtEnd: stopAtEndActive(get()),
+          repeatMode,
+          position: 0,
+          autoplay: isPlaying,
+        });
       } else {
+        // The last current track was removed: nothing is playing any more.
+        lastPersisted = null;
+        if (nextQueue.length === 0) {
+          playlistIds = [];
+          playlistStopAtEnd = false;
+          audioPlayer?.clear();
+        } else {
+          audioPlayer?.pause();
+        }
+        deactivateLockScreenOnStop();
         set({
+          queue: nextQueue,
           track: null,
           queueIndex: -1,
           isPlaying: false,
           currentTime: 0,
           duration: 0,
           playbackError: null,
+          finishSignal: 0,
         });
-        audioPlayer?.pause();
-        deactivateLockScreenOnStop();
       }
+      return;
     }
+    const nextIndex = index < queueIndex ? queueIndex - 1 : queueIndex;
+    set({ queue: nextQueue, queueIndex: nextIndex });
+    syncPlaylistToQueue({
+      queue: nextQueue,
+      queueIndex: nextIndex,
+      stopAtEnd: stopAtEndActive(get()),
+      repeatMode,
+      position: currentTime,
+      autoplay: isPlaying,
+    });
   },
 
   moveQueueItem: (fromIndex, toIndex) => {
     dropShuffleCopy();
-    const { queue, queueIndex } = get();
+    const { queue, queueIndex, currentTime, isPlaying, repeatMode } = get();
     if (
       fromIndex < 0 ||
       toIndex < 0 ||
@@ -812,6 +990,14 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     else if (fromIndex > queueIndex && toIndex <= queueIndex) nextIndex = queueIndex + 1;
 
     set({ queue: nextQueue, queueIndex: nextIndex });
+    syncPlaylistToQueue({
+      queue: nextQueue,
+      queueIndex: nextIndex,
+      stopAtEnd: stopAtEndActive(get()),
+      repeatMode,
+      position: currentTime,
+      autoplay: isPlaying,
+    });
   },
 
   clearQueue: () => {
@@ -823,6 +1009,9 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     clearInterruptionTimer();
     noteUserPause(interruption);
     audioPlayer?.pause();
+    audioPlayer?.clear();
+    playlistIds = [];
+    playlistStopAtEnd = false;
     deactivateLockScreenOnStop();
     set({
       queue: [],
@@ -832,6 +1021,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       currentTime: 0,
       duration: 0,
       playbackError: null,
+      finishSignal: 0,
     });
   },
 
@@ -853,12 +1043,32 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       nextIndex = kept.findIndex((track) => track.id === state.track?.id);
     }
     set({ queue: kept, queueIndex: nextIndex });
+    if (kept.length > 0 && nextIndex >= 0) {
+      syncPlaylistToQueue({
+        queue: kept,
+        queueIndex: nextIndex,
+        stopAtEnd: stopAtEndActive(get()),
+        repeatMode: get().repeatMode,
+        position: get().currentTime,
+        autoplay: get().isPlaying,
+      });
+    }
   },
 
-  toggleRepeat: () =>
-    set((state) => ({
-      repeatMode: state.repeatMode === 'off' ? 'one' : state.repeatMode === 'one' ? 'all' : 'off',
-    })),
+  toggleRepeat: () => {
+    const { repeatMode } = get();
+    const next: RepeatMode = repeatMode === 'off' ? 'one' : repeatMode === 'one' ? 'all' : 'off';
+    set({ repeatMode: next });
+    const state = get();
+    if (state.track && state.queue.length > 0 && state.queueIndex >= 0) {
+      syncPlaylistToQueue({
+        queue: state.queue,
+        queueIndex: state.queueIndex,
+        stopAtEnd: stopAtEndActive(state),
+        repeatMode: next,
+      });
+    }
+  },
 
   setSleepTimer: (timer) => {
     clearSleepTimeout();
@@ -872,11 +1082,13 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         Math.max(0, timer.minutes) * 60_000,
       );
     }
+    const before = stopAtEndActive(get());
     set({ sleepTimer: timer });
+    if (before !== stopAtEndActive(get())) get().refreshPlaylist();
   },
 
   toggleShuffle: () => {
-    const { shuffleMode, queue, queueIndex, track } = get();
+    const { shuffleMode, queue, queueIndex, track, currentTime, isPlaying, repeatMode } = get();
     const next: ShuffleMode = shuffleMode === 'off' ? 'on' : 'off';
     if (next === 'off') {
       // Restore the exact pre-shuffle order and drop the saved copy. The index
@@ -890,16 +1102,24 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         const currentId = track?.id ?? queue[queueIndex]?.id;
         const restoredIndex =
           original.queue.findIndex((item) => item.id === currentId);
+        const restoredQueueIndex =
+          restoredIndex >= 0
+            ? restoredIndex
+            : Math.min(Math.max(original.index, 0), Math.max(0, original.queue.length - 1));
         set({
           shuffleMode: next,
           queue: original.queue,
-          queueIndex:
-            restoredIndex >= 0
-              ? restoredIndex
-              : Math.min(Math.max(original.index, 0), Math.max(0, original.queue.length - 1)),
+          queueIndex: restoredQueueIndex,
+        });
+        syncPlaylistToQueue({
+          queue: original.queue,
+          queueIndex: restoredQueueIndex,
+          stopAtEnd: stopAtEndActive(get()),
+          repeatMode,
+          position: currentTime,
+          autoplay: isPlaying,
         });
       }
-      preloadUpcoming();
       return;
     }
     preShuffleQueue = { queue: [...queue], index: queueIndex };
@@ -908,12 +1128,59 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       queue.filter((item, i) => i !== queueIndex && (!playing || item.id !== playing.id)),
     );
     const reordered = playing ? [playing, ...remaining] : remaining;
-    set({ shuffleMode: next, queue: reordered, queueIndex: playing ? 0 : -1 });
-    preloadUpcoming();
+    const reorderedIndex = playing ? 0 : -1;
+    set({ shuffleMode: next, queue: reordered, queueIndex: reorderedIndex });
+    syncPlaylistToQueue({
+      queue: reordered,
+      queueIndex: reorderedIndex,
+      stopAtEnd: stopAtEndActive(get()),
+      repeatMode,
+      position: currentTime,
+      autoplay: isPlaying,
+    });
+  },
+
+  shuffleQueue: () => {
+    const { shuffleMode, queue, queueIndex, track, currentTime, isPlaying, repeatMode } = get();
+    if (queue.length < 2) {
+      if (shuffleMode !== 'on') set({ shuffleMode: 'on' });
+      return;
+    }
+    // Keep the original order once, so shuffle-off can still restore it.
+    if (!preShuffleQueue) preShuffleQueue = { queue: [...queue], index: queueIndex };
+    const playing = track ?? queue[queueIndex] ?? null;
+    const remaining = shuffled(
+      queue.filter((item, i) => i !== queueIndex && (!playing || item.id !== playing.id)),
+    );
+    const reordered = playing ? [playing, ...remaining] : remaining;
+    const reorderedIndex = playing ? 0 : -1;
+    set({ shuffleMode: 'on', queue: reordered, queueIndex: reorderedIndex });
+    syncPlaylistToQueue({
+      queue: reordered,
+      queueIndex: reorderedIndex,
+      stopAtEnd: stopAtEndActive(get()),
+      repeatMode,
+      position: currentTime,
+      autoplay: isPlaying,
+    });
+  },
+
+  refreshPlaylist: () => {
+    const state = get();
+    if (!state.audioPlayer || !state.track || state.queue.length === 0 || state.queueIndex < 0) return;
+    syncPlaylistToQueue({
+      queue: state.queue,
+      queueIndex: state.queueIndex,
+      stopAtEnd: stopAtEndActive(state),
+      repeatMode: state.repeatMode,
+      position: state.currentTime,
+      autoplay: state.isPlaying,
+    });
   },
 
   setPlaybackPreferences: (preferences) => {
     const previous = get().preferences;
+    const stopBefore = stopAtEndActive(get());
     const next: PlaybackPreferences = {
       ...previous,
       ...preferences,
@@ -923,7 +1190,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       },
     };
     set({ preferences: next });
-    if (!previous.preloadNextMedia && next.preloadNextMedia) preloadUpcoming();
+    if (stopBefore !== stopAtEndActive(get())) get().refreshPlaylist();
     if (!next.notificationControls) {
       get().audioPlayer?.setActiveForLockScreen(false);
     } else if (get().track) {
@@ -1092,6 +1359,10 @@ export async function restorePlayerSession(): Promise<void> {
   if (audioPlayer) {
     audioPlayer.volume = volume;
     audioPlayer.muted = isMuted;
-    audioPlayer.setPlaybackRate(speed);
+    audioPlayer.playbackRate = speed;
   }
+  playlistIds = [];
+  playlistStopAtEnd = false;
+  playlistLoop = 'none';
+  usePlayerStore.getState().refreshPlaylist();
 }

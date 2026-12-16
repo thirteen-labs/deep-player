@@ -1,16 +1,22 @@
-import { useAudioPlayer, useAudioPlayerStatus, type AudioPlayer, type AudioStatus } from 'expo-audio';
+import {
+  useAudioPlaylist,
+  useAudioPlaylistStatus,
+  type AudioPlaylist,
+  type AudioPlaylistStatus,
+} from 'expo-audio';
 
 export type AudioHandle = {
-  player: AudioPlayer;
-  status: AudioStatus;
+  player: AudioPlaylist;
+  status: AudioPlaylistStatus;
 };
 
 /**
- * Wraps the shared `expo-audio` player: the player handle plus a status object
- * that updates on the player's `updateInterval`.
+ * Wraps the shared `expo-audio` playlist player: the playlist handle keeps the
+ * whole queue so the OS lock screen can show next/previous controls and
+ * auto-advance runs in native code. Status updates come every 250ms.
  */
 export function useAppAudio(): AudioHandle {
-  const player = useAudioPlayer(null, { updateInterval: 250 });
-  const status = useAudioPlayerStatus(player);
-  return { player, status };
+  const playlist = useAudioPlaylist({ sources: [], updateInterval: 250, loop: 'none' });
+  const status = useAudioPlaylistStatus(playlist);
+  return { player: playlist, status };
 }

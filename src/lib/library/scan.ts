@@ -365,6 +365,14 @@ async function scan(
   const seenDedupeKeys = folders.detectDuplicates ? new Set<string>() : null;
 
   const scanned: Track[] = [];
+  // Throttled publishing keeps the UI current without rebuilding the whole
+  // library after every 500-row page.
+  let pagesCompleted = 0;
+  let publishDirty = false;
+  let lastPublishedAt = 0;
+  let pruned = false;
+  const PUBLISH_EVERY_PAGES = 2;
+  const PUBLISH_INTERVAL_MS = 1500;
   // Ids the media store returned in this run, plus ids that could not be read.
   // Both sets keep the prune step from deleting a row for a live asset.
   const seenIds = new Set<string>();
@@ -472,8 +480,20 @@ async function scan(
     report({ phase: 'saving' });
     await upsertTracks(pageTracks);
     scanned.push(...pageTracks);
-    // Publish the finished page so open lists fill while the scan still runs.
-    await useDbStore.getState().load();
+    // Publish progress on the first page, then at a throttled cadence. The
+    // final publish below also covers pruning and any unpublished page.
+    pagesCompleted += 1;
+    publishDirty = true;
+    const now = Date.now();
+    const shouldPublish =
+      pagesCompleted === 1 ||
+      pagesCompleted % PUBLISH_EVERY_PAGES === 0 ||
+      now - lastPublishedAt >= PUBLISH_INTERVAL_MS;
+    if (shouldPublish) {
+      await useDbStore.getState().load();
+      lastPublishedAt = now;
+      publishDirty = false;
+    }
 
     if (page.length < SCAN_PAGE_SIZE) break;
   }
@@ -492,7 +512,14 @@ async function scan(
     if (missing.length > 0) {
       report({ phase: 'saving' });
       await pruneMissingTracks(missing);
+      pruned = true;
     }
+  }
+
+  // Publish any unpublished page or prune result. Cancelled runs publish only
+  // their already-persisted partial progress.
+  if (publishDirty || (!shouldCancel() && pruned)) {
+    await useDbStore.getState().load();
   }
 
   perfMeasure(`scan:${mediaType}:duration`, startMark);

@@ -1,21 +1,22 @@
+import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { CheckCircleIcon } from '@solar-icons/react-native/linear/check-circle';
-import { CloseIcon } from '@solar-icons/react-native/linear/close';
-import { FilterIcon } from '@solar-icons/react-native/linear/filter';
+import { CloseIcon } from '@solar-icons/react-native/linear/close';
+
 import { HeartIcon } from '@solar-icons/react-native/linear/heart';
 import { MenuDotsIcon } from '@solar-icons/react-native/linear/menu-dots';
 import { MusicNoteIcon } from '@solar-icons/react-native/linear/music-note';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { TrackRow } from '@/components/track-row';
 import { ThemedText } from '@/components/themed-text';
+import { ThemedIcon } from '@/components/ui/themed-icon';
 import {
-  AppBottomSheet,
   AppButton,
   IconButton,
-  MediaArtwork,
   MediaItemNotice,
   PressableScale,
   SectionCard,
@@ -24,14 +25,13 @@ import {
 } from '@/components/ui';
 import { useListActionsStore } from '@/stores/list-actions-store';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { IconSize, Radius } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
 import { useDbStore, type Track } from '@/lib/db/store';
 import { usePlayerStore } from '@/stores/player-store';
 import { openTrackSheet } from '@/stores/track-sheet-store';
 
 import {
-  MediaFilterSheet,
   MediaListStatePanel,
   MediaListStateView,
   MediaListToolbar,
@@ -40,7 +40,6 @@ import {
 import {
   useAdaptiveColumns,
   useLibraryQueryContext,
-  useMediaFilter,
   useMediaLayout,
   useMediaListState,
   useMediaQuery,
@@ -65,6 +64,8 @@ type TrackBrowserProps = {
   layout?: 'grid' | 'list';
   onLayoutChange?: (layout: 'grid' | 'list') => void;
   showSearch?: boolean;
+  /** Hide the section title below an external search bar. */
+  showTitle?: boolean;
   /** Controlled search term, for a search field outside this list. */
   query?: string;
   onQueryChange?: (value: string) => void;
@@ -86,6 +87,7 @@ export function TrackBrowser({
   layout: controlledLayout,
   onLayoutChange,
   showSearch = true,
+  showTitle = true,
   query: controlledQuery,
   onQueryChange: onControlledQueryChange,
   lockedFilter,
@@ -96,21 +98,17 @@ export function TrackBrowser({
   const { layout: listLayout, preference } = useMediaLayout(resolvedListKey, 'music');
   const layout = controlledLayout ?? listLayout;
   const columns = useAdaptiveColumns(preference.columns);
-  const { filter, setFilter, clearFilter } = useMediaFilter(resolvedListKey);
   const queryContext = useLibraryQueryContext();
-  const theme = useTheme();
 
   const [localQuery, setLocalQuery] = useState('');
   // A caller may own the search term and show the only search field above the
   // list; such callers pass `showSearch={false}` so this row has no field.
   const query = controlledQuery ?? localQuery;
   const setQuery = onControlledQueryChange ?? setLocalQuery;
-  const [sheetVersion, setSheetVersion] = useState(0);
-  const filterSheetRef = useRef<ComponentRef<typeof AppBottomSheet>>(null);
 
   const effectiveFilter = useMemo<MediaFilter>(
-    () => ({ ...filter, mediaTypes: ['music'], ...lockedFilter }),
-    [filter, lockedFilter],
+    () => ({ mediaTypes: ['music'], ...lockedFilter }),
+    [lockedFilter],
   );
 
   const { items: visibleTracks, total } = useMediaQuery(tracks, {
@@ -130,7 +128,7 @@ export function TrackBrowser({
     permissionDenied,
     missingCount: missingIds.size,
   });
-  const filterActive = Object.keys(filter).length > 0;
+  const filterActive = false;
 
   const play = usePlayerStore((s) => s.play);
   const playNext = usePlayerStore((s) => s.playNext);
@@ -153,6 +151,12 @@ export function TrackBrowser({
   const deleteTracks = useDbStore((s) => s.deleteTracks);
   const toggleFavorite = useDbStore((s) => s.toggleFavorite);
 
+  /** Tapping a row makes the visible list the queue, starting at that row. */
+  const playFromList = (track: Track, index: number) => {
+    setQueue(visibleTracks, index);
+    play(track);
+  };
+
   const playSelected = () => {
     const [first, ...rest] = selection.selectedItems;
     if (!first) return;
@@ -171,11 +175,6 @@ export function TrackBrowser({
     selection.clear();
   });
 
-  const openFilters = useCallback(() => {
-    setSheetVersion((value) => value + 1);
-    filterSheetRef.current?.present();
-  }, []);
-
   // The universal top bar owns the Select and Filter buttons. This list
   // registers its handlers so the top bar can drive them.
   useEffect(() => {
@@ -184,15 +183,12 @@ export function TrackBrowser({
       listKey: resolvedListKey,
       mediaType: 'music',
       selectionMode: selection.selectionMode,
-      filterActive,
       onToggleSelection: selection.selectionMode
         ? selection.clear
         : () => selection.enterSelection(),
-      onOpenFilters: openFilters,
     });
   }, [
     filterActive,
-    openFilters,
     registerListActions,
     resolvedListKey,
     selection,
@@ -206,7 +202,7 @@ export function TrackBrowser({
 
   return (
     <SectionCard
-      title={title}
+      title={showTitle ? title : undefined}
       flush
       style={styles.fill}
       contentStyle={styles.fill}
@@ -215,21 +211,6 @@ export function TrackBrowser({
       action={
         showTopBarActions ? undefined : (
           <View style={styles.headerActions}>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={filterActive ? 'Edit filters' : 'Filter this list'}
-              accessibilityState={{ selected: filterActive }}
-              onPress={openFilters}
-              style={[
-                styles.filterButton,
-                {
-                  backgroundColor: filterActive ? theme.backgroundSelected : theme.backgroundElement,
-                },
-              ]}>
-              <ThemedText type="label" themeColor={filterActive ? 'tint' : 'textSecondary'}>
-                Filter
-              </ThemedText>
-            </PressableScale>
             <AppButton
               label={selection.selectionMode ? 'Cancel' : 'Select'}
               icon={selection.selectionMode ? CloseIcon : CheckCircleIcon}
@@ -281,7 +262,6 @@ export function TrackBrowser({
           onRetry={onRetry}
           onClearFilters={() => {
             setQuery('');
-            clearFilter();
           }}
         />
       ) : (
@@ -297,7 +277,7 @@ export function TrackBrowser({
                   track={item}
                   selected={selection.selectedIds.has(item.id)}
                   selectionMode={selection.selectionMode}
-                  onPress={() => selection.handlePress(item.id, () => play(item))}
+                  onPress={() => selection.handlePress(item.id, () => playFromList(item, index))}
                   onLongPress={() => selection.handleLongPress(item.id)}
                   onMorePress={() => openTrackSheet(item)}
                   onFavorite={() => toggleFavorite(item.id)}
@@ -310,7 +290,7 @@ export function TrackBrowser({
                   active={activeTrackId === item.id}
                   selected={selection.selectedIds.has(item.id)}
                   selectionMode={selection.selectionMode}
-                  onPress={() => selection.handlePress(item.id, () => play(item))}
+                  onPress={() => selection.handlePress(item.id, () => playFromList(item, index))}
                   onLongPress={() => selection.handleLongPress(item.id)}
                   onMorePress={() => openTrackSheet(item)}
                   onFavorite={() => toggleFavorite(item.id)}
@@ -330,27 +310,6 @@ export function TrackBrowser({
         </View>
       )}
 
-      <AppBottomSheet
-        ref={filterSheetRef}
-        title={`Filter ${title.toLowerCase()}`}
-        icon={FilterIcon}
-        scrollable
-        snapPoints={['85%']}>
-        <MediaFilterSheet
-          key={sheetVersion}
-          initialFilter={filter}
-          mediaType="music"
-          availableMediaTypes={['music']}
-          onApply={(next) => {
-            setFilter(next);
-            filterSheetRef.current?.dismiss();
-          }}
-          onReset={() => {
-            clearFilter();
-            filterSheetRef.current?.dismiss();
-          }}
-        />
-      </AppBottomSheet>
     </SectionCard>
   );
 }
@@ -376,6 +335,12 @@ const TrackTile = memo(function TrackTile({
   notice?: string;
 }) {
   const title = track.title || track.uri;
+  const theme = useTheme();
+  const hideSensitive = false;
+  const visibleUri = hideSensitive ? null : track.artworkUri;
+  const [imageState, setImageState] = useState({ uri: visibleUri, failed: false });
+  if (imageState.uri !== visibleUri) setImageState({ uri: visibleUri, failed: false });
+  const showImage = Boolean(visibleUri) && !imageState.failed;
 
   return (
     <View style={styles.gridCell}>
@@ -391,21 +356,32 @@ const TrackTile = memo(function TrackTile({
           onPress={onPress}
           onLongPress={onLongPress}
           style={styles.tileMain}>
-          <MediaArtwork
-            uri={track.artworkUri}
-            size={72}
-            radius={Radius.lg}
-            fallbackIcon={MusicNoteIcon}
-            style={styles.tileArtwork}
-          />
-          <ThemedText type="label" numberOfLines={2} style={styles.tileTitle}>
-            {title}
-          </ThemedText>
-          {track.artist ? (
-            <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-              {track.artist}
+          {showImage ? (
+            <Image
+              source={{ uri: visibleUri ?? undefined }}
+              onError={() => setImageState((state) => ({ ...state, failed: true }))}
+              style={styles.tileBackground}
+              contentFit="cover"
+              recyclingKey={visibleUri}
+              cachePolicy="memory-disk"
+              accessible={false}
+            />
+          ) : (
+            <View style={[styles.tileBackground, styles.tileFallback, { backgroundColor: theme.surfaceSecondary }]}>
+              <ThemedIcon icon={MusicNoteIcon} size={48} color="textSecondary" />
+            </View>
+          )}
+          <View style={styles.tileOverlay} pointerEvents="none" />
+          <BlurView intensity={40} tint={theme.blurTint} style={styles.tileTextBlur}>
+            <ThemedText type="label" numberOfLines={2} style={styles.tileTitle}>
+              {title}
             </ThemedText>
-          ) : null}
+            {track.artist ? (
+              <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
+                {track.artist}
+              </ThemedText>
+            ) : null}
+          </BlurView>
           {notice ? <MediaItemNotice label={notice} /> : null}
         </PressableScale>
 
@@ -468,20 +444,32 @@ const styles = StyleSheet.create({
   },
   tile: {
     borderRadius: Radius.md,
-    padding: Spacing.xs,
-    gap: Spacing.xs,
+    overflow: 'hidden',
+    aspectRatio: 1,
   },
   tileMain: {
-    gap: Spacing.xs,
+    flex: 1,
+    justifyContent: 'flex-end',
   },
-  tileArtwork: {
+  tileBackground: {
+    ...StyleSheet.absoluteFill,
+  },
+  tileFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
+  tileTextBlur: {
     width: '100%',
-    height: undefined,
-    aspectRatio: 1,
-    alignSelf: 'stretch',
+    paddingHorizontal: Spacing.sm,
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.two,
   },
   tileTitle: {
-    marginTop: Spacing.half,
+    marginTop: 0,
   },
   tileMore: {
     position: 'absolute',
