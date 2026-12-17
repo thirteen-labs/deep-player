@@ -7,14 +7,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemeOverrideProvider } from '@/components/theme-override';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { MiniPlayerHeight, Spacing } from '@/constants/theme';
 import { useSettingsStore } from '@/features/settings/store/settings.store';
 import { useArtworkPalette } from '@/hooks/use-artwork-palette';
 import { useTheme } from '@/hooks/use-theme';
 import { usePlayerStore } from '@/stores/player-store';
 import { formatTime } from '@/utils/format';
 
-import { GlassView } from './glass-view';
 import { IconButton } from './icon-button';
 import { MediaArtwork } from './media-artwork';
 import { PressableScale } from './pressable-scale';
@@ -23,7 +22,8 @@ import { ThemedIcon } from './themed-icon';
 /**
  * Compact now-playing bar (new-design.md §12): 64dp tall, 44dp artwork,
  * 13dp title / 11dp artist, 28dp play-pause. Sits above the floating
- * navigation; tapping opens the full-screen player.
+ * navigation; tapping opens the full-screen player. The bar itself has no
+ * background so the screen underneath shows through.
  */
 export function NowPlayingCard() {
   const track = usePlayerStore((s) => s.track);
@@ -39,7 +39,7 @@ export function NowPlayingCard() {
 
   return (
     <ThemeOverrideProvider theme={cardTheme}>
-      <GlassView style={styles.card}>
+      <View style={styles.card}>
         <View style={styles.row}>
           <PressableScale
             accessibilityRole="button"
@@ -83,7 +83,7 @@ export function NowPlayingCard() {
           trackColor={cardTheme.backgroundSelected}
           fillColor={cardTheme.tint}
         />
-      </GlassView>
+      </View>
     </ThemeOverrideProvider>
   );
 }
@@ -118,6 +118,7 @@ function NowPlayingProgress({ trackColor, fillColor }: { trackColor: string; fil
 
 const styles = StyleSheet.create({
   card: {
+    minHeight: MiniPlayerHeight,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: 18,

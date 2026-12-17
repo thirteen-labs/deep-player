@@ -23,7 +23,7 @@ const QUALITY: Record<'low' | 'medium' | 'high', number> = {
 
 /** Skip fade-in frames at 0 ms; one second in gives a more useful poster. */
 const THUMBNAIL_TIME_MS = 1000;
-const THUMBNAIL_CONCURRENCY = 4;
+const THUMBNAIL_CONCURRENCY = 2;
 
 let thumbnailDir: Directory | null = null;
 

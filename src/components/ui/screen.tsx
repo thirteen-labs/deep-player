@@ -10,8 +10,9 @@ import {
 } from 'react-native';
 
 import { ScreenBackground } from '@/components/screen-background';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, MiniPlayerHeight, Spacing } from '@/constants/theme';
 import { useScreenBottomInset } from '@/hooks/use-screen-bottom-inset';
+import { usePlayerStore } from '@/stores/player-store';
 
 import { ScreenHeader } from './screen-header';
 
@@ -30,6 +31,8 @@ type ScreenProps = PropsWithChildren<{
   contentContainerStyle?: StyleProp<ViewStyle>;
   pageStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
+  /** Leave the screen background unpainted behind the floating bottom chrome. */
+  clearBottomBackground?: boolean;
   /** Ref used by settings screens to scroll to a focused control. */
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }>;
@@ -46,9 +49,14 @@ export function Screen({
   contentContainerStyle,
   pageStyle,
   style,
+  clearBottomBackground = false,
   scrollRef,
 }: ScreenProps) {
   const bottomInset = useScreenBottomInset();
+  const hasMiniPlayer = usePlayerStore((s) => s.track != null);
+  const bottomCutout = clearBottomBackground
+    ? bottomInset + (hasMiniPlayer ? MiniPlayerHeight : 0)
+    : 0;
   const { width } = useWindowDimensions();
   const compact = width < 560;
 
@@ -70,7 +78,7 @@ export function Screen({
 
   if (!scrollable) {
     return (
-      <ScreenBackground style={style}>
+      <ScreenBackground style={style} bottomCutout={bottomCutout}>
         <View
           style={[
             styles.fillContent,
@@ -87,7 +95,7 @@ export function Screen({
   }
 
   return (
-    <ScreenBackground style={style}>
+    <ScreenBackground style={style} bottomCutout={bottomCutout}>
       <ScrollView
         ref={scrollRef}
         contentInsetAdjustmentBehavior="automatic"

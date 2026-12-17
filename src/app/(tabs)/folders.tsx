@@ -98,6 +98,7 @@ export default function FoldersScreen() {
 
   return (
     <Screen
+      clearBottomBackground
       header={
         <LibraryTopBar
           title="Folders"

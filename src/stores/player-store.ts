@@ -163,8 +163,9 @@ function loopModeFor(repeatMode: RepeatMode, stopAtEnd: boolean): AudioPlaylistL
   return 'none';
 }
 
-function sourceOf(track: Track): string {
-  return track.localUri ?? track.uri;
+/** Native `AudioPlaylist.add` expects a source record, not a bare URI string. */
+function sourceOf(track: Track): { uri: string } {
+  return { uri: track.localUri ?? track.uri };
 }
 
 /** Native playlist content last sent to the engine, to skip needless rebuilds. */
@@ -348,7 +349,9 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       if (options.position !== undefined && (position > 0 || !skipped)) {
         void audioPlayer.seekTo(position);
       }
-      if (audioPlayer.loop !== loop || playlistLoop !== loop) {
+      // Do not read `audioPlayer.loop`: its native getter runs on the JS thread
+      // and throws a wrong-thread error. Track the applied loop mode locally.
+      if (playlistLoop !== loop) {
         audioPlayer.loop = loop;
         playlistLoop = loop;
       }

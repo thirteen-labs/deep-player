@@ -360,4 +360,12 @@ export const Spacing = {
  * `useScreenBottomInset`.
  */
 export const BottomTabInset = 80;
+
+/**
+ * Height of the compact now-playing bar. Screens that show it keep this strip
+ * of the screen background unpainted so it floats over the content behind it.
+ * 44dp row + 8dp vertical padding + 4dp gap + 3dp progress track.
+ */
+export const MiniPlayerHeight = 67;
+
 export const MaxContentWidth = 800;

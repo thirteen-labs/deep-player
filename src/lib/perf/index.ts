@@ -15,9 +15,14 @@ export type PerfRecord = {
 };
 
 const MAX_RECORDS = 120;
+const PERSIST_EVERY = 10;
 const records: PerfRecord[] = [];
 const marks = new Map<string, number>();
+let persistCounter = 0;
 const sessionStart = clock();
+
+const PERF_STORAGE_ID = 'deep-player-perf';
+const PERF_RING_KEY = 'perfRing';
 
 type PerfLike = {
   now?: () => number;
@@ -30,10 +35,28 @@ function clock(): number {
   return typeof perf?.now === 'function' ? perf.now() : Date.now();
 }
 
+function persistRing(): void {
+  try {
+    // Lazy require keeps perf importable in non-RN test contexts.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getKeyValueStorage } = require('../storage/mmkv') as {
+      getKeyValueStorage: (id: string) => { set: (k: string, v: string) => void };
+    };
+    getKeyValueStorage(PERF_STORAGE_ID).set(PERF_RING_KEY, JSON.stringify(records));
+  } catch {
+    // Persistence is best-effort; the in-memory ring still works.
+  }
+}
+
 function record(name: string, ms: number | null, unit: PerfRecord['unit'] = 'ms'): void {
   const value = ms === null ? null : Math.round(ms * 10) / 10;
   records.push({ name, ms: value, unit, at: Date.now() });
   if (records.length > MAX_RECORDS) records.splice(0, records.length - MAX_RECORDS);
+  persistCounter += 1;
+  if (persistCounter >= PERSIST_EVERY) {
+    persistCounter = 0;
+    persistRing();
+  }
   // Keep the ring in every build for the debug overlay, but only pay for the
   // bridge log call in development.
   if (__DEV__) {
@@ -104,4 +127,39 @@ export function perfSampleMemory(label = 'memory'): void {
 /** Bounded recent records for the debug overlay / diagnostics export. */
 export function getPerfRecords(): readonly PerfRecord[] {
   return records;
+}
+
+/** Reads the persisted MMKV ring (survives app restarts). */
+export function readPersistedPerfRecords(): PerfRecord[] {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getKeyValueStorage } = require('../storage/mmkv') as {
+      getKeyValueStorage: (id: string) => { getString: (k: string) => string | null };
+    };
+    const raw = getKeyValueStorage(PERF_STORAGE_ID).getString(PERF_RING_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as PerfRecord[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Exports the current perf ring as a JSON string for device benchmarking. */
+export function exportPerfRecords(): string {
+  return JSON.stringify(records, null, 2);
+}
+
+/** Clears both the in-memory and persisted perf rings. */
+export function clearPerfRecords(): void {
+  records.splice(0, records.length);
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getKeyValueStorage } = require('../storage/mmkv') as {
+      getKeyValueStorage: (id: string) => { remove: (k: string) => void };
+    };
+    getKeyValueStorage(PERF_STORAGE_ID).remove(PERF_RING_KEY);
+  } catch {
+    // Best-effort.
+  }
 }

@@ -87,7 +87,7 @@ export default function MusicScreen() {
     async (force = false) => {
       setScanError(null);
       try {
-        await scanMedia('music', { force });
+        await scanMedia('music', { force, mode: 'delta' });
       } catch (scanError) {
         setScanError(String(scanError));
         console.warn('Music scan failed', scanError);
@@ -118,6 +118,7 @@ export default function MusicScreen() {
     <Screen
       fullWidth
       scrollable={false}
+      clearBottomBackground
       header={
         <LibraryTopBar
           title="Music"

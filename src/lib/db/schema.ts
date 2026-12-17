@@ -39,6 +39,12 @@ export type Track = {
   addedAt: number;
   /** Hidden / blacklisted tracks are kept in the DB but excluded from library lists. */
   hidden: boolean;
+  /** Provider modification time in milliseconds (for delta sync). */
+  dateModified?: number;
+  /** Directory portion of the URI (for folder grouping). */
+  folderPath?: string | null;
+  /** 0 = pending, 1 = enriched, 2 = unavailable/failed. */
+  metadataStatus?: number;
 };
 
 export type PlaybackPosition = {
@@ -147,10 +153,18 @@ const SCHEMA_SQL = `
   -- and the join keys used when deleting tracks from folder/playlist links.
   CREATE INDEX IF NOT EXISTS idx_tracks_hidden_addedAt ON tracks(hidden, addedAt DESC);
   CREATE INDEX IF NOT EXISTS idx_tracks_mediaType ON tracks(mediaType, hidden, addedAt DESC);
+  CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
+  CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album, artist);
   CREATE INDEX IF NOT EXISTS idx_playbackState_lastPlayedAt ON playbackState(lastPlayedAt DESC);
   CREATE INDEX IF NOT EXISTS idx_folderTracks_trackId ON folderTracks(trackId);
   CREATE INDEX IF NOT EXISTS idx_playlistTracks_trackId ON playlistTracks(trackId);
-`;
+
+  CREATE TABLE IF NOT EXISTS scanMeta (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+  );
+`
+;
 
 let dbPromise: Promise<SQLiteDatabase> | null = null;
 
@@ -178,6 +192,18 @@ export function getDb(): Promise<SQLiteDatabase> {
     if (!columns.some((c) => c.name === 'height')) {
       await db.execAsync('ALTER TABLE tracks ADD COLUMN height INTEGER NOT NULL DEFAULT 0');
     }
+    if (!columns.some((c) => c.name === 'dateModified')) {
+      await db.execAsync('ALTER TABLE tracks ADD COLUMN dateModified INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!columns.some((c) => c.name === 'folderPath')) {
+      await db.execAsync('ALTER TABLE tracks ADD COLUMN folderPath TEXT');
+    }
+    if (!columns.some((c) => c.name === 'metadataStatus')) {
+      await db.execAsync('ALTER TABLE tracks ADD COLUMN metadataStatus INTEGER NOT NULL DEFAULT 0');
+    }
+    // Indexes on columns added above must be created after the columns exist.
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_dateModified ON tracks(dateModified DESC)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_folderPath ON tracks(folderPath)');
     // One-time repair for rows scanned before the duration unit fix.
     // MediaStore durations are milliseconds, but the old scan multiplied by
     // 1,000 again, so damaged rows are 1,000x too large (a 3-minute song sat
@@ -190,7 +216,8 @@ export function getDb(): Promise<SQLiteDatabase> {
     const versionRow = await db.getFirstAsync<{ user_version: number }>(
       'PRAGMA user_version',
     );
-    if (!versionRow || versionRow.user_version < 3) {
+    let currentVersion = versionRow?.user_version ?? 0;
+    if (currentVersion < 3) {
       // One transaction: a kill mid-repair cannot leave half the rows fixed
       // with the version already bumped.
       await db.withTransactionAsync(async () => {
@@ -202,6 +229,19 @@ export function getDb(): Promise<SQLiteDatabase> {
         );
         await db.runAsync('PRAGMA user_version = 3');
       });
+      currentVersion = 3;
+    }
+    if (currentVersion < 4) {
+      // Backfill metadataStatus: 1 when tags/artwork exist, else 0. Do not
+      // force a mass re-extraction on upgrade.
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          `UPDATE tracks SET metadataStatus = 1
+           WHERE metadataStatus = 0 AND (artist <> '' OR album <> '' OR genre <> '' OR artworkUri IS NOT NULL)`,
+        );
+        await db.runAsync('PRAGMA user_version = 4');
+      });
+      currentVersion = 4;
     }
     return db;
   })().catch((error: unknown) => {

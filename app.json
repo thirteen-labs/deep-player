@@ -171,7 +171,8 @@
       "expo-secure-store",
       "expo-image",
       "@obsidian_north/nexa-metadata",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,

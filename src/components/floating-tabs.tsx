@@ -73,7 +73,7 @@ function FloatingTabBarContent({ state, navigateToTab, insets }: BottomTabBarPro
         style={[
           styles.innerContainer,
           {
-            backgroundColor: theme.surfaceGlass,
+            backgroundColor: 'transparent',
             borderColor: theme.border,
             boxShadow: `0 10px 28px ${withAlpha('#000000', 0.38)}`,
           },

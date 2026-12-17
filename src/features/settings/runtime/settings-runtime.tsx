@@ -19,6 +19,8 @@ import { reportRuntimeCapabilities } from '@/features/settings/capabilities/runt
 import { useDbStore } from '@/lib/db/store';
 import { registerAppStateHandler, AppStatePhase } from '@/lib/lifecycle/app-state';
 import { scanMedia } from '@/lib/library/scan';
+import { registerBackgroundScan, unregisterBackgroundScan } from '@/lib/media-engine/background';
+import { startChangeObserver, stopChangeObserver } from '@/lib/media-engine/change-observer';
 import { useFontSizeStore } from '@/stores/font-size-store';
 import { registerResumePrompt, usePlayerStore } from '@/stores/player-store';
 import { useSortStore } from '@/stores/sort-store';
@@ -235,10 +237,28 @@ export function SettingsRuntime() {
   // Automated scans funnel through the same queue as manual rescans.
   useEffect(() => {
     if (!hydrated || !folders.autoScan || !folders.scanOnStartup) return;
-    void scanMedia('all').catch((error: unknown) => {
+    void scanMedia('all', { mode: 'delta' }).catch((error: unknown) => {
       settingsWarn('Startup library scan failed', error);
     });
   }, [hydrated, folders.autoScan, folders.scanOnStartup]);
+
+  // Background task registration + change observer are gated by settings here,
+  // never called directly from settings screens.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (folders.autoScan && folders.backgroundScan) {
+      startChangeObserver();
+      void registerBackgroundScan().catch((error) => {
+        settingsWarn('Background scan registration failed', error);
+      });
+    } else {
+      stopChangeObserver();
+      void unregisterBackgroundScan().catch(() => {});
+    }
+    return () => {
+      stopChangeObserver();
+    };
+  }, [hydrated, folders.autoScan, folders.backgroundScan]);
 
   useEffect(
     () =>
@@ -246,7 +266,7 @@ export function SettingsRuntime() {
         if (state !== 'active') return;
         const settings = useSettingsStore.getState().settings.folders;
         if (!settings.autoScan || !settings.backgroundScan) return;
-        void scanMedia('all').catch((error: unknown) => {
+        void scanMedia('all', { mode: 'delta' }).catch((error: unknown) => {
           settingsWarn('Background library scan failed', error);
         });
       }),

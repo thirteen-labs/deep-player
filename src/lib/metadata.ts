@@ -156,7 +156,7 @@ export async function readMediaMetadata(
  */
 export async function readMediaMetadataBatch(
   uris: string[],
-  concurrency = 6,
+  concurrency = 4,
 ): Promise<Map<string, FetchedTrackMetadata>> {
   const found = new Map<string, FetchedTrackMetadata>();
   if (uris.length === 0) return found;

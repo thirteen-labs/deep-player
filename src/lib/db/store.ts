@@ -176,6 +176,8 @@ type DbStore = {
   isLoaded: boolean;
   error: string | null;
   load: () => Promise<void>;
+  /** Incrementally refreshes only the given track ids from SQLite (scan publish). */
+  patchTracks: (trackIds: string[]) => Promise<void>;
   toggleFavorite: (trackId: string) => Promise<void>;
   /** Persists a position expressed in seconds. */
   setPlaybackPosition: (trackId: string, positionSeconds: number) => Promise<void>;
@@ -364,6 +366,52 @@ export const useDbStore = create<DbStore>((set, get) => ({
       loadInFlight = null;
     });
     return loadInFlight;
+  },
+
+  patchTracks: async (trackIds) => {
+    if (trackIds.length === 0) return;
+    const ids = [...new Set(trackIds)];
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      const marks = ids.map(() => '?').join(',');
+      const rows = await db.getAllAsync<Track>(`SELECT * FROM tracks WHERE id IN (${marks})`, ...ids);
+      const fetched = rows.map(normalizeTrackBooleans);
+      set((state) => {
+        const byId = new Map(fetched.map((t) => [t.id, t]));
+        const updateList = (list: Track[]) => {
+          const result = list.map((t) => byId.get(t.id) ?? t);
+          for (const t of fetched) {
+            if (!list.some((x) => x.id === t.id)) result.push(t);
+          }
+          return result;
+        };
+        const tracks = updateList(state.tracks);
+        const hiddenTracks = updateList(state.hiddenTracks);
+        const publicTracks = publicTracksFrom(
+          tracks,
+          state.vaultFolders.map((row) => row.folderKey),
+        );
+        // Recompute artists/albums only when tag fields changed.
+        const tagFields: (keyof Track)[] = ['title', 'artist', 'album', 'albumArtist', 'genre'];
+        let tagsChanged = false;
+        for (const t of fetched) {
+          const old = state.tracks.find((x) => x.id === t.id) ?? state.hiddenTracks.find((x) => x.id === t.id);
+          if (!old) {
+            tagsChanged = true;
+            break;
+          }
+          if (tagFields.some((f) => old[f] !== t[f])) {
+            tagsChanged = true;
+            break;
+          }
+        }
+        const { artists, albums } = tagsChanged
+          ? deriveLibraryIndexes(publicTracks)
+          : { artists: state.artists, albums: state.albums };
+        const recentlyPlayed = state.recentlyPlayed.map((t) => byId.get(t.id) ?? t);
+        return { tracks, hiddenTracks, publicTracks, artists, albums, recentlyPlayed };
+      });
+    });
   },
 
   toggleFavorite: async (trackId) => {

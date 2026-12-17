@@ -57,7 +57,7 @@ export default function VideosScreen() {
   const runScan = useCallback(async (force = false) => {
     setScanError(null);
           try {
-      await scanMedia('video', { force });
+      await scanMedia('video', { force, mode: 'delta' });
     } catch (scanError) {
       setScanError(String(scanError));
       console.warn('Video scan failed', scanError);
@@ -81,6 +81,7 @@ export default function VideosScreen() {
     <Screen
       fullWidth
       scrollable={false}
+      clearBottomBackground
       header={
         <LibraryTopBar
           title="Videos"
