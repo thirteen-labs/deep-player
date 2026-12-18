@@ -172,7 +172,15 @@
       "expo-image",
       "@obsidian_north/nexa-metadata",
       "expo-status-bar",
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }\n-keep class org.jaudiotagger.tag.id3.framebody.** { <init>(...); }\n-keep class org.jaudiotagger.tag.datatype.** { <init>(...); }\n-keep class org.jaudiotagger.audio.asf.io.** { <init>(); }\n-dontwarn sun.nio.ch.**"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
