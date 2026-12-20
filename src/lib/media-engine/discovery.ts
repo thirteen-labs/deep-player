@@ -13,7 +13,12 @@ import { msDuration } from '@/utils/format';
 
 const EXTENSION_RE = /\.[^.]+$/;
 export const SCAN_PAGE_SIZE = 500;
-const URI_BATCH_SIZE = 64;
+/** Max in-flight URI/size lookups. A continuous pool keeps the native bridge
+ * busy across the whole page instead of waiting for the slowest asset in a
+ * fixed batch before starting the next one. */
+export const URI_RESOLVE_CONCURRENCY = 24;
+/** Progress is reported to the store at most once per this many resolved assets. */
+const PROGRESS_EVERY = 32;
 
 /** Media-library metadata has no hidden flag; dot-prefixed names are the reliable signal. */
 export function isHiddenAsset(item: AssetMetadata): boolean {
@@ -26,9 +31,11 @@ export function dedupeKey(track: Track): string {
 }
 
 /** Reads an asset's byte size, falling back to zero when the media store hides it. */
-async function getFileSize(uri: string): Promise<number> {
+function getFileSize(uri: string): number {
   try {
-    return (await new File(uri).info()).size ?? 0;
+    // `.size` only checks existence and length. `.info()` also runs permission
+    // checks and reads timestamps, and measured ~46 ms per file vs ~2 ms here.
+    return new File(uri).size ?? 0;
   } catch {
     return 0;
   }
@@ -125,38 +132,49 @@ export async function resolveTracks(
   /** Receives the id of every asset whose URI could not be resolved. */
   onSkipped?: (assetId: string) => void,
 ): Promise<Track[]> {
-  const tracks: Track[] = [];
+  const results: (Track | null)[] = new Array(metadata.length).fill(null);
   let skipped = 0;
   let processed = 0;
+  let next = 0;
 
-  for (let offset = 0; offset < metadata.length; offset += URI_BATCH_SIZE) {
-    if (shouldCancel()) break;
-    const batch = metadata.slice(offset, offset + URI_BATCH_SIZE);
-    const resolved = await Promise.all(
-      batch.map(async (item) => {
-        try {
-          const existing = existingById.get(item.id);
-          const durationMs = msDuration(item.duration);
-          // Original assets avoid slow-motion/trimmed video exports on iOS.
-          const uri = await new Asset(item.id).getUri({ version: AssetUriVersion.ORIGINAL });
-          if (!uri) throw new Error('Empty asset URI');
-          const sameFile = existing != null && existing.uri === uri && existing.durationMs === durationMs;
-          const size = sameFile && existing.size > 0 ? existing.size : await getFileSize(uri);
-          return metadataToTrack(item, mediaType, uri, size);
-        } catch {
-          skipped += 1;
-          onSkipped?.(item.id);
-          return null;
-        }
-      }),
-    );
-
-    for (const track of resolved) {
-      if (track) tracks.push(track);
+  const resolveOne = async (item: AssetMetadata): Promise<Track | null> => {
+    try {
+      const existing = existingById.get(item.id);
+      const durationMs = msDuration(item.duration);
+      // Original assets avoid slow-motion/trimmed video exports on iOS.
+      const uri = await new Asset(item.id).getUri({ version: AssetUriVersion.ORIGINAL });
+      if (!uri) throw new Error('Empty asset URI');
+      const sameFile = existing != null && existing.uri === uri && existing.durationMs === durationMs;
+      const size = sameFile && existing.size > 0 ? existing.size : getFileSize(uri);
+      return metadataToTrack(item, mediaType, uri, size);
+    } catch {
+      skipped += 1;
+      onSkipped?.(item.id);
+      return null;
     }
-    processed += batch.length;
-    onProgress?.(processed);
+  };
+
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      if (shouldCancel()) return;
+      const index = next;
+      next += 1;
+      if (index >= metadata.length) return;
+      const item = metadata[index];
+      results[index] = await resolveOne(item);
+      processed += 1;
+      if (processed % PROGRESS_EVERY === 0) onProgress?.(processed);
+    }
+  };
+
+  const workerCount = Math.min(URI_RESOLVE_CONCURRENCY, metadata.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  const tracks: Track[] = [];
+  for (const track of results) {
+    if (track) tracks.push(track);
   }
+  if (processed > 0) onProgress?.(processed);
 
   if (metadata.length > 0 && tracks.length === 0) {
     throw new Error('Unable to resolve media URIs');

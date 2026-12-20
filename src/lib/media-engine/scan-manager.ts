@@ -20,6 +20,8 @@ export type { ScanKind } from './types';
 
 const SCAN_THROTTLE_MS = 30_000;
 const SCAN_META_ID = 'deep-player-scans';
+/** Checkpoint (full seenIds JSON) is written at most this often during a scan. */
+const CHECKPOINT_INTERVAL_MS = 2_000;
 const LAST_SCAN_KEY_PREFIX = 'lastScanAt:';
 const MEDIA_KINDS: readonly FolderMediaType[] = ['music', 'video'];
 
@@ -117,16 +119,34 @@ async function scan(
   const discoveryStart = `scan:${mediaType}:discovery`;
   perfMark(discoveryStart);
 
-  for (;;) {
-    if (shouldCancel()) break;
-    report({ phase: 'searching' });
-    const page = await queryMetadataPage(mediaType, offset, SCAN_PAGE_SIZE, {
+  let lastCheckpointAt = 0;
+  let lastSeenId: string | null = null;
+  let checkpointDirty = false;
+  const fetchPage = (pageOffset: number) =>
+    queryMetadataPage(mediaType, pageOffset, SCAN_PAGE_SIZE, {
       mode: effectiveMode,
       cutoffSeconds,
     });
+
+  // Start the first page query, then prefetch each following page while the
+  // current one is being resolved and saved.
+  let nextPage: Promise<import('expo-media-library').AssetMetadata[]> | null = fetchPage(offset);
+
+  for (;;) {
+    if (shouldCancel()) break;
+    report({ phase: 'searching' });
+    const pending = nextPage;
+    nextPage = null;
+    if (!pending) break;
+    const page = await pending;
     if (page.length === 0) break;
     if (shouldCancel()) break;
     offset += page.length;
+    if (page.length === SCAN_PAGE_SIZE) {
+      nextPage = fetchPage(offset);
+      // Avoid an unhandled rejection if the scan is cancelled before this await.
+      nextPage.catch(() => undefined);
+    }
     found += page.length;
     report({ found: foundSoFar + found });
     perfEvent(`scan:${mediaType}:seen:${found}`);
@@ -213,21 +233,44 @@ async function scan(
       perfEvent(`scan:${mediaType}:publish`);
     }
 
-    // Write checkpoint after each page so an interrupted run can resume.
+    // Write a checkpoint periodically so an interrupted run can resume without
+    // serializing the full id set to disk after every page.
+    lastSeenId = page[page.length - 1]?.id ?? null;
+    checkpointDirty = true;
+    const nowCheckpoint = Date.now();
+    if (nowCheckpoint - lastCheckpointAt >= CHECKPOINT_INTERVAL_MS) {
+      lastCheckpointAt = nowCheckpoint;
+      checkpointDirty = false;
+      writeCheckpoint(checkpointKey, {
+        runId,
+        kind: mediaType as unknown as ScanKind,
+        mode,
+        lastOffset: offset,
+        lastId: lastSeenId,
+        seenIds: [...seenIds],
+        skippedIds: [...skippedIds],
+        counts: { pages: pagesCompleted, seen: found, resolved: processed },
+        markerValue: currentMarker,
+      });
+    }
+
+    if (page.length < SCAN_PAGE_SIZE) break;
+  }
+
+  if (shouldCancel() && checkpointDirty) {
     writeCheckpoint(checkpointKey, {
       runId,
       kind: mediaType as unknown as ScanKind,
       mode,
       lastOffset: offset,
-      lastId: page[page.length - 1]?.id ?? null,
+      lastId: lastSeenId,
       seenIds: [...seenIds],
       skippedIds: [...skippedIds],
       counts: { pages: pagesCompleted, seen: found, resolved: processed },
       markerValue: currentMarker,
     });
-
-    if (page.length < SCAN_PAGE_SIZE) break;
   }
+  if (nextPage) nextPage.catch(() => undefined);
 
   perfMeasure(`scan:${mediaType}:discovery`, discoveryStart);
 
