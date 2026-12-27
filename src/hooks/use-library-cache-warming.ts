@@ -8,6 +8,9 @@ import { mapLimit } from '@/utils/async';
 
 /** Bounds the "already warmed" set so it cannot grow for a whole session. */
 const MAX_WARMED_TRACKS = 500;
+/** Keeps startup cache warming from competing with the first cached paint. */
+const WARM_BATCH = 50;
+const WARM_DELAY_MS = 1500;
 
 /**
  * Warms the offline cache in the background for every media type (music and
@@ -22,7 +25,10 @@ export function useLibraryCacheWarming(tracks: Track[]) {
   useEffect(() => {
     let active = true;
 
-    const pending = tracks.filter((track) => !processedRef.current.has(track.id));
+    const pending = tracks
+      .filter((track) => !processedRef.current.has(track.id))
+      .slice(0, WARM_BATCH);
+    if (pending.length === 0) return;
     for (const track of pending) processedRef.current.add(track.id);
     // Set iteration order is insertion order, so the first entries are oldest.
     let overflow = processedRef.current.size - MAX_WARMED_TRACKS;
@@ -34,40 +40,43 @@ export function useLibraryCacheWarming(tracks: Track[]) {
       }
     }
 
-    void mapLimit(
-      pending,
-      3,
-      async (track) => {
-        if (!active) return;
-        try {
-          const store = useDbStore.getState();
+    const timer = setTimeout(() => {
+      void mapLimit(
+        pending,
+        3,
+        async (track) => {
+          if (!active) return;
+          try {
+            const store = useDbStore.getState();
 
-          if (!track.localUri) {
-            const localUri = await cacheTrack(track);
-            if (!active) return;
-            if (localUri && localUri !== track.localUri) {
-              await store.setTrackLocalUri(track.id, localUri);
+            if (!track.localUri) {
+              const localUri = await cacheTrack(track);
+              if (!active) return;
+              if (localUri && localUri !== track.localUri) {
+                await store.setTrackLocalUri(track.id, localUri);
+              }
             }
-          }
 
-          if (cacheThumbnails && track.artworkUri && /^https?:\/\//.test(track.artworkUri)) {
-            const artworkUri = await cacheArtwork(track);
-            if (!active) return;
-            if (artworkUri && artworkUri !== track.artworkUri) {
-              await useDbStore.getState().setTrackArtworkUri(track.id, artworkUri);
+            if (cacheThumbnails && track.artworkUri && /^https?:\/\//.test(track.artworkUri)) {
+              const artworkUri = await cacheArtwork(track);
+              if (!active) return;
+              if (artworkUri && artworkUri !== track.artworkUri) {
+                await useDbStore.getState().setTrackArtworkUri(track.id, artworkUri);
+              }
             }
+          } catch (error) {
+            // Cache warming is best-effort. A failed download or DB write must
+            // never reject the startup queue and take down the app.
+            reportError('cache:warm', error);
           }
-        } catch (error) {
-          // Cache warming is best-effort. A failed download or DB write must
-          // never reject the startup queue and take down the app.
-          reportError('cache:warm', error);
-        }
-      },
-      () => active,
-    ).catch(() => undefined);
+        },
+        () => active,
+      ).catch(() => undefined);
+    }, WARM_DELAY_MS);
 
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [cacheThumbnails, tracks]);
 }

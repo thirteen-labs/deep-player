@@ -5,11 +5,12 @@ import { removeCachedPositions } from '@/lib/storage/playback-cache';
 import type { ExistingTrackRow } from './discovery';
 
 const UPSERT_COLUMNS =
-  'id, title, artist, album, albumArtist, genre, durationMs, width, height, size, mimeType, uri, artworkUri, favorite, mediaType, addedAt, localUri, dateModified, folderPath, metadataStatus';
+  'id, title, filename, artist, album, albumArtist, genre, durationMs, width, height, size, mimeType, uri, artworkUri, favorite, mediaType, addedAt, localUri, dateModified, folderPath, metadataStatus';
 
 const UPSERT_CONFLICT = `
   ON CONFLICT(id) DO UPDATE SET
     title = excluded.title,
+    filename = CASE WHEN excluded.filename <> '' THEN excluded.filename ELSE tracks.filename END,
     artist = excluded.artist,
     album = excluded.album,
     albumArtist = excluded.albumArtist,
@@ -27,9 +28,18 @@ const UPSERT_CONFLICT = `
     localUri = COALESCE(excluded.localUri, tracks.localUri),
     dateModified = excluded.dateModified,
     folderPath = COALESCE(excluded.folderPath, tracks.folderPath),
-    metadataStatus = CASE WHEN excluded.metadataStatus > tracks.metadataStatus THEN excluded.metadataStatus ELSE tracks.metadataStatus END`;
+    -- A changed provider file needs fresh tags; a deferred enrichment write
+    -- carries the same uri, dateModified and duration, so it will not reset.
+    metadataStatus = CASE
+      WHEN excluded.uri <> tracks.uri
+        OR excluded.dateModified <> tracks.dateModified
+        OR excluded.durationMs <> tracks.durationMs
+        THEN 0
+      WHEN excluded.metadataStatus > tracks.metadataStatus THEN excluded.metadataStatus
+      ELSE tracks.metadataStatus
+    END`;
 
-const UPSERT_ROW_PLACEHOLDER = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+const UPSERT_ROW_PLACEHOLDER = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 const UPSERT_CHUNK_ROWS = 250;
 
 export { UPSERT_CHUNK_ROWS };
@@ -38,6 +48,7 @@ function trackParams(track: Track): (string | number | null)[] {
   return [
     track.id,
     track.title,
+    track.filename ?? '',
     track.artist,
     track.album,
     track.albumArtist,
@@ -114,10 +125,43 @@ export async function loadExistingIndex(mediaType: FolderMediaType): Promise<Map
   return enqueueDbTask(async () => {
     const db = await getDb();
     const rows = await db.getAllAsync<ExistingTrackRow>(
-      `SELECT id, uri, size, durationMs, title, artist, album, albumArtist, genre, mimeType, artworkUri, favorite, hidden, addedAt, dateModified, folderPath, metadataStatus
+      `SELECT id, uri, size, durationMs, title, filename, artist, album, albumArtist, genre, mimeType, artworkUri, favorite, hidden, addedAt, localUri, width, height, dateModified, folderPath, metadataStatus
        FROM tracks WHERE mediaType = ?`,
       mediaType,
     );
     return new Map(rows.map((row) => [row.id, row]));
+  });
+}
+
+/**
+ * Loads one keyset page of rows that still need tags, artwork or a size stat.
+ * Keeps deferred enrichment bounded in memory even on very large libraries.
+ */
+export async function loadPendingEnrichmentBatch(
+  mediaType: FolderMediaType,
+  afterId: string | null,
+  limit: number,
+): Promise<Track[]> {
+  return enqueueDbTask(async () => {
+    const db = await getDb();
+    const predicate =
+      'WHERE mediaType = ? AND (metadataStatus IS NULL OR metadataStatus = 0)';
+    const rows = afterId
+      ? await db.getAllAsync<Track>(
+          `SELECT * FROM tracks ${predicate} AND id > ? ORDER BY id LIMIT ?`,
+          mediaType,
+          afterId,
+          limit,
+        )
+      : await db.getAllAsync<Track>(
+          `SELECT * FROM tracks ${predicate} ORDER BY id LIMIT ?`,
+          mediaType,
+          limit,
+        );
+    return rows.map((row) => ({
+      ...row,
+      favorite: Boolean(row.favorite),
+      hidden: Boolean(row.hidden),
+    }));
   });
 }

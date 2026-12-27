@@ -13,9 +13,11 @@ import { msDuration } from '@/utils/format';
 
 const EXTENSION_RE = /\.[^.]+$/;
 export const SCAN_PAGE_SIZE = 500;
-/** Max in-flight URI/size lookups. A continuous pool keeps the native bridge
- * busy across the whole page instead of waiting for the slowest asset in a
- * fixed batch before starting the next one. */
+/** Smaller first page so the first visible results are published quickly. */
+export const FIRST_PAGE_SIZE = 100;
+/** Max in-flight URI lookups. A continuous pool keeps the native bridge busy
+ * across the whole page instead of waiting for the slowest asset in a fixed
+ * batch before starting the next one. */
 export const URI_RESOLVE_CONCURRENCY = 24;
 /** Progress is reported to the store at most once per this many resolved assets. */
 const PROGRESS_EVERY = 32;
@@ -30,8 +32,9 @@ export function dedupeKey(track: Track): string {
   return `${track.uri}|${track.size}|${Math.round(track.durationMs)}`;
 }
 
-/** Reads an asset's byte size, falling back to zero when the media store hides it. */
-function getFileSize(uri: string): number {
+/** Reads an asset's byte size, falling back to zero when the media store hides it.
+ * Called only in the deferred enrichment phase, never during initial discovery. */
+export function readFileSize(uri: string): number {
   try {
     // `.size` only checks existence and length. `.info()` also runs permission
     // checks and reads timestamps, and measured ~46 ms per file vs ~2 ms here.
@@ -39,6 +42,10 @@ function getFileSize(uri: string): number {
   } catch {
     return 0;
   }
+}
+
+function providerModifiedMs(item: AssetMetadata): number {
+  return item.modificationTime ? item.modificationTime * 1000 : 0;
 }
 
 function metadataToTrack(
@@ -52,6 +59,7 @@ function metadataToTrack(
   return {
     id: metadata.id,
     title: filename.replace(EXTENSION_RE, '') || metadata.id,
+    filename,
     artist: '',
     album: '',
     albumArtist: '',
@@ -72,7 +80,7 @@ function metadataToTrack(
     mediaType,
     addedAt: metadata.creationTime ? metadata.creationTime * 1000 : Date.now(),
     hidden: false,
-    dateModified: metadata.modificationTime ? metadata.modificationTime * 1000 : 0,
+    dateModified: providerModifiedMs(metadata),
     folderPath: (() => {
       const idx = uri.lastIndexOf('/');
       return idx > 0 ? uri.slice(0, idx) : null;
@@ -112,9 +120,11 @@ export async function queryMetadataPage(
   if (mode === 'delta' && typeof options?.cutoffSeconds === 'number') {
     q = q.gte(AssetField.MODIFICATION_TIME, options.cutoffSeconds);
   }
-  q = q.orderBy(
-    mode === 'delta' ? AssetField.MODIFICATION_TIME : AssetField.CREATION_TIME,
-  );
+  // Newest first: newly added or modified files are published immediately.
+  q = q.orderBy({
+    key: mode === 'delta' ? AssetField.MODIFICATION_TIME : AssetField.CREATION_TIME,
+    ascending: false,
+  });
   return q.limit(limit).offset(offset).exeForMetadata();
 }
 
@@ -145,7 +155,8 @@ export async function resolveTracks(
       const uri = await new Asset(item.id).getUri({ version: AssetUriVersion.ORIGINAL });
       if (!uri) throw new Error('Empty asset URI');
       const sameFile = existing != null && existing.uri === uri && existing.durationMs === durationMs;
-      const size = sameFile && existing.size > 0 ? existing.size : getFileSize(uri);
+      // Size stats are deferred to enrichment, so only reuse a known stored size.
+      const size = sameFile && existing.size > 0 ? existing.size : 0;
       return metadataToTrack(item, mediaType, uri, size);
     } catch {
       skipped += 1;
@@ -192,6 +203,7 @@ export type ExistingTrackRow = {
   size: number;
   durationMs: number;
   title: string;
+  filename?: string;
   artist: string;
   album: string;
   albumArtist: string;
@@ -203,10 +215,57 @@ export type ExistingTrackRow = {
   hidden: number;
   /** Preserved so "date added" reflects first library import, not the last scan. */
   addedAt: number;
+  localUri?: string | null;
+  width?: number;
+  height?: number;
   dateModified?: number;
   folderPath?: string | null;
   metadataStatus?: number;
 };
+
+/**
+ * Zero native calls check for warm rescans. When the provider modification
+ * time and duration both match the stored row, the file has not changed, so
+ * its existing URI and tags can be reused directly without resolving a URI.
+ */
+export function isProviderUnchanged(item: AssetMetadata, existing: ExistingTrackRow): boolean {
+  if (!existing.uri) return false;
+  if (existing.durationMs !== msDuration(item.duration)) return false;
+  const modifiedMs = providerModifiedMs(item);
+  return modifiedMs > 0 && existing.dateModified === modifiedMs;
+}
+
+/** Rebuilds a displayable track from a stored index row without native I/O. */
+export function existingToTrack(
+  existing: ExistingTrackRow,
+  mediaType: FolderMediaType,
+): Track {
+  const filename = existing.filename || existing.title || existing.id;
+  return {
+    id: existing.id,
+    title: existing.title || filename.replace(EXTENSION_RE, '') || existing.id,
+    filename: existing.filename,
+    artist: existing.artist,
+    album: existing.album,
+    albumArtist: existing.albumArtist,
+    genre: existing.genre,
+    durationMs: existing.durationMs,
+    width: existing.width ?? undefined,
+    height: existing.height ?? undefined,
+    size: existing.size,
+    mimeType: existing.mimeType,
+    uri: existing.uri,
+    artworkUri: existing.artworkUri,
+    localUri: existing.localUri ?? null,
+    favorite: Boolean(existing.favorite),
+    mediaType,
+    addedAt: existing.addedAt,
+    hidden: Boolean(existing.hidden),
+    dateModified: existing.dateModified,
+    folderPath: existing.folderPath,
+    metadataStatus: existing.metadataStatus,
+  };
+}
 
 /** A stored row with the same uri and duration is the same file version, so its
  * tags/artwork can be reused instead of re-reading the file. Size 0 on either

@@ -13,6 +13,16 @@ export async function publishPatch(trackIds: string[]): Promise<void> {
   await useDbStore.getState().patchTracks(trackIds);
 }
 
+/** Incremental removal of pruned ids, without rebuilding the whole store. */
+export async function publishRemoved(trackIds: string[]): Promise<void> {
+  await useDbStore.getState().patchRemovedTracks(trackIds);
+}
+
+/** Refreshes vault, series folders and link rows after an incremental scan. */
+export async function publishDerived(): Promise<void> {
+  await useDbStore.getState().refreshDerivedViews();
+}
+
 export function shouldPublish(
   publishDirty: boolean,
   pagesCompleted: number,

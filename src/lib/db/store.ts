@@ -34,7 +34,7 @@ import {
   writePlaybackCache,
   type PlaybackCache,
 } from '@/lib/storage/playback-cache';
-import { perfSampleMemory } from '@/lib/perf';
+import { perfMark, perfMeasure, perfSampleMemory } from '@/lib/perf';
 
 export type {
   AlbumRow,
@@ -178,6 +178,10 @@ type DbStore = {
   load: () => Promise<void>;
   /** Incrementally refreshes only the given track ids from SQLite (scan publish). */
   patchTracks: (trackIds: string[]) => Promise<void>;
+  /** Incrementally removes pruned track ids from the in-memory views. */
+  patchRemovedTracks: (trackIds: string[]) => Promise<void>;
+  /** Refreshes vault pruning, generated series folders and relation rows after a scan. */
+  refreshDerivedViews: () => Promise<void>;
   toggleFavorite: (trackId: string) => Promise<void>;
   /** Persists a position expressed in seconds. */
   setPlaybackPosition: (trackId: string, positionSeconds: number) => Promise<void>;
@@ -233,6 +237,8 @@ export const useDbStore = create<DbStore>((set, get) => ({
     // full-library reads every time a tab mounts.
     if (loadInFlight) return loadInFlight;
 
+    const loadMark = 'library:load:start';
+    perfMark(loadMark);
     const task = enqueueDbTask(async () => {
       try {
         const db = await getDb();
@@ -345,6 +351,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
           isLoaded: true,
           error: null,
         });
+        perfMeasure('library:load', loadMark);
         perfSampleMemory('library:loaded');
       } catch (error) {
         // Finish loading even on failure so screens can show an actionable
@@ -380,8 +387,9 @@ export const useDbStore = create<DbStore>((set, get) => ({
         const byId = new Map(fetched.map((t) => [t.id, t]));
         const updateList = (list: Track[]) => {
           const result = list.map((t) => byId.get(t.id) ?? t);
+          const present = new Set(list.map((t) => t.id));
           for (const t of fetched) {
-            if (!list.some((x) => x.id === t.id)) result.push(t);
+            if (!present.has(t.id)) result.push(t);
           }
           return result;
         };
@@ -393,14 +401,13 @@ export const useDbStore = create<DbStore>((set, get) => ({
         );
         // Recompute artists/albums only when tag fields changed.
         const tagFields: (keyof Track)[] = ['title', 'artist', 'album', 'albumArtist', 'genre'];
+        const existingById = new Map<string, Track>();
+        for (const t of state.tracks) existingById.set(t.id, t);
+        for (const t of state.hiddenTracks) existingById.set(t.id, t);
         let tagsChanged = false;
         for (const t of fetched) {
-          const old = state.tracks.find((x) => x.id === t.id) ?? state.hiddenTracks.find((x) => x.id === t.id);
-          if (!old) {
-            tagsChanged = true;
-            break;
-          }
-          if (tagFields.some((f) => old[f] !== t[f])) {
+          const old = existingById.get(t.id);
+          if (!old || tagFields.some((f) => old[f] !== t[f])) {
             tagsChanged = true;
             break;
           }
@@ -410,6 +417,81 @@ export const useDbStore = create<DbStore>((set, get) => ({
           : { artists: state.artists, albums: state.albums };
         const recentlyPlayed = state.recentlyPlayed.map((t) => byId.get(t.id) ?? t);
         return { tracks, hiddenTracks, publicTracks, artists, albums, recentlyPlayed };
+      });
+    });
+  },
+
+  patchRemovedTracks: async (trackIds) => {
+    if (trackIds.length === 0) return;
+    const removed = new Set(trackIds);
+    set((state) => {
+      const tracks = state.tracks.filter((t) => !removed.has(t.id));
+      const hiddenTracks = state.hiddenTracks.filter((t) => !removed.has(t.id));
+      const publicTracks = publicTracksFrom(
+        tracks,
+        state.vaultFolders.map((row) => row.folderKey),
+      );
+      const playbackPositions = { ...state.playbackPositions };
+      const lastPlayedAt = { ...state.lastPlayedAt };
+      for (const id of removed) {
+        delete playbackPositions[id];
+        delete lastPlayedAt[id];
+      }
+      return {
+        tracks,
+        hiddenTracks,
+        publicTracks,
+        recentlyPlayed: state.recentlyPlayed.filter((t) => !removed.has(t.id)),
+        playbackPositions,
+        lastPlayedAt,
+        ...deriveLibraryIndexes(publicTracks),
+      };
+    });
+  },
+
+  refreshDerivedViews: async () => {
+    await enqueueDbTask(async () => {
+      const db = await getDb();
+      const state = get();
+      const allUris = [...state.tracks, ...state.hiddenTracks].map((track) => track.uri);
+      const vaultRows = await db.getAllAsync<VaultFolderRow>(
+        'SELECT * FROM vaultFolders ORDER BY addedAt ASC, folderKey ASC',
+      );
+      // Never prune vault keys from an empty snapshot: it cannot tell a
+      // deleted library apart from a failed load.
+      const stale =
+        allUris.length === 0
+          ? []
+          : staleVaultKeys(
+              vaultRows.map((row) => row.folderKey),
+              existingFolderKeys(allUris),
+            );
+      let vaultFolders = vaultRows;
+      if (stale.length > 0) {
+        await db.withTransactionAsync(async () => {
+          for (const key of stale) {
+            await db.runAsync('DELETE FROM vaultFolders WHERE folderKey = ?', key);
+          }
+        });
+        vaultFolders = vaultRows.filter((row) => !stale.includes(row.folderKey));
+      }
+      const publicTracks = publicTracksFrom(
+        state.tracks,
+        vaultFolders.map((row) => row.folderKey),
+      );
+      await syncSeriesFolders(db, publicTracks);
+      const [folders, folderTracks, playlistTracks] = await Promise.all([
+        db.getAllAsync<Folder>('SELECT * FROM folders ORDER BY name'),
+        db.getAllAsync<FolderTrackRow>('SELECT * FROM folderTracks ORDER BY folderId, position'),
+        db.getAllAsync<PlaylistTrackRow>('SELECT * FROM playlistTracks'),
+      ]);
+      set({
+        folders,
+        folderTracks,
+        playlistTracks,
+        vaultFolders,
+        publicTracks,
+        ...deriveLibraryIndexes(publicTracks),
       });
     });
   },

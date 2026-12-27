@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { useCapabilityStore } from '@/features/settings/capabilities/capability.registry';
 import { usePlayerStore } from '@/stores/player-store';
+import { getPerfRecords } from '@/lib/perf';
 
 import { useSettingsStore } from '../store/settings.store';
 
@@ -21,10 +22,23 @@ export function DebugOverlay() {
 
   if (!enabled) return null;
 
+  const records = getPerfRecords();
+  const lastMs = (prefix: string) => {
+    for (let i = records.length - 1; i >= 0; i -= 1) {
+      if (records[i].name.startsWith(prefix) && records[i].ms != null) {
+        return `${records[i].ms}ms`;
+      }
+    }
+    return 'n/a';
+  };
+  const cachedPaint = records.some((r) => r.name === 'startup:firstCachedPaint');
+
   const lines = [
     `route ${pathname}`,
     `player ${isPlaying ? 'playing' : 'paused'} · ${speed.toFixed(2)}x · queue ${queueLength}`,
     `experimental ${experimental ? 'on' : 'off'}`,
+    `cached paint ${cachedPaint ? 'yes' : 'no'} · load ${lastMs('library:load')}`,
+    `first files ${lastMs('scan:music:firstVisible')} · tags ${lastMs('scan:music:enrichment')} · scan ${lastMs('scan:music:duration')}`,
   ];
   if (showEngineInfo) {
     lines.push(

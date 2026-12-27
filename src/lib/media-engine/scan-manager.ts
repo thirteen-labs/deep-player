@@ -5,12 +5,24 @@ import { useScanProgressStore } from '@/stores/scan-progress-store';
 import { getKeyValueStorage } from '@/lib/storage/mmkv';
 import { perfEvent, perfMark, perfMeasure, perfSampleMemory } from '@/lib/perf';
 
-import { isHiddenAsset, queryMetadataPage, resolveTracks, dedupeKey, isUnchanged, mergeExisting, collectAllAssetIds, SCAN_PAGE_SIZE } from './discovery';
+import {
+  isHiddenAsset,
+  queryMetadataPage,
+  resolveTracks,
+  dedupeKey,
+  isUnchanged,
+  mergeExisting,
+  collectAllAssetIds,
+  existingToTrack,
+  isProviderUnchanged,
+  FIRST_PAGE_SIZE,
+  SCAN_PAGE_SIZE,
+} from './discovery';
 import * as MediaLibrary from 'expo-media-library';
 import { upsertTracks, pruneMissingTracks, loadExistingIndex } from './indexer';
-import { enrichChanged } from './enrichment';
+import { enrichPendingRows } from './enrichment';
 import { decidePrune } from './reconcile';
-import { publishFull, publishPatch, shouldPublish } from './publish';
+import { publishDerived, publishPatch, publishRemoved, shouldPublish } from './publish';
 
 import { getScanMeta, setScanMeta } from './sync-meta';
 import { readCheckpoint, writeCheckpoint, clearCheckpoint } from './checkpoint';
@@ -122,15 +134,16 @@ async function scan(
   let lastCheckpointAt = 0;
   let lastSeenId: string | null = null;
   let checkpointDirty = false;
-  const fetchPage = (pageOffset: number) =>
-    queryMetadataPage(mediaType, pageOffset, SCAN_PAGE_SIZE, {
+  const fetchPage = (pageOffset: number, limit: number) =>
+    queryMetadataPage(mediaType, pageOffset, limit, {
       mode: effectiveMode,
       cutoffSeconds,
     });
 
-  // Start the first page query, then prefetch each following page while the
-  // current one is being resolved and saved.
-  let nextPage: Promise<import('expo-media-library').AssetMetadata[]> | null = fetchPage(offset);
+  // Small first page for fast first paint, then full pages with one page
+  // lookahead prefetch while the current one is being resolved and saved.
+  let pageLimit = FIRST_PAGE_SIZE;
+  let nextPage: Promise<import('expo-media-library').AssetMetadata[]> | null = fetchPage(offset, pageLimit);
 
   for (;;) {
     if (shouldCancel()) break;
@@ -138,12 +151,14 @@ async function scan(
     const pending = nextPage;
     nextPage = null;
     if (!pending) break;
+    const currentLimit = pageLimit;
     const page = await pending;
     if (page.length === 0) break;
     if (shouldCancel()) break;
     offset += page.length;
-    if (page.length === SCAN_PAGE_SIZE) {
-      nextPage = fetchPage(offset);
+    if (page.length === currentLimit) {
+      pageLimit = SCAN_PAGE_SIZE;
+      nextPage = fetchPage(offset, pageLimit);
       // Avoid an unhandled rejection if the scan is cancelled before this await.
       nextPage.catch(() => undefined);
     }
@@ -160,54 +175,75 @@ async function scan(
       metadata.push(item);
     }
 
+    // Zero native calls for rows whose provider modification time and duration
+    // match the index. Their stored URI and tags are reused verbatim.
+    const candidates: import('expo-media-library').AssetMetadata[] = [];
+    const pageTracks: Track[] = [];
+    const filenameBackfills: Track[] = [];
+    let unchanged = 0;
+    for (const item of metadata) {
+      const existing = existingById.get(item.id);
+      if (existing && isProviderUnchanged(item, existing)) {
+        unchanged += 1;
+        seenIds.add(item.id);
+        const track = existingToTrack(existing, mediaType);
+        // Keep duplicate detection aware of already indexed unchanged files.
+        if (seenDedupeKeys) seenDedupeKeys.add(dedupeKey(track));
+        // Backfill the provider filename after a schema upgrade without a URI lookup.
+        if ((existing.filename ?? '') !== (item.filename ?? '')) {
+          track.filename = item.filename ?? '';
+          filenameBackfills.push(track);
+          pageTracks.push(track);
+        }
+        scanned.push(track);
+        continue;
+      }
+      candidates.push(item);
+    }
+    if (unchanged > 0) perfEvent(`scan:${mediaType}:unchanged:${unchanged}`);
+
     report({ phase: 'reading' });
-    const resolved = await resolveTracks(
-      metadata,
-      mediaType,
-      existingById,
-      (pageProcessed) => {
-        report({ processed: processedSoFar + processed + pageProcessed });
-      },
-      shouldCancel,
-      (assetId) => skippedIds.add(assetId),
-    );
+    let resolved: Track[] = [];
+    if (candidates.length > 0) {
+      resolved = await resolveTracks(
+        candidates,
+        mediaType,
+        existingById,
+        (pageProcessed) => {
+          report({ processed: processedSoFar + processed + pageProcessed });
+        },
+        shouldCancel,
+        (assetId) => skippedIds.add(assetId),
+      );
+    }
     if (shouldCancel()) break;
     processed += metadata.length;
     perfEvent(`scan:${mediaType}:resolved:${resolved.length}`);
 
     for (const track of resolved) seenIds.add(track.id);
 
-    let pageTracks = resolved;
     if (seenDedupeKeys) {
-      pageTracks = [];
+      const deduped: Track[] = [];
       for (const track of resolved) {
         const key = dedupeKey(track);
         if (seenDedupeKeys.has(key)) continue;
         seenDedupeKeys.add(key);
-        pageTracks.push(track);
+        deduped.push(track);
       }
+      resolved = deduped;
     }
 
-    const changed: Track[] = [];
-    const toUpsert: Track[] = [];
-    pageTracks = pageTracks.map((track) => {
+    const toUpsert: Track[] = [...filenameBackfills];
+    for (const track of resolved) {
       const existing = existingById.get(track.id);
       if (!existing || !isUnchanged(track, existing)) {
-        changed.push(track);
         toUpsert.push(track);
-        return track;
+        pageTracks.push(track);
+      } else {
+        perfEvent(`scan:${mediaType}:reused`);
+        pageTracks.push(mergeExisting(track, existing));
       }
-      perfEvent(`scan:${mediaType}:reused`);
-      return mergeExisting(track, existing);
-    });
-
-    const enrichmentStart = `scan:${mediaType}:enrichment`;
-    perfMark(enrichmentStart);
-    if (changed.length > 0) {
-      await enrichChanged(mediaType, changed, shouldCancel);
-      perfEvent(`scan:${mediaType}:tagged:${changed.length}`);
     }
-    perfMeasure(`scan:${mediaType}:enrichment`, enrichmentStart);
 
     if (shouldCancel()) break;
     const indexingStart = `scan:${mediaType}:indexing`;
@@ -231,6 +267,9 @@ async function scan(
       lastPublishedAt = now;
       publishDirty = false;
       perfEvent(`scan:${mediaType}:publish`);
+      if (pagesCompleted === 1) {
+        perfMeasure(`scan:${mediaType}:firstVisible`, startMark);
+      }
     }
 
     // Write a checkpoint periodically so an interrupted run can resume without
@@ -254,7 +293,7 @@ async function scan(
       });
     }
 
-    if (page.length < SCAN_PAGE_SIZE) break;
+    if (page.length < currentLimit) break;
   }
 
   if (shouldCancel() && checkpointDirty) {
@@ -271,8 +310,22 @@ async function scan(
     });
   }
   if (nextPage) nextPage.catch(() => undefined);
+  if (batchChangedIds.length > 0) {
+    await publishPatch(batchChangedIds);
+    batchChangedIds = [];
+  }
 
   perfMeasure(`scan:${mediaType}:discovery`, discoveryStart);
+
+  // Deferred stage: tag extraction, video thumbnails and missing size stats run
+  // only after essential rows have been indexed and published. Rows interrupted
+  // here keep metadataStatus = 0 and resume on the next scan.
+  const enrichmentStart = `scan:${mediaType}:enrichment`;
+  perfMark(enrichmentStart);
+  if (!shouldCancel()) {
+    await enrichPendingRows(mediaType, shouldCancel);
+  }
+  perfMeasure(`scan:${mediaType}:enrichment`, enrichmentStart);
 
   const reconcileStart = `scan:${mediaType}:reconcile`;
   perfMark(reconcileStart);
@@ -281,6 +334,7 @@ async function scan(
     if (missing.length > 0) {
       report({ phase: 'saving' });
       await pruneMissingTracks(missing);
+      await publishRemoved(missing);
       pruned = true;
       perfEvent(`scan:${mediaType}:pruned`);
     }
@@ -289,11 +343,10 @@ async function scan(
 
   const presentationStart = `scan:${mediaType}:presentation`;
   perfMark(presentationStart);
-  // Final full load ensures vault prune, series sync, and all derived views
-  // are consistent. Mirrors the original scan behavior.
+  // Incremental derived view sync replaces the full library reload. Keeps vault
+  // pruning, generated series folders and playlist/folder links consistent.
   if (!shouldCancel() && (hadChanges || pruned)) {
-    await publishFull();
-    batchChangedIds = [];
+    await publishDerived();
   }
   perfMeasure(`scan:${mediaType}:presentation`, presentationStart);
 

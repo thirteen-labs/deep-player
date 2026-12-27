@@ -29,6 +29,8 @@ export type Track = {
   height?: number;
   /** File size in bytes, when the media store exposes it. */
   size: number;
+  /** Original provider filename, kept separate from the tag-derived title. */
+  filename?: string;
   mimeType: string | null;
   uri: string;
   artworkUri: string | null;
@@ -109,6 +111,7 @@ const SCHEMA_SQL = `
     height INTEGER NOT NULL DEFAULT 0,
     size INTEGER NOT NULL DEFAULT 0,
     mimeType TEXT,
+    filename TEXT NOT NULL DEFAULT '',
     uri TEXT NOT NULL DEFAULT '',
     artworkUri TEXT,
     favorite INTEGER NOT NULL DEFAULT 0,
@@ -201,9 +204,14 @@ export function getDb(): Promise<SQLiteDatabase> {
     if (!columns.some((c) => c.name === 'metadataStatus')) {
       await db.execAsync('ALTER TABLE tracks ADD COLUMN metadataStatus INTEGER NOT NULL DEFAULT 0');
     }
+    if (!columns.some((c) => c.name === 'filename')) {
+      await db.execAsync("ALTER TABLE tracks ADD COLUMN filename TEXT NOT NULL DEFAULT ''");
+    }
     // Indexes on columns added above must be created after the columns exist.
     await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_dateModified ON tracks(dateModified DESC)');
     await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_folderPath ON tracks(folderPath)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_filename ON tracks(filename)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_title ON tracks(title)');
     // One-time repair for rows scanned before the duration unit fix.
     // MediaStore durations are milliseconds, but the old scan multiplied by
     // 1,000 again, so damaged rows are 1,000x too large (a 3-minute song sat

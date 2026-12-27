@@ -61,6 +61,7 @@ function searchFields(item: MediaItem): string[] {
 
   const fields = [
     normalize(item.title),
+    normalize(item.filename),
     normalize(item.artist),
     normalize(item.album),
     normalize(item.albumArtist),

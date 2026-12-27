@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useLibraryCacheWarming } from '@/hooks/use-library-cache-warming';
 import { useDbStore } from '@/lib/db/store';
+import { perfEvent } from '@/lib/perf';
 
 /**
  * Keeps the offline cache warm for the whole library, not just the tab that
@@ -13,8 +14,17 @@ export function LibraryCacheWarmer() {
   const isLoaded = useDbStore((s) => s.isLoaded);
   const load = useDbStore((s) => s.load);
 
+  const paintedCachedLibrary = useRef(false);
+
   useEffect(() => {
-    if (!isLoaded) void load();
+    if (!isLoaded) {
+      void load();
+      return;
+    }
+    if (!paintedCachedLibrary.current) {
+      paintedCachedLibrary.current = true;
+      perfEvent('startup:firstCachedPaint');
+    }
   }, [isLoaded, load]);
 
   useLibraryCacheWarming(tracks);
