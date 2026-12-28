@@ -9,4 +9,5 @@ export * from './useMediaQuery';
 export * from './useMissingMediaIds';
 export * from './useMediaSelection';
 export * from './useMediaSort';
+export * from './usePagedMedia';
 export * from './useRemoveConfirmation';

@@ -46,9 +46,12 @@ import {
   useMediaSelection,
   useMediaSort,
   useMissingMediaIds,
+  usePagedMedia,
   useRemoveConfirmation,
 } from '@/features/media-lists/hooks';
 import type { MediaFilter } from '@/features/media-lists/types';
+
+const EMPTY_TRACKS: Track[] = [];
 
 type TrackBrowserProps = {
   title: string;
@@ -73,6 +76,8 @@ type TrackBrowserProps = {
   lockedFilter?: MediaFilter;
   /** Register Select/Filter with the universal top bar instead of showing them in the card. */
   showTopBarActions?: boolean;
+  /** Read this list in pages from SQLite instead of holding the full snapshot. */
+  paged?: boolean;
 };
 
 /** Compact Music list backed by the shared media-list query engine. */
@@ -92,6 +97,7 @@ export function TrackBrowser({
   onQueryChange: onControlledQueryChange,
   lockedFilter,
   showTopBarActions = false,
+  paged = false,
 }: TrackBrowserProps) {
   const resolvedListKey = listKey ?? `music:${title.toLowerCase().replace(/\s+/g, '-')}`;
   const { sort } = useMediaSort(resolvedListKey, 'music');
@@ -111,18 +117,38 @@ export function TrackBrowser({
     [lockedFilter],
   );
 
-  const { items: visibleTracks, total } = useMediaQuery(tracks, {
+  const inMemory = useMediaQuery(paged ? EMPTY_TRACKS : tracks, {
     search: query,
     filter: effectiveFilter,
     sort,
     context: queryContext,
   });
+  const pagedState = usePagedMedia({
+    mediaType: 'music',
+    sort,
+    filter: effectiveFilter,
+    search: query,
+    enabled: paged,
+  });
+  const visibleTracks = paged ? pagedState.items : inMemory.items;
+  const total = paged ? pagedState.total : inMemory.total;
 
   const selection = useMediaSelection(visibleTracks);
   const missingIds = useMissingMediaIds(visibleTracks);
+  // Paged lists gate only on their own DB query so first paint does not wait
+  // for the full-library snapshot used by non-paged screens.
+  const listLoading = paged ? pagedState.status === 'notReady' : isLoading;
+  const pagedInitialError = paged && pagedState.status === 'error' && pagedState.items.length === 0;
+  const listError = pagedInitialError ? pagedState.error ?? error ?? null : error ?? null;
+  const handleRetry = paged
+    ? () => {
+        pagedState.refresh();
+        onRetry?.();
+      }
+    : onRetry;
   const state = useMediaListState({
-    isLoading,
-    error,
+    isLoading: listLoading,
+    error: listError,
     count: visibleTracks.length,
     search: query,
     permissionDenied,
@@ -256,10 +282,10 @@ export function TrackBrowser({
         <MediaListStatePanel
           kind={state}
           title={title}
-          error={error}
+          error={listError}
           filterActive={filterActive}
           query={query}
-          onRetry={onRetry}
+          onRetry={handleRetry}
           onClearFilters={() => {
             setQuery('');
           }}
@@ -299,6 +325,23 @@ export function TrackBrowser({
               )
             }
             extraData={extraData}
+            onEndReached={paged ? pagedState.loadMore : undefined}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              paged && visibleTracks.length > 0
+                ? pagedState.status === 'error' ? (
+                    <AppButton
+                      label="Retry loading more"
+                      variant="secondary"
+                      size="small"
+                      onPress={pagedState.loadMore}
+                      style={styles.loadingMoreButton}
+                    />
+                  ) : pagedState.isLoadingPage ? (
+                    <ThemedText style={styles.loadingMore}>Loading more…</ThemedText>
+                  ) : null
+                : null
+            }
             ListEmptyComponent={
               <MediaListStateView
                 kind="empty"
@@ -480,5 +523,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: Spacing.xs,
     left: Spacing.xs,
+  },
+  loadingMore: {
+    textAlign: 'center',
+    paddingVertical: Spacing.md,
+  },
+  loadingMoreButton: {
+    marginVertical: Spacing.md,
   },
 });

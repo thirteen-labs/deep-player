@@ -14,6 +14,7 @@ import {
   getDb,
 } from '@/lib/db/schema';
 import { enqueueDbTask } from '@/lib/db/queue';
+import { emitInvalidation } from '@/lib/db/invalidation';
 import { isVaultUnlocked, requireVaultUnlocked } from '@/lib/vault/vault-access';
 import {
   existingFolderKeys,
@@ -351,6 +352,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
           isLoaded: true,
           error: null,
         });
+        emitInvalidation();
         perfMeasure('library:load', loadMark);
         perfSampleMemory('library:loaded');
       } catch (error) {
@@ -517,6 +519,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
       hiddenTracks: apply(state.hiddenTracks),
       recentlyPlayed: apply(state.recentlyPlayed),
     }));
+    emitInvalidation();
   },
 
   setPlaybackPosition: async (trackId, positionSeconds) => {
@@ -649,6 +652,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
       hiddenTracks: apply(state.hiddenTracks),
       recentlyPlayed: apply(state.recentlyPlayed),
     }));
+    emitInvalidation();
   },
 
   setTrackLocalUri: async (trackId, uri) => {
@@ -663,6 +667,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
       hiddenTracks: apply(state.hiddenTracks),
       recentlyPlayed: apply(state.recentlyPlayed),
     }));
+    emitInvalidation();
   },
 
   recordPlayback: async (trackId) => {
@@ -670,8 +675,10 @@ export const useDbStore = create<DbStore>((set, get) => ({
     const recentlyPlayed = await enqueueDbTask(async () => {
       const db = await getDb();
       await db.runAsync(
-        `INSERT INTO playbackState (trackId, positionMs, lastPlayedAt) VALUES (?, 0, ?)
-         ON CONFLICT(trackId) DO UPDATE SET lastPlayedAt = excluded.lastPlayedAt`,
+        `INSERT INTO playbackState (trackId, positionMs, lastPlayedAt, playCount) VALUES (?, 0, ?, 1)
+         ON CONFLICT(trackId) DO UPDATE SET
+           lastPlayedAt = excluded.lastPlayedAt,
+           playCount = playbackState.playCount + 1`,
         trackId,
         now
       );
@@ -688,6 +695,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
     }));
     // Keep the hot mirrors bounded between full loads (fix-list C4).
     set((state) => capPositionMirrors(state.playbackPositions, state.lastPlayedAt));
+    emitInvalidation();
   },
 
   clearPlaybackHistory: async () => {
@@ -697,6 +705,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
     });
     clearPlaybackCache();
     set({ recentlyPlayed: [], playbackPositions: {}, lastPlayedAt: {} });
+    emitInvalidation();
   },
 
   updateTrack: async (trackId, patch) => {
@@ -729,6 +738,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
         ),
       };
     });
+    emitInvalidation();
   },
 
   setTrackHidden: async (trackId, hidden) => {
@@ -755,6 +765,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
         ),
       };
     });
+    emitInvalidation();
   },
 
   deleteTrack: async (trackId) => {
@@ -795,6 +806,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
         lastPlayedAt: Object.fromEntries(Object.entries(state.lastPlayedAt).filter(([id]) => !ids.has(id))),
       };
     });
+    emitInvalidation();
   },
 
   loadVaultFolders: async () => {
@@ -825,6 +837,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
         ...buildPublicSnapshot(state.tracks, vaultFolders, state.recentlyPlayed),
       }));
     });
+    emitInvalidation();
   },
 
   addVaultFolder: async (folderKey) => {
@@ -848,6 +861,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
         ...buildPublicSnapshot(state.tracks, vaultFolders, state.recentlyPlayed),
       }));
     });
+    emitInvalidation();
   },
 
   removeVaultFolder: async (folderKey) => {
@@ -863,6 +877,7 @@ export const useDbStore = create<DbStore>((set, get) => ({
         ...buildPublicSnapshot(state.tracks, vaultFolders, state.recentlyPlayed),
       }));
     });
+    emitInvalidation();
   },
 
   getEligibleFolders: () => {
@@ -886,3 +901,34 @@ export const useDbStore = create<DbStore>((set, get) => ({
     );
   },
 }));
+
+/**
+ * Persists MMKV playback positions that are newer than SQLite before a
+ * lastPlayedAt sorted read, so paged ordering never sees stale timestamps.
+ */
+export async function flushPlaybackCacheToDb(): Promise<void> {
+  const entries = Object.entries(readPlaybackCache());
+  if (entries.length === 0) return;
+  await enqueueDbTask(async () => {
+    const db = await getDb();
+    await db.withTransactionAsync(async () => {
+      for (const [trackId, entry] of entries) {
+        const row = await db.getFirstAsync<{ lastPlayedAt: number }>(
+          'SELECT lastPlayedAt FROM playbackState WHERE trackId = ?',
+          trackId,
+        );
+        if (row && entry.lastPlayedAt <= row.lastPlayedAt) continue;
+        await db.runAsync(
+          `INSERT INTO playbackState (trackId, positionMs, lastPlayedAt, playCount)
+           VALUES (?, ?, ?, 0)
+           ON CONFLICT(trackId) DO UPDATE SET
+             positionMs = excluded.positionMs,
+             lastPlayedAt = excluded.lastPlayedAt`,
+          trackId,
+          entry.positionMs,
+          entry.lastPlayedAt,
+        );
+      }
+    });
+  });
+}

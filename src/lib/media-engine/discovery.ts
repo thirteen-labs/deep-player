@@ -9,6 +9,7 @@ import {
 } from 'expo-media-library';
 
 import type { FolderMediaType, Track } from '@/lib/db/schema';
+import { folderKeyFromUri } from '@/lib/vault/vault-paths';
 import { msDuration } from '@/utils/format';
 
 const EXTENSION_RE = /\.[^.]+$/;
@@ -73,6 +74,7 @@ function metadataToTrack(
     height: metadata.height ?? undefined,
     size,
     mimeType: null,
+    vaultFolderKey: folderKeyFromUri(uri),
     uri,
     artworkUri: null,
     localUri: null,
@@ -204,6 +206,7 @@ export type ExistingTrackRow = {
   durationMs: number;
   title: string;
   filename?: string;
+  vaultFolderKey?: string | null;
   artist: string;
   album: string;
   albumArtist: string;
@@ -254,6 +257,7 @@ export function existingToTrack(
     height: existing.height ?? undefined,
     size: existing.size,
     mimeType: existing.mimeType,
+    vaultFolderKey: existing.vaultFolderKey,
     uri: existing.uri,
     artworkUri: existing.artworkUri,
     localUri: existing.localUri ?? null,

@@ -1,5 +1,7 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
+import { folderKeyFromUri } from '@/lib/vault/vault-paths';
+
 export const DB_NAME = 'deep-player.db';
 
 export type FolderKind = 'folder' | 'smartlist';
@@ -31,6 +33,8 @@ export type Track = {
   size: number;
   /** Original provider filename, kept separate from the tag-derived title. */
   filename?: string;
+  /** Folder key derived from uri via folderKeyFromUri; null for opaque URIs. */
+  vaultFolderKey?: string | null;
   mimeType: string | null;
   uri: string;
   artworkUri: string | null;
@@ -112,6 +116,7 @@ const SCHEMA_SQL = `
     size INTEGER NOT NULL DEFAULT 0,
     mimeType TEXT,
     filename TEXT NOT NULL DEFAULT '',
+    vaultFolderKey TEXT,
     uri TEXT NOT NULL DEFAULT '',
     artworkUri TEXT,
     favorite INTEGER NOT NULL DEFAULT 0,
@@ -123,7 +128,8 @@ const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS playbackState (
     trackId TEXT PRIMARY KEY NOT NULL,
     positionMs REAL NOT NULL DEFAULT 0,
-    lastPlayedAt INTEGER NOT NULL DEFAULT 0
+    lastPlayedAt INTEGER NOT NULL DEFAULT 0,
+    playCount INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS playlists (
@@ -210,8 +216,26 @@ export function getDb(): Promise<SQLiteDatabase> {
     // Indexes on columns added above must be created after the columns exist.
     await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_dateModified ON tracks(dateModified DESC)');
     await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_folderPath ON tracks(folderPath)');
+    if (!columns.some((c) => c.name === 'vaultFolderKey')) {
+      await db.execAsync('ALTER TABLE tracks ADD COLUMN vaultFolderKey TEXT');
+    }
+    const playbackColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(playbackState)');
+    if (!playbackColumns.some((c) => c.name === 'playCount')) {
+      await db.execAsync('ALTER TABLE playbackState ADD COLUMN playCount INTEGER NOT NULL DEFAULT 0');
+    }
     await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_filename ON tracks(filename)');
     await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_title ON tracks(title)');
+    // Composite indexes for paged public reads across every sort field.
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_addedAt ON tracks(mediaType, hidden, vaultFolderKey, addedAt DESC, id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_dateModified ON tracks(mediaType, hidden, vaultFolderKey, dateModified DESC, id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_duration ON tracks(mediaType, hidden, vaultFolderKey, durationMs, id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_size ON tracks(mediaType, hidden, vaultFolderKey, size, id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_favorite ON tracks(mediaType, hidden, vaultFolderKey, favorite DESC, id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_title ON tracks(mediaType, hidden, vaultFolderKey, title, id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_artist ON tracks(mediaType, hidden, vaultFolderKey, artist, id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_album ON tracks(mediaType, hidden, vaultFolderKey, album, id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_tracks_paged_resolution ON tracks(mediaType, hidden, vaultFolderKey, (width * height), id)');
+    await db.execAsync('CREATE INDEX IF NOT EXISTS idx_playbackState_playCount ON playbackState(playCount DESC)');
     // One-time repair for rows scanned before the duration unit fix.
     // MediaStore durations are milliseconds, but the old scan multiplied by
     // 1,000 again, so damaged rows are 1,000x too large (a 3-minute song sat
@@ -250,6 +274,22 @@ export function getDb(): Promise<SQLiteDatabase> {
         await db.runAsync('PRAGMA user_version = 4');
       });
       currentVersion = 4;
+    }
+    if (currentVersion < 5) {
+      // Backfill vaultFolderKey through the same helper used by discovery so
+      // opaque content:// URIs stay null and publicTracksFrom semantics match.
+      await db.withTransactionAsync(async () => {
+        const rows = await db.getAllAsync<{ id: string; uri: string; vaultFolderKey: string | null }>(
+          'SELECT id, uri, vaultFolderKey FROM tracks',
+        );
+        for (const row of rows) {
+          const key = folderKeyFromUri(row.uri);
+          if (key !== row.vaultFolderKey) {
+            await db.runAsync('UPDATE tracks SET vaultFolderKey = ? WHERE id = ?', key, row.id);
+          }
+        }
+        await db.runAsync('PRAGMA user_version = 5');
+      });
     }
     return db;
   })().catch((error: unknown) => {

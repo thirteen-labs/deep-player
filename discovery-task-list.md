@@ -2,6 +2,8 @@
 
 Ordered implementation tasks for the Media Discovery v2 plan. Each task is PR-sized. Check off as done. Gates for every task: `npm run lint` and `npm run typecheck`.
 
+**Next plan:** [Instant File Discovery Engine: Next Plan](instant-discovery-next-plan.md) carries the instant discovery finalization from the completed pass 1 into device benchmarking and the conditional scale work.
+
 ## Phase 0 — Baseline (mostly done)
 
 - [x] Extract scan stages into `src/lib/media-engine/*` behind the `src/lib/library/scan.ts` facade.

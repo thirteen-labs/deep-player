@@ -159,6 +159,7 @@ export default function MusicScreen() {
           permissionDenied={/permission|denied/i.test(scanError ?? '')}
           onRetry={() => void (scanError ? retryScan(true) : load())}
           listKey="music:songs"
+          paged
           showSearch={false}
           showTitle={false}
           showTopBarActions

@@ -114,6 +114,7 @@ export default function VideosScreen() {
         permissionDenied={/permission|denied/i.test(scanError ?? '')}
         onRetry={retryScan}
         listKey="video:all"
+        paged
         showSearch={false}
         showTitle={false}
         showTopBarActions

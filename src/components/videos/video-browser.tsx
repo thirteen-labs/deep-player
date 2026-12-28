@@ -37,12 +37,15 @@ import {
   useMediaSelection,
   useMediaSort,
   useMissingMediaIds,
+  usePagedMedia,
   useRemoveConfirmation,
 } from '@/features/media-lists/hooks';
 import { videoSubtitle } from '@/features/media-lists/services';
 import { resolutionLabel, type MediaFilter } from '@/features/media-lists/types';
 
 export type VideoScope = 'all' | 'folders' | 'favorites';
+
+const EMPTY_VIDEOS: Track[] = [];
 
 type VideoBrowserProps = {
   title?: string;
@@ -68,6 +71,8 @@ type VideoBrowserProps = {
   showContinueWatching?: boolean;
   /** Register Select/Filter with the universal top bar instead of showing them in the card. */
   showTopBarActions?: boolean;
+  /** Read this list in pages from SQLite instead of holding the full snapshot. */
+  paged?: boolean;
 };
 
 /** Responsive video grid/list backed by the shared media-list engine. */
@@ -88,7 +93,9 @@ export function VideoBrowser({
   scope = 'all',
   showContinueWatching = false,
   showTopBarActions = false,
+  paged = false,
 }: VideoBrowserProps) {
+  // Scope changes between All (paged) and Favorites/Folders (in memory).
   const resolvedKey = `video:${listKey.replace(/^video:/, '')}`;
   useLegacySortBridge(resolvedKey, 'video');
   const { sort } = useMediaSort(resolvedKey, 'video');
@@ -120,18 +127,42 @@ export function VideoBrowser({
     () => ({ mediaTypes: ['video'] }),
     [],
   );
-  const { items: visibleVideos, total } = useMediaQuery(scopedVideos, {
+  // Paged reads cover Videos All only; Favorites and Folders scopes keep the
+  // in-memory snapshot path because their rules are not a simple SQL predicate.
+  const pagedActive = paged && scope === 'all';
+  const inMemory = useMediaQuery(pagedActive ? EMPTY_VIDEOS : scopedVideos, {
     search: query,
     filter: effectiveFilter,
     sort,
     context: queryContext,
   });
+  const pagedState = usePagedMedia({
+    mediaType: 'video',
+    sort,
+    filter: effectiveFilter,
+    search: query,
+    enabled: pagedActive,
+  });
+  const visibleVideos = pagedActive ? pagedState.items : inMemory.items;
+  const total = pagedActive ? pagedState.total : inMemory.total;
 
   const selection = useMediaSelection(visibleVideos);
   const missingIds = useMissingMediaIds(visibleVideos);
+  // Paged lists gate only on their own DB query so first paint does not wait
+  // for the full-library snapshot used by non-paged screens.
+  const listLoading = pagedActive ? pagedState.status === 'notReady' : isLoading;
+  const pagedInitialError =
+    pagedActive && pagedState.status === 'error' && pagedState.items.length === 0;
+  const listError = pagedInitialError ? pagedState.error ?? error ?? null : error ?? null;
+  const handleRetry = pagedActive
+    ? () => {
+        pagedState.refresh();
+        onRetry?.();
+      }
+    : onRetry;
   const state = useMediaListState({
-    isLoading,
-    error,
+    isLoading: listLoading,
+    error: listError,
     count: visibleVideos.length,
     permissionDenied,
     search: query,
@@ -284,10 +315,10 @@ export function VideoBrowser({
         <MediaListStatePanel
           kind={state}
           title={title}
-          error={error}
+          error={listError}
           filterActive={filterActive}
           query={query}
-          onRetry={onRetry}
+          onRetry={handleRetry}
           onClearFilters={() => {
             setQuery('');
           }}
@@ -326,6 +357,23 @@ export function VideoBrowser({
               )
             }
             extraData={extraData}
+            onEndReached={pagedActive ? pagedState.loadMore : undefined}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              pagedActive && visibleVideos.length > 0
+                ? pagedState.status === 'error' ? (
+                    <AppButton
+                      label="Retry loading more"
+                      variant="secondary"
+                      size="small"
+                      onPress={pagedState.loadMore}
+                      style={styles.loadingMoreButton}
+                    />
+                  ) : pagedState.isLoadingPage ? (
+                    <ThemedText style={styles.loadingMore}>Loading more…</ThemedText>
+                  ) : null
+                : null
+            }
           />
         </View>
       )}
@@ -628,5 +676,12 @@ const styles = StyleSheet.create({
   rowCopy: {
     flex: 1,
     gap: Spacing.half,
+  },
+  loadingMore: {
+    textAlign: 'center',
+    paddingVertical: Spacing.md,
+  },
+  loadingMoreButton: {
+    marginVertical: Spacing.md,
   },
 });

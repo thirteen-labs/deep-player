@@ -39,6 +39,7 @@ export function DebugOverlay() {
     `experimental ${experimental ? 'on' : 'off'}`,
     `cached paint ${cachedPaint ? 'yes' : 'no'} · load ${lastMs('library:load')}`,
     `first files ${lastMs('scan:music:firstVisible')} · tags ${lastMs('scan:music:enrichment')} · scan ${lastMs('scan:music:duration')}`,
+    `paged keys ${lastMs('media:keys')} · rows ${lastMs('media:rows')}`,
   ];
   if (showEngineInfo) {
     lines.push(

@@ -5,12 +5,13 @@ import { removeCachedPositions } from '@/lib/storage/playback-cache';
 import type { ExistingTrackRow } from './discovery';
 
 const UPSERT_COLUMNS =
-  'id, title, filename, artist, album, albumArtist, genre, durationMs, width, height, size, mimeType, uri, artworkUri, favorite, mediaType, addedAt, localUri, dateModified, folderPath, metadataStatus';
+  'id, title, filename, vaultFolderKey, artist, album, albumArtist, genre, durationMs, width, height, size, mimeType, uri, artworkUri, favorite, mediaType, addedAt, localUri, dateModified, folderPath, metadataStatus';
 
 const UPSERT_CONFLICT = `
   ON CONFLICT(id) DO UPDATE SET
     title = excluded.title,
     filename = CASE WHEN excluded.filename <> '' THEN excluded.filename ELSE tracks.filename END,
+    vaultFolderKey = excluded.vaultFolderKey,
     artist = excluded.artist,
     album = excluded.album,
     albumArtist = excluded.albumArtist,
@@ -39,7 +40,7 @@ const UPSERT_CONFLICT = `
       ELSE tracks.metadataStatus
     END`;
 
-const UPSERT_ROW_PLACEHOLDER = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+const UPSERT_ROW_PLACEHOLDER = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 const UPSERT_CHUNK_ROWS = 250;
 
 export { UPSERT_CHUNK_ROWS };
@@ -49,6 +50,7 @@ function trackParams(track: Track): (string | number | null)[] {
     track.id,
     track.title,
     track.filename ?? '',
+    track.vaultFolderKey ?? null,
     track.artist,
     track.album,
     track.albumArtist,
@@ -125,7 +127,7 @@ export async function loadExistingIndex(mediaType: FolderMediaType): Promise<Map
   return enqueueDbTask(async () => {
     const db = await getDb();
     const rows = await db.getAllAsync<ExistingTrackRow>(
-      `SELECT id, uri, size, durationMs, title, filename, artist, album, albumArtist, genre, mimeType, artworkUri, favorite, hidden, addedAt, localUri, width, height, dateModified, folderPath, metadataStatus
+      `SELECT id, uri, size, durationMs, title, filename, vaultFolderKey, artist, album, albumArtist, genre, mimeType, artworkUri, favorite, hidden, addedAt, localUri, width, height, dateModified, folderPath, metadataStatus
        FROM tracks WHERE mediaType = ?`,
       mediaType,
     );
