@@ -35,6 +35,7 @@ npm ci                      # install (this repo is npm, not bun)
 
 npm run android             # local Android dev build, required: Expo Go cannot run this app
 npm run ios                 # local iOS dev build
+npm run web                 # start the web target
 
 npm run lint && npm run typecheck   # the two gates CI enforces
 
@@ -43,6 +44,10 @@ npx maestro test .maestro/smoke-folders.yaml
 ```
 
 Run lint and typecheck before declaring any task done.
+
+## Specs
+
+Specs live in `docs/specs/` (`NNNN-title.md` or `NNNN-title/index.md`), and the living scope is `docs/scope/scope.md`.
 
 ## Navigation & Routing
 
@@ -85,3 +90,6 @@ Docs: https://docs.expo.dev/eas/index.md
 - [src/features/settings/AGENTS.md](src/features/settings/AGENTS.md): settings subsystem, its store, schema, migrations, and the single native bridge.
 - [src/features/media-lists/AGENTS.md](src/features/media-lists/AGENTS.md): unified music, video, and smart list architecture.
 - [src/lib/db/AGENTS.md](src/lib/db/AGENTS.md): SQLite schema, migrations, store, and serialized task queue.
+- [src/lib/media-engine/AGENTS.md](src/lib/media-engine/AGENTS.md): scan pipeline, discovery, enrichment, pruning, checkpoints, and publish helpers.
+- [src/lib/vault/AGENTS.md](src/lib/vault/AGENTS.md): vault folder keys, public and vault track filters, and the unlock flag.
+- [src/stores/AGENTS.md](src/stores/AGENTS.md): playback state machine, shared audio engine, interruptions, and session persistence.
